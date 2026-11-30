@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Atšaukta.',
     'Nieoczekiwany błąd: {error}': 'Netikėta klaida: {error}',
     'Przerywanie…': 'Atšaukiama…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Pastabos apie failus bus rodomos užvedus pelės žymeklį ant failo sąraše.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Įrašytame faile nebedeklaruojama atitiktis: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Skaitmeninis parašas į įrašytą failą neperkeltas.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Puslapis {n} · {file}, {page} psl.',
     'cięcie za stroną': 'pjūvis po šio puslapio',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: ši formato atmaina nepalaikoma.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: failas per didelis, kad būtų galima konvertuoti į PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: konvertavimas į PDF truko per ilgai ir buvo nutrauktas.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16 bitų vaizdas įrašytas naudojant 8 bitus spalvai.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Pridėtas tik pirmas animacijos kadras.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR vaizdas – spalvos gali atrodyti kitaip.',
+    'Pominięto elementy wczytywane z innych plików.': 'Praleisti elementai, įkeliami iš kitų failų.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Praleisti kai kurie efektai, kurių programa nepalaiko.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Failas įrašytas be sujungtų sluoksnių peržiūros – puslapis gali būti tuščias.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nepavyko parodyti šio puslapio',
     'Brak strony do podglądu.': 'Nėra peržiūrėtino puslapio.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Uždaryti didelę peržiūrą',
     'Ctrl + kółko myszy': 'Ctrl + pelės ratukas',
     'Powiększenie podglądu albo rozmiar miniatur': 'Peržiūros mastelis arba miniatiūrų dydis',
+    'Plik deklaruje zgodność z {formats}.': 'Faile deklaruojama atitiktis: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Faile yra skaitmeninis parašas.',
 }
 
 PLURALS: dict = {

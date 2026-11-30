@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Atcelts.',
     'Nieoczekiwany błąd: {error}': 'Neparedzēta kļūda: {error}',
     'Przerywanie…': 'Atceļ…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Piezīmes par failiem būs redzamas, norādot uz failu sarakstā.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Saglabātajā failā vairs nav deklarēta atbilstība: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitālais paraksts netika pārnests uz saglabāto failu.',
     # models.py
     'Strona {n} · {file}, s. {page}': '{n}. lapa · {file}, {page}. lapa',
     'cięcie za stroną': 'griezums pēc šīs lapas',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}”: šis formāta paveids netiek atbalstīts.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}”: fails ir pārāk liels, lai to pārveidotu par PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}”: pārveidošana par PDF ilga pārāk ilgi un tika pārtraukta.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16 bitu attēls saglabāts ar 8 bitiem katrai krāsai.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Pievienots tikai pirmais animācijas kadrs.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR attēls – krāsas var izskatīties citādi.',
+    'Pominięto elementy wczytywane z innych plików.': 'Izlaisti elementi, kas tiek ielādēti no citiem failiem.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Izlaisti daži efekti, ko programma neatbalsta.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fails saglabāts bez apvienoto slāņu priekšskatījuma – lapa var būt tukša.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Neizdevās parādīt šo lapu',
     'Brak strony do podglądu.': 'Nav lapas, ko priekšskatīt.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Aizvērt lielo priekšskatījumu',
     'Ctrl + kółko myszy': 'Ctrl + peles ritenītis',
     'Powiększenie podglądu albo rozmiar miniatur': 'Priekšskatījuma tālummaiņa vai sīktēlu lielums',
+    'Plik deklaruje zgodność z {formats}.': 'Failā ir deklarēta atbilstība: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Failā ir digitālais paraksts.',
 }
 
 PLURALS: dict = {

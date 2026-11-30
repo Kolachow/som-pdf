@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Скасавана.',
     'Nieoczekiwany błąd: {error}': 'Нечаканая памылка: {error}',
     'Przerywanie…': 'Скасаванне…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Заўвагі да файлаў з’явяцца пры навядзенні на файл у спісе.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Захаваны файл больш не заяўляе пра адпаведнасць {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Лічбавы подпіс не перанесены ў захаваны файл.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Старонка {n} · {file}, с. {page}',
     'cięcie za stroną': 'разрэз пасля старонкі',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} КБ',
     ('rozmiar pliku', '{size} MB'): '{size} МБ',
     ('rozmiar pliku', '{size} GB'): '{size} ГБ',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: гэты варыянт фармату не падтрымліваецца.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: файл занадта вялікі, каб пераўтварыць яго ў PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: пераўтварэнне ў PDF доўжылася занадта доўга і было спынена.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-бітны відарыс захаваны з 8 бітамі на колер.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Дададзены толькі першы кадр анімацыі.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Відарыс HDR – колеры могуць выглядаць інакш.',
+    'Pominięto elementy wczytywane z innych plików.': 'Прапушчаны элементы, якія загружаюцца з іншых файлаў.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Прапушчана частка эфектаў, якія праграма не падтрымлівае.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл захаваны без зведзенага прагляду слаёў – старонка можа быць пустой.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Не ўдалося паказаць гэту старонку',
     'Brak strony do podglądu.': 'Няма старонкі для прагляду.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Закрыць вялікі прагляд',
     'Ctrl + kółko myszy': 'Ctrl + колца мышы',
     'Powiększenie podglądu albo rozmiar miniatur': 'Маштаб прагляду або памер мініяцюр',
+    'Plik deklaruje zgodność z {formats}.': 'Файл заяўляе пра адпаведнасць {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Файл змяшчае лічбавы подпіс.',
 }
 
 PLURALS: dict = {

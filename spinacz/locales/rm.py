@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Interrut.',
     'Nieoczekiwany błąd: {error}': 'Errur nunspetgada: {error}',
     'Przerywanie…': 'Interrumper…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Las remartgas davart las datotecas cumparan, sche Vus mussais cun la mieur sin ina datoteca en la glista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'La datoteca memorisada na declera betg pli la conformitad cun {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La signatura digitala n’è betg vegnida surpigliada en la datoteca memorisada.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagina {n} · {file}, p. {page}',
     'cięcie za stroną': 'tagl suenter questa pagina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: questa varianta dal format n’è betg sustegnida.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: la datoteca è memia gronda per la convertir en PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: la conversiun en PDF ha durà memia ditg ed è vegnida interrutta.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Il maletg da 16 bits è vegnì memorisà cun 8 bits per colur.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Mo l’emprim maletg da l’animaziun è vegnì agiuntà.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Maletg HDR – las colurs pon parair differentas.',
+    'Pominięto elementy wczytywane z innych plików.': 'Ils elements chargiads dad autras datotecas èn vegnids sursiglids.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Ina part dals effects ch’il program na sustegna betg è vegnida sursiglida.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'La datoteca è vegnida memorisada senza la prevista dals nivels unids – la pagina po esser vida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibel da mussar questa pagina',
     'Brak strony do podglądu.': 'Nagina pagina per la prevista.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Serrar la prevista gronda',
     'Ctrl + kółko myszy': 'Ctrl + roda da la mieur',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom da la prevista u grondezza da las miniaturas',
+    'Plik deklaruje zgodność z {formats}.': 'La datoteca declera la conformitad cun {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'La datoteca cuntegna ina signatura digitala.',
 }
 
 PLURALS: dict = {

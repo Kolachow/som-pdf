@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Anulât.',
     'Nieoczekiwany błąd: {error}': 'Erôr no spietât: {error}',
     'Przerywanie…': 'Daûr a anulâ…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Lis notis sui file a vegnin mostradis passant cul pontadôr suntun file de liste.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Il file salvât nol declare plui la conformitât cun {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La firme digjitâl no je passade tal file salvât.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagjine {n} · {file}, p. {page}',
     'cięcie za stroną': 'tai daspò di cheste pagjine',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: cheste variante dal formât no je supuartade.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: il file al è masse grant par jessi convertît in PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: la conversion in PDF e à durât masse e e je stade interote.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'La imagjin a 16 bit e je stade salvade cun 8 bit par colôr.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Al è stât zontât dome il prin fotogram de animazion.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagjin HDR – i colôrs a puedin someâ diviers.',
+    'Pominięto elementy wczytywane z innych plików.': 'A son stâts saltâts i elements cjariâts di altris file.',
+    'Pominięto część efektów, których program nie obsługuje.': 'E je stade saltade une part dai efiets che il program nol supuarte.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Il file al è stât salvât cence la anteprime dai nivei unîts – la pagjine e pues jessi vueide.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibil mostrâ cheste pagjine',
     'Brak strony do podglądu.': 'Nissune pagjine di mostrâ.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Siere la anteprime grande',
     'Ctrl + kółko myszy': 'Ctrl + rudiele dal mouse',
     'Powiększenie podglądu albo rozmiar miniatur': 'Ingrandiment de anteprime o dimension des miniaturis',
+    'Plik deklaruje zgodność z {formats}.': 'Il file al declare la conformitât cun {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Il file al conten une firme digjitâl.',
 }
 
 PLURALS: dict = {

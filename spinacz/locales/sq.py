@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'U anulua.',
     'Nieoczekiwany błąd: {error}': 'Gabim i papritur: {error}',
     'Przerywanie…': 'Po anulohet…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Shënimet për skedarët shfaqen kur vendosni kursorin mbi një skedar në listë.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Skedari i ruajtur nuk deklaron më përputhshmëri me {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Nënshkrimi dixhital nuk kaloi në skedarin e ruajtur.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Faqja {n} · {file}, f. {page}',
     'cięcie za stroną': 'prerje pas kësaj faqeje',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: ky variant i formatit nuk mbështetet.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: skedari është tepër i madh për t’u kthyer në PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: kthimi në PDF zgjati tepër dhe u ndërpre.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Imazhi 16-bitësh u ruajt me 8 bit për ngjyrë.',
+    'Dodano tylko pierwszą klatkę animacji.': 'U shtua vetëm kuadri i parë i animacionit.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imazh HDR – ngjyrat mund të duken ndryshe.',
+    'Pominięto elementy wczytywane z innych plików.': 'U anashkaluan elementet e ngarkuara nga skedarë të tjerë.',
+    'Pominięto część efektów, których program nie obsługuje.': 'U anashkaluan disa efekte që programi nuk i mbështet.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Skedari është ruajtur pa pamjen paraprake të shtresave të bashkuara – faqja mund të jetë bosh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Kjo faqe nuk mundi të shfaqej',
     'Brak strony do podglądu.': 'Nuk ka faqe për t’u shfaqur.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Mbyll pamjen e madhe',
     'Ctrl + kółko myszy': 'Ctrl + rrota e miut',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zmadhimi i pamjes paraprake ose madhësia e miniaturave',
+    'Plik deklaruje zgodność z {formats}.': 'Skedari deklaron përputhshmëri me {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Skedari përmban një nënshkrim dixhital.',
 }
 
 PLURALS: dict = {

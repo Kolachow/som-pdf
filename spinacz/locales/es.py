@@ -564,6 +564,20 @@ MESSAGES: dict = {
     'Proponowane': 'Sugeridos',
     'Wszystkie języki': 'Todos los idiomas',
     'Nie ma takiego języka.': 'No existe ese idioma.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Las notas sobre los archivos se muestran al pasar el puntero sobre un archivo de la lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'El archivo guardado ya no declara conformidad con {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La firma digital no se ha conservado en el archivo guardado.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: esta variante del formato no es compatible.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: el archivo es demasiado grande para convertirlo a PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: la conversión a PDF ha tardado demasiado y se ha interrumpido.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'La imagen de 16 bits se ha guardado con 8 bits por color.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Solo se ha añadido el primer fotograma de la animación.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagen HDR – los colores pueden verse diferentes.',
+    'Pominięto elementy wczytywane z innych plików.': 'Se han omitido los elementos cargados desde otros archivos.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Se han omitido algunos efectos no compatibles con el programa.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'El archivo se guardó sin la vista previa de las capas combinadas – la página puede estar vacía.',
+    'Plik deklaruje zgodność z {formats}.': 'El archivo declara conformidad con {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'El archivo contiene una firma digital.',
 }
 
 PLURALS: dict = {

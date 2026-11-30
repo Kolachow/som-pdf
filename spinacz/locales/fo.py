@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Ógildað.',
     'Nieoczekiwany błąd: {error}': 'Óvæntað villa: {error}',
     'Przerywanie…': 'Steðgar…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Viðmerkingar til fílurnar verða vístar, tá tú peikar á eina fílu á listanum.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Goymda fílan sigur seg ikki longur lúka {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Talgilda undirskriftin kom ikki við í goymdu fíluna.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Síða {n} · {file}, s. {page}',
     'cięcie za stroną': 'skurður aftan á síðuna',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: hetta slagið av sniðinum verður ikki stuðlað.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: fílan er ov stór at broyta til PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: tað tók ov langa tíð at broyta fíluna til PDF, og tí varð steðgað.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bit myndin varð goymd við 8 bitum fyri hvønn lit.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Bert fyrsta myndin í animatiónini varð løgd afturat.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-mynd – litirnir kunnu síggja øðrvísi út.',
+    'Pominięto elementy wczytywane z innych plików.': 'Lutir, sum verða lisnir úr øðrum fílum, vórðu lopnir um.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Nakrir effektir, sum forritið ikki stuðlar, vórðu lopnir um.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fílan er goymd uttan forskoðan av samanløgdu løgunum – síðan kann vera tóm.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tað bar ikki til at vísa hesa síðuna',
     'Brak strony do podglądu.': 'Eingin síða at forskoða.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Lat stóru forskoðanina aftur',
     'Ctrl + kółko myszy': 'Ctrl + músahjól',
     'Powiększenie podglądu albo rozmiar miniatur': 'Stødd á forskoðan ella smámyndum',
+    'Plik deklaruje zgodność z {formats}.': 'Fílan sigur seg lúka {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Ein talgild undirskrift er í fíluni.',
 }
 
 PLURALS: dict = {

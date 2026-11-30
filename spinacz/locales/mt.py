@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Ikkanċellat.',
     'Nieoczekiwany błąd: {error}': 'Żball mhux mistenni: {error}',
     'Przerywanie…': 'Qed jiġi kkanċellat…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'In-noti dwar il-fajls jidhru meta tipponta lejn fajl fil-lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Il-fajl issejvjat ma għadux jiddikjara konformità ma’ {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Il-firma diġitali ma għaddietx għall-fajl issejvjat.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Paġna {n} · {file}, p. {page}',
     'cięcie za stroną': 'qatgħa wara din il-paġna',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: dan il-varjant tal-format mhux appoġġjat.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: il-fajl huwa kbir wisq biex jinbidel f’PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: il-bidla f’PDF damet wisq u twaqqfet.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'L-istampa ta’ 16-il bit ġiet issejvjata bi 8 bits għal kull kulur.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Żdied biss l-ewwel frejm tal-animazzjoni.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Stampa HDR – il-kuluri jistgħu jidhru differenti.',
+    'Pominięto elementy wczytywane z innych plików.': 'Inqabżu elementi li jitgħabbew minn fajls oħra.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Inqabżu xi effetti li l-programm ma jappoġġjax.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Il-fajl ġie ssejvjat mingħajr id-dehra magħquda tas-saffi – il-paġna tista’ tkun vojta.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Din il-paġna ma setgħetx tintwera',
     'Brak strony do podglądu.': 'M’hemmx paġna x’tidher.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Agħlaq id-dehra l-kbira',
     'Ctrl + kółko myszy': 'Ctrl + rota tal-maws',
     'Powiększenie podglądu albo rozmiar miniatur': 'Tkabbir tad-dehra minn qabel jew daqs tal-minjaturi',
+    'Plik deklaruje zgodność z {formats}.': 'Il-fajl jiddikjara konformità ma’ {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Il-fajl fih firma diġitali.',
 }
 
 PLURALS: dict = {

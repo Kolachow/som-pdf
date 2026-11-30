@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Opération annulée.',
     'Nieoczekiwany błąd: {error}': 'Erreur inattendue\xa0: {error}',
     'Przerywanie…': 'Annulation…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Les remarques sur les fichiers s’affichent lorsque vous pointez un fichier dans la liste.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Le fichier enregistré ne déclare plus de conformité avec {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La signature numérique n’a pas été reprise dans le fichier enregistré.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Page {n} · {file}, p. {page}',
     'cięcie za stroną': 'coupure après cette page',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} Ko',
     ('rozmiar pliku', '{size} MB'): '{size} Mo',
     ('rozmiar pliku', '{size} GB'): '{size} Go',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«\xa0{name}\xa0»\xa0: cette variante du format n’est pas prise en charge.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«\xa0{name}\xa0»\xa0: le fichier est trop volumineux pour être converti en PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«\xa0{name}\xa0»\xa0: la conversion en PDF a duré trop longtemps et a été interrompue.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'L’image 16 bits a été enregistrée avec 8 bits par couleur.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Seule la première image de l’animation a été ajoutée.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Image HDR – les couleurs peuvent paraître différentes.',
+    'Pominięto elementy wczytywane z innych plików.': 'Les éléments chargés depuis d’autres fichiers ont été ignorés.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Certains effets non pris en charge par le programme ont été ignorés.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Le fichier a été enregistré sans l’aperçu des calques fusionnés – la page peut être vide.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impossible d’afficher cette page',
     'Brak strony do podglądu.': 'Aucune page à afficher.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Fermer le grand aperçu',
     'Ctrl + kółko myszy': 'Ctrl + molette de la souris',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom de l’aperçu ou taille des miniatures',
+    'Plik deklaruje zgodność z {formats}.': 'Le fichier déclare une conformité avec {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Le fichier contient une signature numérique.',
 }
 
 PLURALS: dict = {

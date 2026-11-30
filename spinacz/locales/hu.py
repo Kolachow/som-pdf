@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Megszakítva.',
     'Nieoczekiwany błąd: {error}': 'Váratlan hiba: {error}',
     'Przerywanie…': 'Megszakítás…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'A fájlokra vonatkozó megjegyzések akkor jelennek meg, ha a listában egy fájlra mutat.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'A mentett fájl már nem jelzi a következőknek való megfelelést: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'A digitális aláírás nem került át a mentett fájlba.',
     # models.py
     'Strona {n} · {file}, s. {page}': '{n}. oldal · {file}, {page}. o.',
     'cięcie za stroną': 'vágás ezen oldal után',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}”: a formátumnak ez a változata nem támogatott.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}”: a fájl túl nagy ahhoz, hogy PDF-fé lehessen alakítani.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}”: a PDF-fé alakítás túl sokáig tartott, ezért megszakadt.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'A 16 bites kép színenként 8 bittel lett mentve.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Csak az animáció első képkockája lett hozzáadva.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-kép – a színek eltérően jelenhetnek meg.',
+    'Pominięto elementy wczytywane z innych plików.': 'A más fájlokból betöltött elemek kimaradtak.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Néhány, a program által nem támogatott effektus kimaradt.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'A fájlt az egyesített rétegek előnézete nélkül mentették – az oldal üres lehet.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nem sikerült megjeleníteni ezt az oldalt',
     'Brak strony do podglądu.': 'Nincs megjeleníthető oldal.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Nagy előnézet bezárása',
     'Ctrl + kółko myszy': 'Ctrl + egérgörgő',
     'Powiększenie podglądu albo rozmiar miniatur': 'Az előnézet nagyítása vagy a miniatűrök mérete',
+    'Plik deklaruje zgodność z {formats}.': 'A fájl a következőknek való megfelelést jelzi: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'A fájl digitális aláírást tartalmaz.',
 }
 
 PLURALS: dict = {

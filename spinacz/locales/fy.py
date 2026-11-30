@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Annulearre.',
     'Nieoczekiwany błąd: {error}': 'Unferwachte flater: {error}',
     'Przerywanie…': 'Annulearje…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Opmerkingen by bestannen ferskine as jo in bestân yn de list oanwize.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'It bewarre bestân jout net mear oan dat it foldocht oan {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'De digitale hantekening is net oernommen yn it bewarre bestân.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Side {n} · {file}, s. {page}',
     'cięcie za stroną': 'splitspunt nei dizze side',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '‘{name}’: dizze fariant fan it formaat wurdt net stipe.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '‘{name}’: it bestân is te grut om nei PDF om te setten.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '‘{name}’: it omsetten nei PDF duorre te lang en is ôfbrutsen.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'De 16-bits ôfbylding is bewarre mei 8 bits per kleur.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Allinnich it earste byld fan de animaasje is tafoege.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-ôfbylding – kleuren kinne der oars útsjen.',
+    'Pominięto elementy wczytywane z innych plików.': 'Eleminten dy’t út oare bestannen laden wurde, binne oerslein.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Guon effekten dy’t it programma net stipet, binne oerslein.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'It bestân is bewarre sûnder foarbyld fan de gearfoege lagen – de side kin leech wêze.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dizze side koe net toand wurde',
     'Brak strony do podglądu.': 'Gjin side om te toanen.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Grut foarbyld slute',
     'Ctrl + kółko myszy': 'Ctrl + mûstsjil',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom fan foarbyld of grutte fan miniatueren',
+    'Plik deklaruje zgodność z {formats}.': 'It bestân jout oan dat it foldocht oan {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'It bestân befettet in digitale hantekening.',
 }
 
 PLURALS: dict = {

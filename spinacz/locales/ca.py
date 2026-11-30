@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'S’ha cancel·lat.',
     'Nieoczekiwany błąd: {error}': 'Error inesperat: {error}',
     'Przerywanie…': 'S’està cancel·lant…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Les notes sobre els fitxers es mostren en passar el punter per damunt d’un fitxer de la llista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'El fitxer desat ja no declara conformitat amb {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La signatura digital no s’ha conservat al fitxer desat.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pàgina {n} · {file}, p. {page}',
     'cięcie za stroną': 'tall després d’aquesta pàgina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} kB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: aquesta variant del format no s’admet.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: el fitxer és massa gran per convertir-lo a PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: la conversió a PDF ha trigat massa i s’ha interromput.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'La imatge de 16 bits s’ha desat amb 8 bits per color.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Només s’hi ha afegit el primer fotograma de l’animació.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imatge HDR: els colors poden semblar diferents.',
+    'Pominięto elementy wczytywane z innych plików.': 'S’han omès els elements carregats des d’altres fitxers.',
+    'Pominięto część efektów, których program nie obsługuje.': 'S’han omès alguns efectes que el programa no admet.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'El fitxer es va desar sense la previsualització de les capes combinades: la pàgina pot ser buida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'No s’ha pogut mostrar aquesta pàgina',
     'Brak strony do podglądu.': 'No hi ha cap pàgina per previsualitzar.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Tanca la previsualització gran',
     'Ctrl + kółko myszy': 'Ctrl + roda del ratolí',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom de la previsualització o mida de les miniatures',
+    'Plik deklaruje zgodność z {formats}.': 'El fitxer declara conformitat amb {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'El fitxer conté una signatura digital.',
 }
 
 PLURALS: dict = {

@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Zrušené.',
     'Nieoczekiwany błąd: {error}': 'Neočakávaná chyba: {error}',
     'Przerywanie…': 'Ruší sa…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Poznámky k súborom sa zobrazia po prejdení myšou na súbor v zozname.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Uložený súbor už nedeklaruje súlad s {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitálny podpis sa do uloženého súboru nepreniesol.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Strana {n} · {file}, s. {page}',
     'cięcie za stroną': 'rez za stranou',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} kB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: tento variant formátu nie je podporovaný.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: súbor je príliš veľký na konverziu do PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: konverzia do PDF trvala príliš dlho a bola prerušená.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitový obrázok bol uložený s 8 bitmi na farbu.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Pridala sa iba prvá snímka animácie.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Obrázok HDR – farby môžu vyzerať inak.',
+    'Pominięto elementy wczytywane z innych plików.': 'Prvky načítavané z iných súborov boli preskočené.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Niektoré efekty, ktoré program nepodporuje, boli preskočené.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Súbor bol uložený bez ukážky zložených vrstiev – strana môže byť prázdna.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Túto stranu sa nepodarilo zobraziť',
     'Brak strony do podglądu.': 'Žiadna strana na zobrazenie.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Zavrieť veľkú ukážku',
     'Ctrl + kółko myszy': 'Ctrl + koliesko myši',
     'Powiększenie podglądu albo rozmiar miniatur': 'Priblíženie ukážky alebo veľkosť miniatúr',
+    'Plik deklaruje zgodność z {formats}.': 'Súbor deklaruje súlad s {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Súbor obsahuje digitálny podpis.',
 }
 
 PLURALS: dict = {

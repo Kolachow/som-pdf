@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Chaidh sgur dheth.',
     'Nieoczekiwany błąd: {error}': 'Mearachd ris nach robh dùil: {error}',
     'Przerywanie…': 'A’ sgur dheth…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Nochdaidh na nòtaichean mu na faidhlichean nuair a chuireas tu an luchag air faidhle air an liosta.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Chan eil am faidhle a chaidh a shàbhaladh ag ràdh tuilleadh gu bheil e a’ gèilleadh ri {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Cha deach an t-ainm-sgrìobhte digiteach a ghluasad dhan fhaidhle a chaidh a shàbhaladh.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Duilleag {n} · {file}, d. {page}',
     'cięcie za stroną': 'gearradh às dèidh na duilleig seo',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: chan eil taic ris an t-seòrsa seo dhen fhòrmat.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: tha am faidhle ro mhòr airson iompachadh gu PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: thug an t-iompachadh gu PDF ro fhada is chaidh stad a chur air.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Chaidh an dealbh 16-biod a shàbhaladh le 8 biodan air gach dath.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Cha deach ach a’ chiad fhrèam dhen bheothachadh a chur ris.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Dealbh HDR – dh’fhaoidte gum bi coltas eadar-dhealaichte air na dathan.',
+    'Pominięto elementy wczytywane z innych plików.': 'Chaidh leum thairis air eileamaidean a thèid a luchdadh o fhaidhlichean eile.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Chaidh leum thairis air cuid de na h-èifeachdan ris nach cuir am prògram taic.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Chaidh am faidhle a shàbhaladh gun ro-shealladh co-measgaichte dhe na breathan – dh’fhaoidte gum bi an duilleag falamh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Cha b’ urrainn dhuinn an duilleag seo a shealltainn',
     'Brak strony do podglądu.': 'Chan eil duilleag ri shealltainn.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Dùin an ro-shealladh mòr',
     'Ctrl + kółko myszy': 'Ctrl + cuibhle na luchaige',
     'Powiększenie podglądu albo rozmiar miniatur': 'Sùm an ro-sheallaidh no meud nan dealbhagan',
+    'Plik deklaruje zgodność z {formats}.': 'Tha am faidhle ag ràdh gu bheil e a’ gèilleadh ri {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Tha ainm-sgrìobhte digiteach san fhaidhle.',
 }
 
 PLURALS: dict = {

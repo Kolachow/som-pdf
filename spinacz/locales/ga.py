@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Cuireadh ar ceal.',
     'Nieoczekiwany błąd: {error}': 'Earráid gan choinne: {error}',
     'Przerywanie…': 'Á chur ar ceal…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Taispeánfar nótaí faoi na comhaid nuair a chuireann tú an luch os cionn comhaid ar an liosta.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Ní dhearbhaíonn an comhad sábháilte a thuilleadh go gcloíonn sé le {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Níor aistríodh an síniú digiteach chuig an gcomhad sábháilte.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Leathanach {n} · {file}, lch {page}',
     'cięcie za stroną': 'gearradh i ndiaidh an leathanaigh',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: ní thacaítear leis an leagan seo den fhormáid.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: tá an comhad rómhór le tiontú go PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: thóg an tiontú go PDF rófhada agus cuireadh stop leis.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Sábháladh an íomhá 16 ghiotán le 8 ngiotán in aghaidh an datha.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Níor cuireadh leis ach an chéad fhráma den bheochan.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Íomhá HDR – d’fhéadfadh cuma dhifriúil a bheith ar na dathanna.',
+    'Pominięto elementy wczytywane z innych plików.': 'Fágadh eilimintí a lódáiltear ó chomhaid eile ar lár.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Fágadh roinnt éifeachtaí nach dtacaíonn an clár leo ar lár.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Sábháladh an comhad gan réamhamharc ar na sraitheanna cumaiscthe – d’fhéadfadh an leathanach a bheith folamh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Níorbh fhéidir an leathanach seo a thaispeáint',
     'Brak strony do podglądu.': 'Níl leathanach le taispeáint.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Dún an réamhamharc mór',
     'Ctrl + kółko myszy': 'Ctrl + roth na luiche',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zúmáil an réamhamhairc nó méid na mionsamhlacha',
+    'Plik deklaruje zgodność z {formats}.': 'Dearbhaíonn an comhad go gcloíonn sé le {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Tá síniú digiteach sa chomhad.',
 }
 
 PLURALS: dict = {

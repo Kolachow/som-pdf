@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Cancelado.',
     'Nieoczekiwany błąd: {error}': 'Erro inesperado: {error}',
     'Przerywanie…': 'A cancelar…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'As notas sobre os ficheiros são apresentadas ao passar o ponteiro sobre um ficheiro da lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'O ficheiro guardado já não declara conformidade com {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'A assinatura digital não foi transferida para o ficheiro guardado.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Página {n} · {file}, p. {page}',
     'cięcie za stroną': 'corte após esta página',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: esta variante do formato não é suportada.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: o ficheiro é demasiado grande para ser convertido em PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: a conversão em PDF demorou demasiado tempo e foi interrompida.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'A imagem de 16 bits foi guardada com 8 bits por cor.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Foi adicionado apenas o primeiro fotograma da animação.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagem HDR – as cores podem parecer diferentes.',
+    'Pominięto elementy wczytywane z innych plików.': 'Foram ignorados os elementos carregados de outros ficheiros.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Foram ignorados alguns efeitos que o programa não suporta.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'O ficheiro foi guardado sem a pré-visualização das camadas combinadas – a página pode estar vazia.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Não foi possível apresentar esta página',
     'Brak strony do podglądu.': 'Não há página para pré-visualizar.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Fechar a pré-visualização grande',
     'Ctrl + kółko myszy': 'Ctrl + roda do rato',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom da pré-visualização ou tamanho das miniaturas',
+    'Plik deklaruje zgodność z {formats}.': 'O ficheiro declara conformidade com {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'O ficheiro contém uma assinatura digital.',
 }
 
 PLURALS: dict = {

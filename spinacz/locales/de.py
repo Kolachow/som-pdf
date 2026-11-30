@@ -571,6 +571,20 @@ MESSAGES: dict = {
     'Proponowane': 'Vorgeschlagen',
     'Wszystkie języki': 'Alle Sprachen',
     'Nie ma takiego języka.': 'Diese Sprache gibt es nicht.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Hinweise zu den Dateien erscheinen, wenn Sie auf eine Datei in der Liste zeigen.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Die gespeicherte Datei deklariert keine Konformität mit {formats} mehr.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Die digitale Signatur wurde nicht in die gespeicherte Datei übernommen.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: Diese Variante des Formats wird nicht unterstützt.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: Die Datei ist zu groß, um sie in PDF umzuwandeln.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: Die Umwandlung in PDF dauerte zu lange und wurde abgebrochen.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Das 16-Bit-Bild wurde mit 8 Bit pro Farbe gespeichert.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Nur das erste Einzelbild der Animation wurde hinzugefügt.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – die Farben können anders aussehen.',
+    'Pominięto elementy wczytywane z innych plików.': 'Aus anderen Dateien geladene Elemente wurden übersprungen.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Einige Effekte, die das Programm nicht unterstützt, wurden übersprungen.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Die Datei wurde ohne Vorschau der zusammengefügten Ebenen gespeichert – die Seite kann leer sein.',
+    'Plik deklaruje zgodność z {formats}.': 'Die Datei deklariert Konformität mit {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Die Datei enthält eine digitale Signatur.',
 }
 
 PLURALS: dict = {

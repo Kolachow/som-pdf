@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Pociepano.',
     'Nieoczekiwany błąd: {error}': 'Niyspodziany feler: {error}',
     'Przerywanie…': 'Przerywanie…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Uwŏgi do zbiorōw pokŏżōm sie, jak wskŏżesz zbiōr na liście.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Spamiyntany zbiōr już niy deklaruje zgodności ze {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Cyfrowy podpis niy przeszoł do spamiyntanego zbioru.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Strōna {n} · {file}, s. {page}',
     'cięcie za stroną': 'ciyńcie za strōnōm',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}”: ta ôdmiana formatu niy je spiyranŏ.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}”: zbiōr je za srogi, coby go zamiynić na PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}”: zamiana na PDF trwała za dugo i była przerwanŏ.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitowy ôbrŏzek spamiyntano ze 8 bitami na farbã.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Przidano ino piyrszõ klŏtkã animacyje.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Ôbrŏzek HDR – farby mogōm wyglōndać inakszyj.',
+    'Pominięto elementy wczytywane z innych plików.': 'Pōminiynto elymynta wczytowane ze inkszych zbiorōw.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Pōminiynto tajlã efektōw, kerych program niy spiyrŏ.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Zbiōr spamiyntano bez podglōndu złożōnych warstw – strōna może być prōznŏ.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Niy szło pokŏzać tyj strōny',
     'Brak strony do podglądu.': 'Niy ma strōny do podglōndu.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Zawrzij srogi podglōnd',
     'Ctrl + kółko myszy': 'Ctrl + kōłko myszy',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zwiynkszynie podglōndu abo srogość miniatur',
+    'Plik deklaruje zgodność z {formats}.': 'Zbiōr deklaruje zgodność ze {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Zbiōr mŏ we sia cyfrowy podpis.',
 }
 
 PLURALS: dict = {

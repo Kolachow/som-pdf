@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Gaskkalduhttojuvvon.',
     'Nieoczekiwany błąd: {error}': 'Vuordemeahttun meattáhus: {error}',
     'Przerywanie…': 'Gaskkalduhttimin…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Fiillaid mearkkašumit ihtet go čujuhat fiilii listtus.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Vurkejuvvon fiila ii šat almmut ahte dat čuovvu {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitála vuolláičálus ii čuvvon vurkejuvvon fiilii.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Siidu {n} · {file}, s. {page}',
     'cięcie za stroną': 'juohkinsadji siiddu maŋŋel',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '”{name}”: dát formáhta variánta ii dorjojuvvo.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '”{name}”: fiila lea menddo stuoris konverterejuvvot PDF-fiilan.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '”{name}”: konverteren PDF-fiilan bisttii menddo guhká ja gaskkalduhttojuvvui.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bihta govva vurkejuvvui 8 bihtain juohke ivdnái.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Dušše animašuvnna vuosttaš govva lasihuvvui.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-govva – ivnnit sáhttet oidnot earáláganin.',
+    'Pominięto elementy wczytywane z innych plików.': 'Oasit mat vižžojuvvojit eará fiillain, guđđojuvvojedje eret.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Muhtun effeavttat maid prográmma ii doarjjo, guđđojuvvojedje eret.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fiila lea vurkejuvvon ovttastuvvon gerddiid ovdačájáhusa haga – siidu sáhttá leat guorus.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dán siiddu ii sáhttán čájehit',
     'Brak strony do podglądu.': 'Ii leat siidu maid čájehit.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Gidde stuorra ovdačájáhusa',
     'Ctrl + kółko myszy': 'Ctrl + sáhpánjuvla',
     'Powiększenie podglądu albo rozmiar miniatur': 'Ovdačájáhusa dahje govažiid sturrodat',
+    'Plik deklaruje zgodność z {formats}.': 'Fiila almmuha ahte dat čuovvu {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Fiillas lea digitála vuolláičálus.',
 }
 
 PLURALS: dict = {

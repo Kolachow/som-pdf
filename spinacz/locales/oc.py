@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Operacion anullada.',
     'Nieoczekiwany błąd: {error}': 'Error inesperada\xa0: {error}',
     'Przerywanie…': 'Anullacion…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Las remarcas suls fichièrs s’afichan quand passatz lo puntador sus un fichièr de la lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Lo fichièr enregistrat declara pas mai la conformitat amb {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La signatura numerica es pas estada represa dins lo fichièr enregistrat.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagina {n} · {file}, p. {page}',
     'cięcie za stroną': 'copadura aprèp aquesta pagina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} Ko',
     ('rozmiar pliku', '{size} MB'): '{size} Mo',
     ('rozmiar pliku', '{size} GB'): '{size} Go',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«\xa0{name}\xa0»\xa0: aquesta varianta del format es pas presa en carga.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«\xa0{name}\xa0»\xa0: lo fichièr es tròp grand per èsser convertit en PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«\xa0{name}\xa0»\xa0: la conversion en PDF a durat tròp de temps e es estada interrompuda.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'L’imatge de 16 bits es estat enregistrat amb 8 bits per color.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Sonque lo primièr imatge de l’animacion es estat apondut.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imatge HDR – las colors pòdon semblar diferentas.',
+    'Pominięto elementy wczytywane z innych plików.': 'Los elements cargats a partir d’autres fichièrs son estats ignorats.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Una partida dels efièches que lo programa pren pas en carga es estada ignorada.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Lo fichièr es estat enregistrat sens l’apercebut dels calques fusionats – la pagina pòt èsser voida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impossible d’afichar aquesta pagina',
     'Brak strony do podglądu.': 'Cap de pagina de mostrar.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Tampar lo grand apercebut',
     'Ctrl + kółko myszy': 'Ctrl + rodeta de la mirga',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom de l’apercebut o talha de las miniaturas',
+    'Plik deklaruje zgodność z {formats}.': 'Lo fichièr declara la conformitat amb {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Lo fichièr conten una signatura numerica.',
 }
 
 PLURALS: dict = {

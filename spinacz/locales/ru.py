@@ -564,6 +564,20 @@ MESSAGES: dict = {
     'Proponowane': 'Рекомендуемые',
     'Wszystkie języki': 'Все языки',
     'Nie ma takiego języka.': 'Такого языка нет.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Примечания к файлам появятся при наведении на файл в списке.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Сохраненный файл больше не заявляет о соответствии {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Цифровая подпись не перенесена в сохраненный файл.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: этот вариант формата не поддерживается.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: файл слишком большой для преобразования в PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: преобразование в PDF заняло слишком много времени и было прервано.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-битное изображение сохранено с 8 битами на цвет.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Добавлен только первый кадр анимации.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Изображение HDR – цвета могут выглядеть иначе.',
+    'Pominięto elementy wczytywane z innych plików.': 'Элементы, загружаемые из других файлов, пропущены.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Часть эффектов, которые программа не поддерживает, пропущена.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл сохранен без сведенного изображения слоев – страница может оказаться пустой.',
+    'Plik deklaruje zgodność z {formats}.': 'Файл заявляет о соответствии {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Файл содержит цифровую подпись.',
 }
 
 PLURALS: dict = {

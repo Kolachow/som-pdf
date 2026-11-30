@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Scuirrit.',
     'Nieoczekiwany błąd: {error}': 'Marranys neuyerkit: {error}',
     'Przerywanie…': 'Goll dy scuirr…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Hee oo ny noteyn mychione ny coadanyn tra chuirrys oo yn lugh er coadan er y rolley.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Cha nel y coadan sauit gra ny smoo dy vel eh cordail rish {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Cha row yn ennym screeut digitagh currit ’sy choadan sauit.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Duillag {n} · {file}, d. {page}',
     'cięcie za stroną': 'giarrey lurg y duillag shoh',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: cha nel enney er y sorçh shoh jeh’n chummey.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: ta’n coadan ro vooar dy chaghlaa eh gys PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: ghow yn caghlaa gys PDF rour traa as v’eh scuirrit.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Va’n jalloo 16 bit sauit lesh 8 bit son dagh daah.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Cha row agh yn chied jalloo jeh’n vioaghey currit rish.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Jalloo HDR – foddee dy bee jeeaghyn elley er ny daaghyn.',
+    'Pominięto elementy wczytywane z innych plików.': 'Va meeryn laadit veih coadanyn elley faagit magh.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Va paart dy eiyrtyssyn nagh vel enney ec y claare orroo faagit magh.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Va’n coadan sauit gyn roie-haishbynys jeh ny fillaghyn ry-cheilley – foddee dy bee yn duillag follym.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Cha dod y duillag shoh goll er taishbyney',
     'Brak strony do podglądu.': 'Cha nel duillag ayn dy haishbyney.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Dooin y roie-haishbynys mooar',
     'Ctrl + kółko myszy': 'Ctrl + queeyl y lugh',
     'Powiększenie podglądu albo rozmiar miniatur': 'Mooadys yn roie-haishbynys ny ny myn-jallooyn',
+    'Plik deklaruje zgodność z {formats}.': 'Ta’n coadan gra dy vel eh cordail rish {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Ta ennym screeut digitagh ’sy choadan.',
 }
 
 PLURALS: dict = {

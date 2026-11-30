@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Hedhys.',
     'Nieoczekiwany błąd: {error}': 'Gwall anwaytys: {error}',
     'Przerywanie…': 'Ow hedhi…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Notennow a-dro dhe’n restrennow a vydh diskwedhys pan worrowgh an logosen war restren y’n rol.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Ny dheklar an restren gwithys namoy hy bos owth akordya gans {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Ny veu an sinans dijital treusperthys dhe’n restren gwithys.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Folen {n} · {file}, f. {page}',
     'cięcie za stroną': 'trogh wosa an folen ma',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: nyns yw skoodhys an sort ma a’n furvas.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: re vras yw an restren rag bos treylys dhe PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: an treylyans dhe PDF a gemmeras re a dermyn hag y feu hedhys.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'An skeusen 16 bit a veu gwithys gans 8 bit rag pub liw.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Ny veu keworrys marnas kynsa fram an bywheans.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Skeusen HDR – y hyll an liwyow bos dihaval.',
+    'Pominięto elementy wczytywane z innych plików.': 'Ny veu keworrys elvennow kargys a restrennow erel.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Ny veu keworrys nebes effeythyow nag yw skoodhys gans an dowlen.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'An restren a veu gwithys heb ragwel a’n gwiskasow kesunys – an folen a yll bos gwag.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ny veu possybl diskwedhes an folen ma',
     'Brak strony do podglądu.': 'Nyns eus folen dhe ragweles.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Degea an ragwel bras',
     'Ctrl + kółko myszy': 'Ctrl + ros an logosen',
     'Powiększenie podglądu albo rozmiar miniatur': 'Braster an ragwel po an skeusennigow',
+    'Plik deklaruje zgodność z {formats}.': 'An restren a dheklar hy bos owth akordya gans {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Yma sinans dijital y’n restren.',
 }
 
 PLURALS: dict = {

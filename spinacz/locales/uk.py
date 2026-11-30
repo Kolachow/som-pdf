@@ -577,6 +577,20 @@ MESSAGES: dict = {
     'Proponowane': 'Запропоновані',
     'Wszystkie języki': 'Усі мови',
     'Nie ma takiego języka.': 'Такої мови немає.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Примітки до файлів з’являться після наведення на файл у списку.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Збережений файл більше не заявляє про відповідність {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Цифровий підпис не перенесено до збереженого файлу.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: цей різновид формату не підтримується.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: файл завеликий, щоб перетворити його на PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: перетворення на PDF тривало надто довго, його перервано.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-бітне зображення збережено з 8 бітами на колір.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Додано лише перший кадр анімації.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Зображення HDR – кольори можуть виглядати інакше.',
+    'Pominięto elementy wczytywane z innych plików.': 'Пропущено елементи, що завантажуються з інших файлів.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Пропущено частину ефектів, які програма не підтримує.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл збережено без зведеного зображення шарів – сторінка може бути порожньою.',
+    'Plik deklaruje zgodność z {formats}.': 'Файл заявляє про відповідність {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Файл містить цифровий підпис.',
 }
 
 PLURALS: dict = {

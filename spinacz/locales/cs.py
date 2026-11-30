@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Zrušeno.',
     'Nieoczekiwany błąd: {error}': 'Neočekávaná chyba: {error}',
     'Przerywanie…': 'Rušení…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Poznámky k souborům se zobrazí po najetí myší na soubor v seznamu.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Uložený soubor už nedeklaruje shodu s {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitální podpis nebyl do uloženého souboru přenesen.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Stránka {n} · {file}, str. {page}',
     'cięcie za stroną': 'řez za stránkou',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} kB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: tato varianta formátu není podporována.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: soubor je příliš velký na převod do PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: převod do PDF trval příliš dlouho a byl přerušen.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16bitový obrázek byl uložen s 8 bity na barvu.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Byl přidán pouze první snímek animace.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Obrázek HDR – barvy mohou vypadat jinak.',
+    'Pominięto elementy wczytywane z innych plików.': 'Prvky načítané z jiných souborů byly přeskočeny.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Některé efekty, které program nepodporuje, byly přeskočeny.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Soubor byl uložen bez náhledu složených vrstev – stránka může být prázdná.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tuto stránku se nepodařilo zobrazit',
     'Brak strony do podglądu.': 'Není co zobrazit v náhledu.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Zavřít velký náhled',
     'Ctrl + kółko myszy': 'Ctrl + kolečko myši',
     'Powiększenie podglądu albo rozmiar miniatur': 'Přiblížení náhledu nebo velikost miniatur',
+    'Plik deklaruje zgodność z {formats}.': 'Soubor deklaruje shodu s {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Soubor obsahuje digitální podpis.',
 }
 
 PLURALS: dict = {

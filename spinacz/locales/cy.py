@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Canslwyd.',
     'Nieoczekiwany błąd: {error}': 'Gwall annisgwyl: {error}',
     'Przerywanie…': 'Yn canslo…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Bydd nodiadau am y ffeiliau’n ymddangos pan fyddwch yn pwyntio at ffeil ar y rhestr.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Nid yw’r ffeil a gadwyd yn datgan ei bod yn cydymffurfio â {formats} mwyach.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Ni throsglwyddwyd y llofnod digidol i’r ffeil a gadwyd.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Tudalen {n} · {file}, t. {page}',
     'cięcie za stroną': 'toriad ar ôl y dudalen hon',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: nid yw’r amrywiad hwn o’r fformat yn cael ei gynnal.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: mae’r ffeil yn rhy fawr i’w throsi’n PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: cymerodd y trosi i PDF ormod o amser a chafodd ei atal.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Cadwyd y ddelwedd 16 did gydag 8 did fesul lliw.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Dim ond ffrâm gyntaf yr animeiddiad a ychwanegwyd.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Delwedd HDR – gall y lliwiau edrych yn wahanol.',
+    'Pominięto elementy wczytywane z innych plików.': 'Hepgorwyd elfennau sy’n cael eu llwytho o ffeiliau eraill.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Hepgorwyd rhai effeithiau nad yw’r rhaglen yn eu cynnal.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Cadwyd y ffeil heb ragolwg o’r haenau cyfun – gall y dudalen fod yn wag.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Doedd dim modd dangos y dudalen hon',
     'Brak strony do podglądu.': 'Dim tudalen i’w dangos.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Cau’r rhagolwg mawr',
     'Ctrl + kółko myszy': 'Ctrl + olwyn y llygoden',
     'Powiększenie podglądu albo rozmiar miniatur': 'Chwyddo’r rhagolwg neu faint y mân-luniau',
+    'Plik deklaruje zgodność z {formats}.': 'Mae’r ffeil yn datgan ei bod yn cydymffurfio â {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Mae’r ffeil yn cynnwys llofnod digidol.',
 }
 
 PLURALS: dict = {

@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Přetorhnjene.',
     'Nieoczekiwany błąd: {error}': 'Njewočakowany zmylk: {error}',
     'Przerywanie…': 'Přetorhuje so…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Přispomnjenki k datajam so pokazaja, hdyž z myšku na dataju w lisćinje pokazaće.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Składowana dataja hižo njepodawa, zo wotpowěduje {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitalna signatura njeje so do składowaneje dataje přewzała.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Strona {n} · {file}, str. {page}',
     'cięcie za stroną': 'rěz za tutej stronu',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: tuta warianta formata so njepodpěruje.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: dataja je přewulka, zo by so do PDF konwertowała.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: konwertowanje do PDF je předołho trało a je so přetorhnyło.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitowy wobraz je so z 8 bitami na barbu składował.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Jenož prěni wobraz animacije je so přidał.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-wobraz – barby móža hinak wupadać.',
+    'Pominięto elementy wczytywane z innych plików.': 'Elementy, kotrež so z druhich datajow začitaja, su so přeskočili.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Někotre efekty, kotrež program njepodpěruje, su so přeskočili.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Dataja je so bjez přehlada zestajanych worštow składowała – strona móže prózdna być.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tuta strona njeda so pokazać',
     'Brak strony do podglądu.': 'Žana strona za přehlad.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Wulki přehlad začinić',
     'Ctrl + kółko myszy': 'Strg + kolesko myški',
     'Powiększenie podglądu albo rozmiar miniatur': 'Skalowanje přehlada abo wulkosć miniaturow',
+    'Plik deklaruje zgodność z {formats}.': 'Dataja podawa, zo wotpowěduje {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Dataja wobsahuje digitalnu signaturu.',
 }
 
 PLURALS: dict = {

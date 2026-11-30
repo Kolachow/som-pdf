@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Operațiune revocată.',
     'Nieoczekiwany błąd: {error}': 'Eroare neașteptată: {error}',
     'Przerywanie…': 'Se revocă…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Observațiile despre fișiere apar când indicați un fișier din listă.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Fișierul salvat nu mai declară conformitatea cu {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Semnătura digitală nu a fost transferată în fișierul salvat.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagina {n} · {file}, p. {page}',
     'cięcie za stroną': 'tăietură după această pagină',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}”: această variantă a formatului nu este acceptată.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}”: fișierul este prea mare pentru a fi convertit în PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}”: conversia în PDF a durat prea mult și a fost întreruptă.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Imaginea pe 16 biți a fost salvată cu 8 biți pe culoare.',
+    'Dodano tylko pierwszą klatkę animacji.': 'A fost adăugat doar primul cadru al animației.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagine HDR – culorile pot arăta diferit.',
+    'Pominięto elementy wczytywane z innych plików.': 'Au fost omise elementele încărcate din alte fișiere.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Au fost omise unele efecte pe care programul nu le acceptă.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fișierul a fost salvat fără previzualizarea straturilor combinate – pagina poate fi goală.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Această pagină nu a putut fi afișată',
     'Brak strony do podglądu.': 'Nicio pagină de previzualizat.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Închidere previzualizare',
     'Ctrl + kółko myszy': 'Ctrl + rotița mouse-ului',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoomul previzualizării sau dimensiunea miniaturilor',
+    'Plik deklaruje zgodność z {formats}.': 'Fișierul declară conformitatea cu {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Fișierul conține o semnătură digitală.',
 }
 
 PLURALS: dict = {

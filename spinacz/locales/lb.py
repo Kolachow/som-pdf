@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Ofgebrach.',
     'Nieoczekiwany błąd: {error}': 'Onerwaarte Feeler: {error}',
     'Przerywanie…': 'Gëtt ofgebrach…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Hiweiser zu de Fichieren erschéngen, wann Dir op e Fichier an der Lëscht weist.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'De gespäicherte Fichier deklaréiert keng Konformitéit méi mat {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Déi digital Ënnerschrëft gouf net an de gespäicherte Fichier iwwerholl.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Säit {n} · {file}, S. {page}',
     'cięcie za stroną': 'Trennstell no dëser Säit',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: dës Variant vum Format gëtt net ënnerstëtzt.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: de Fichier ass ze grouss, fir en an e PDF ëmzewandelen.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: d’Ëmwandlung an e PDF huet ze laang gedauert a gouf ofgebrach.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'D’16-Bit-Bild gouf mat 8 Bit pro Faarf gespäichert.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Nëmmen dat éischt Bild vun der Animatioun gouf derbäigesat.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – d’Faarwe kënnen anescht ausgesinn.',
+    'Pominięto elementy wczytywane z innych plików.': 'Elementer, déi aus anere Fichiere geluede ginn, goufen iwwersprongen.',
+    'Pominięto część efektów, których program nie obsługuje.': 'E puer Effekter, déi de Programm net ënnerstëtzt, goufen iwwersprongen.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'De Fichier gouf ouni Virschau vun de kombinéierten Ebene gespäichert – d’Säit ass eventuell eidel.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dës Säit konnt net gewise ginn',
     'Brak strony do podglądu.': 'Keng Säit fir d’Virschau.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Grouss Virschau zoumaachen',
     'Ctrl + kółko myszy': 'Ctrl + Mausrad',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom vun der Virschau oder Gréisst vun de Miniaturen',
+    'Plik deklaruje zgodność z {formats}.': 'De Fichier deklaréiert Konformitéit mat {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'De Fichier enthält eng digital Ënnerschrëft.',
 }
 
 PLURALS: dict = {

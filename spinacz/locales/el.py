@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Ακυρώθηκε.',
     'Nieoczekiwany błąd: {error}': 'Μη αναμενόμενο σφάλμα: {error}',
     'Przerywanie…': 'Ακύρωση…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Οι σημειώσεις για τα αρχεία εμφανίζονται όταν τοποθετείτε τον δείκτη σε ένα αρχείο της λίστας.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Το αποθηκευμένο αρχείο δεν δηλώνει πλέον συμμόρφωση με {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Η ψηφιακή υπογραφή δεν μεταφέρθηκε στο αποθηκευμένο αρχείο.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Σελίδα {n} · {file}, σ. {page}',
     'cięcie za stroną': 'τομή μετά τη σελίδα',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: αυτή η παραλλαγή της μορφής δεν υποστηρίζεται.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: το αρχείο είναι πολύ μεγάλο για μετατροπή σε PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: η μετατροπή σε PDF διήρκεσε πάρα πολύ και διακόπηκε.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Η εικόνα 16 bit αποθηκεύτηκε με 8 bit ανά χρώμα.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Προστέθηκε μόνο το πρώτο καρέ της κινούμενης εικόνας.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Εικόνα HDR – τα χρώματα μπορεί να φαίνονται διαφορετικά.',
+    'Pominięto elementy wczytywane z innych plików.': 'Παραλείφθηκαν στοιχεία που φορτώνονται από άλλα αρχεία.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Παραλείφθηκαν ορισμένα εφέ που δεν υποστηρίζει το πρόγραμμα.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Το αρχείο αποθηκεύτηκε χωρίς προεπισκόπηση των συγχωνευμένων επιπέδων – η σελίδα μπορεί να είναι κενή.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Δεν ήταν δυνατή η εμφάνιση αυτής της σελίδας',
     'Brak strony do podglądu.': 'Δεν υπάρχει σελίδα για προεπισκόπηση.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Κλείσιμο μεγάλης προεπισκόπησης',
     'Ctrl + kółko myszy': 'Ctrl + τροχός ποντικιού',
     'Powiększenie podglądu albo rozmiar miniatur': 'Ζουμ προεπισκόπησης ή μέγεθος μικρογραφιών',
+    'Plik deklaruje zgodność z {formats}.': 'Το αρχείο δηλώνει συμμόρφωση με {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Το αρχείο περιέχει ψηφιακή υπογραφή.',
 }
 
 PLURALS: dict = {

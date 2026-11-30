@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Nullet.',
     'Nieoczekiwany błąd: {error}': 'Fazi dic’hortoz\xa0: {error}',
     'Przerywanie…': 'O nullañ…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Diskouezet e vo an notennoù diwar-benn ar restroù pa lakaot al logodenn war ur restr er roll.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Ne zisklêr ket ken ar restr enrollet bezañ kenglotus gant {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'N’eo ket bet treuzkaset ar sinadur niverel er restr enrollet.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pajenn {n} · {file}, p. {page}',
     'cięcie za stroną': 'troc’h goude ar bajenn-mañ',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} Ko',
     ('rozmiar pliku', '{size} MB'): '{size} Mo',
     ('rozmiar pliku', '{size} GB'): '{size} Go',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«\xa0{name}\xa0»\xa0: n’eo ket skoret an doare-mañ eus ar furmad.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«\xa0{name}\xa0»\xa0: re vras eo ar restr evit bezañ amdroet e PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«\xa0{name}\xa0»\xa0: re bell e padas an amdreiñ e PDF ha paouezet eo bet.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Enrollet eo bet ar skeudenn 16 bit gant 8 bit dre liv.',
+    'Dodano tylko pierwszą klatkę animacji.': 'N’eus bet ouzhpennet nemet skeudenn gentañ ar fiñvskeudenn.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Skeudenn HDR – al livioù a c’hall bezañ disheñvel.',
+    'Pominięto elementy wczytywane z innych plików.': 'Lezet eo bet a-gostez an elfennoù karget eus restroù all.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Lezet ez eus bet a-gostez efedoù zo n’int ket skoret gant ar goulev.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Enrollet eo bet ar restr hep alberz eus ar gwiskadoù kendeuzet – marteze e vo goullo ar bajenn.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'N’haller ket diskouez ar bajenn-mañ',
     'Brak strony do podglądu.': 'Pajenn ebet da ziskouez.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Serriñ an alberz bras',
     'Ctrl + kółko myszy': 'Ctrl + rodig al logodenn',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoum an alberz pe ment ar skeudennigoù',
+    'Plik deklaruje zgodność z {formats}.': 'Disklêriañ a ra ar restr bezañ kenglotus gant {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Ur sinadur niverel zo er restr.',
 }
 
 PLURALS: dict = {

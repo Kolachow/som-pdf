@@ -38,6 +38,11 @@ NARROW_WIDTH = 1180          # poniżej tej szerokości okna panel podglądu cho
 BIG_FILE = 50 * 1024 * 1024
 
 
+def _one_line(name: str) -> str:
+    """Nazwa typu „PDF/A-2b”, której nie wolno dzielić między wiersze."""
+    return name.replace("/", "/\u2060").replace("-", "-\u2060")
+
+
 def _file_filter() -> str:
     """Filtry okna „Dodaj pliki” w bieżącym języku (każdy filtr to osobna, pełna pozycja)."""
     return ";;".join((tr("PDF i obrazy ({patterns})", patterns=importers.PATTERNS),
@@ -1817,7 +1822,8 @@ class MainWindow(QMainWindow):
         formats, signature = pdfcore.lost_claims(groups, sources)
         text = ""
         if formats:
-            text += "\n" + tr("Zapisany plik nie deklaruje już zgodności z {formats}.", formats=", ".join(formats))
+            text += "\n" + tr("Zapisany plik nie deklaruje już zgodności z {formats}.",
+                                formats=", ".join(_one_line(f) for f in formats))
         if signature:
             text += "\n" + tr("Podpis cyfrowy nie przeszedł do zapisanego pliku.")
         return text

@@ -224,7 +224,7 @@ def test_window(win, tmp_path):
     assert "\n" not in text and win.toast._kind == "ok"
     assert open(win.target, "rb").read() == open(p, "rb").read()
     text = win.save()
-    assert text.splitlines()[1:] == ["Zapisany plik nie deklaruje już zgodności z PDF/A-2b, PDF/X-4.",
+    assert text.replace("\u2060", "").splitlines()[1:] == ["Zapisany plik nie deklaruje już zgodności z PDF/A-2b, PDF/X-4.",
                                      "Podpis cyfrowy nie przeszedł do zapisanego pliku."]
     assert win.toast._kind == "warn"
     win.target = p                                         # zapis całości na swoje miejsce – nic się nie zmienia

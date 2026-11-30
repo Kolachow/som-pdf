@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Afbraken.',
     'Nieoczekiwany błąd: {error}': 'Fehler, mit den nüms rekent hett: {error}',
     'Przerywanie…': 'Warrt afbraken…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Henwiesen to de Datein kaamt, wenn du mit de Muus op en Datei in de List wiest.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'De sekerte Datei seggt nich mehr, dat se to {formats} passt.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'De digitale Ünnerschrift is nich mit in de sekerte Datei kamen.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Siet {n} · {file}, S. {page}',
     'cięcie za stroną': 'Snitt achter düsse Siet',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: Düsse Oort vun dat Format geiht nich.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: De Datei is to groot, dat een ehr in PDF ümwanneln kann.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: Dat Ümwanneln in PDF hett to lang duurt un is afbraken worrn.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'Dat 16-Bit-Bild is mit 8 Bit för elke Farv sekert worrn.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Blots dat eerste Bild vun de Animatschoon is toföögt worrn.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – de Farven künnt anners utsehn.',
+    'Pominięto elementy wczytywane z innych plików.': 'Delen, de ut annere Datein laadt warrt, sünd utlaten worrn.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Wölk Effekten, de dat Programm nich kann, sünd utlaten worrn.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'De Datei is ahn Vöransicht vun de tosamenföögten Lagen sekert worrn – de Siet kann leddig wesen.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Düsse Siet leet sik nich wiesen',
     'Brak strony do podglądu.': 'Keen Siet to’n Wiesen.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Grote Vöransicht tomaken',
     'Ctrl + kółko myszy': 'Strg + Muusrad',
     'Powiększenie podglądu albo rozmiar miniatur': 'Vöransicht vergröttern oder Grött vun de lütten Biller',
+    'Plik deklaruje zgodność z {formats}.': 'De Datei seggt, dat se to {formats} passt.',
+    'Plik zawiera podpis cyfrowy.': 'In de Datei is en digitale Ünnerschrift.',
 }
 
 PLURALS: dict = {

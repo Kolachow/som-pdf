@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Гамәл туктатылды.',
     'Nieoczekiwany błąd: {error}': 'Көтелмәгән хата: {error}',
     'Przerywanie…': 'Туктату…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Файллар турында искәрмәләр исемлектәге файлга күрсәткәч күренәчәк.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Сакланган файл {formats} белән туры килүен бүтән белдерми.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Санлы имза сакланган файлга күчмәде.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Бит {n} · {file}, {page} б.',
     'cięcie za stroną': 'биттән соң кисем',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} КБ',
     ('rozmiar pliku', '{size} MB'): '{size} МБ',
     ('rozmiar pliku', '{size} GB'): '{size} ГБ',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: форматның бу төре танылмый.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: файл PDF-ка әйләндерү өчен артык зур.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: PDF-ка әйләндерү артык озакка сузылды һәм туктатылды.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16 битлы рәсем һәр төскә 8 бит белән сакланды.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Анимациянең беренче кадры гына өстәлде.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR рәсем – төсләр башкача күренергә мөмкин.',
+    'Pominięto elementy wczytywane z innych plików.': 'Башка файллардан йөкләнә торган элементлар калдырып кителде.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Программа танымаган кайбер эффектлар калдырып кителде.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл катламнарның берләштерелгән күренешеннән башка сакланган – бит буш булырга мөмкин.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Бу битне күрсәтеп булмады',
     'Brak strony do podglądu.': 'Карау өчен бит юк.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Зур карауны ябу',
     'Ctrl + kółko myszy': 'Ctrl + тычкан тәгәрмәче',
     'Powiększenie podglądu albo rozmiar miniatur': 'Карау масштабы яки миниатюралар зурлыгы',
+    'Plik deklaruje zgodność z {formats}.': 'Файл {formats} белән туры килүен белдерә.',
+    'Plik zawiera podpis cyfrowy.': 'Файлда санлы имза бар.',
 }
 
 PLURALS: dict = {

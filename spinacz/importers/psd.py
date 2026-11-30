@@ -69,12 +69,12 @@ def _read(r: _Reader, check_size) -> Psd:
 
     sig, version, channels, height, width, depth, mode = r.get("4sH6xHIIHH")
     if sig != b"8BPS" or version not in (1, 2) or not 1 <= channels <= 56 or not width or not height:
-        raise ConvertError("damaged", "nagłówek")
+        raise ConvertError("damaged", "header")
     if mode not in _CHANNELS or depth not in (1, 8, 16) or (mode == BITMAP) != (depth == 1):
-        raise ConvertError("unsupported", f"tryb {mode}, {depth} bitów")
+        raise ConvertError("unsupported", f"mode {mode}, {depth} bit")
     base = _CHANNELS[mode]
     if channels < base:
-        raise ConvertError("damaged", "kanały")
+        raise ConvertError("damaged", "channels")
     row = (width + 7) // 8 if depth == 1 else width * depth // 8
     check_size(width, height, row * height * min(channels, base + 1))
     palette = r.read(r.get("I"))

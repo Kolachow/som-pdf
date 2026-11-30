@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'İptal edildi.',
     'Nieoczekiwany błąd: {error}': 'Beklenmeyen hata: {error}',
     'Przerywanie…': 'İptal ediliyor…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Dosyalarla ilgili notlar, listede bir dosyanın üzerine gelindiğinde gösterilir.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Kaydedilen dosya artık {formats} uyumluluğu beyan etmiyor.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Dijital imza kaydedilen dosyaya aktarılmadı.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Sayfa {n} · {file}, s. {page}',
     'cięcie za stroną': 'bu sayfadan sonra kesim',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: biçimin bu türü desteklenmiyor.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: dosya PDF’ye dönüştürülemeyecek kadar büyük.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: PDF’ye dönüştürme çok uzun sürdü ve durduruldu.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16 bitlik resim renk başına 8 bit ile kaydedildi.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Animasyonun yalnızca ilk karesi eklendi.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR resim – renkler farklı görünebilir.',
+    'Pominięto elementy wczytywane z innych plików.': 'Başka dosyalardan yüklenen öğeler atlandı.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Programın desteklemediği bazı efektler atlandı.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Dosya, birleştirilmiş katman önizlemesi olmadan kaydedilmiş – sayfa boş olabilir.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Bu sayfa görüntülenemedi',
     'Brak strony do podglądu.': 'Önizlenecek sayfa yok.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Büyük önizlemeyi kapat',
     'Ctrl + kółko myszy': 'Ctrl + fare tekerleği',
     'Powiększenie podglądu albo rozmiar miniatur': 'Önizleme yakınlaştırması veya küçük resim boyutu',
+    'Plik deklaruje zgodność z {formats}.': 'Dosya {formats} uyumluluğu beyan ediyor.',
+    'Plik zawiera podpis cyfrowy.': 'Dosya dijital imza içeriyor.',
 }
 
 PLURALS: dict = {

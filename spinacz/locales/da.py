@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Annulleret.',
     'Nieoczekiwany błąd: {error}': 'Uventet fejl: {error}',
     'Przerywanie…': 'Annullerer…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Bemærkninger om filer vises, når du peger på en fil på listen.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Den gemte fil angiver ikke længere overensstemmelse med {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Den digitale signatur blev ikke overført til den gemte fil.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Side {n} · {file}, s. {page}',
     'cięcie za stroną': 'snit efter siden',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '”{name}”: denne variant af formatet understøttes ikke.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '”{name}”: filen er for stor til at blive konverteret til PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '”{name}”: konverteringen til PDF tog for lang tid og blev afbrudt.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bit-billedet blev gemt med 8 bit pr. farve.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Kun det første billede i animationen blev tilføjet.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-billede – farverne kan se anderledes ud.',
+    'Pominięto elementy wczytywane z innych plików.': 'Elementer, der indlæses fra andre filer, blev sprunget over.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Nogle effekter, som programmet ikke understøtter, blev sprunget over.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Filen er gemt uden forhåndsvisning af de sammenlagte lag – siden kan være tom.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Siden kunne ikke vises',
     'Brak strony do podglądu.': 'Ingen side at vise.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Luk stor forhåndsvisning',
     'Ctrl + kółko myszy': 'Ctrl + musehjul',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom i forhåndsvisningen eller miniaturestørrelse',
+    'Plik deklaruje zgodność z {formats}.': 'Filen angiver overensstemmelse med {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Filen indeholder en digital signatur.',
 }
 
 PLURALS: dict = {

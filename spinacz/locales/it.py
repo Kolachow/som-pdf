@@ -564,6 +564,20 @@ MESSAGES: dict = {
     'Proponowane': 'Suggerite',
     'Wszystkie języki': 'Tutte le lingue',
     'Nie ma takiego języka.': 'Lingua non disponibile.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': "Le note sui file vengono mostrate passando il puntatore su un file dell'elenco.",
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Il file salvato non dichiara più la conformità a {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'La firma digitale non è stata trasferita nel file salvato.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: questa variante del formato non è supportata.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: il file è troppo grande per essere convertito in PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: la conversione in PDF è durata troppo a lungo ed è stata interrotta.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': "L'immagine a 16 bit è stata salvata con 8 bit per colore.",
+    'Dodano tylko pierwszą klatkę animacji.': "È stato aggiunto solo il primo fotogramma dell'animazione.",
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Immagine HDR – i colori possono apparire diversi.',
+    'Pominięto elementy wczytywane z innych plików.': 'Gli elementi caricati da altri file sono stati ignorati.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Alcuni effetti non supportati dal programma sono stati ignorati.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': "Il file è stato salvato senza l'anteprima dei livelli uniti – la pagina può essere vuota.",
+    'Plik deklaruje zgodność z {formats}.': 'Il file dichiara la conformità a {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Il file contiene una firma digitale.',
 }
 
 PLURALS: dict = {

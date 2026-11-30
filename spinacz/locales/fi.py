@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Peruutettu.',
     'Nieoczekiwany błąd: {error}': 'Odottamaton virhe: {error}',
     'Przerywanie…': 'Keskeytetään…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Tiedostoja koskevat huomautukset näkyvät, kun osoitat tiedostoa luettelossa.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Tallennettu tiedosto ei enää ilmoita yhteensopivuutta: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digitaalinen allekirjoitus ei siirtynyt tallennettuun tiedostoon.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Sivu {n} · {file}, s. {page}',
     'cięcie za stroną': 'jakokohta sivun jälkeen',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} kt',
     ('rozmiar pliku', '{size} MB'): '{size} Mt',
     ('rozmiar pliku', '{size} GB'): '{size} Gt',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '”{name}”: tätä muodon muunnelmaa ei tueta.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '”{name}”: tiedosto on liian suuri muunnettavaksi PDF-muotoon.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '”{name}”: muuntaminen PDF-muotoon kesti liian kauan ja keskeytettiin.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bittinen kuva tallennettiin 8 bitillä väriä kohti.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Vain animaation ensimmäinen kuva lisättiin.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-kuva – värit voivat näyttää erilaisilta.',
+    'Pominięto elementy wczytywane z innych plików.': 'Muista tiedostoista ladattavat osat ohitettiin.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Osa tehosteista, joita ohjelma ei tue, ohitettiin.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Tiedosto on tallennettu ilman yhdistettyjen tasojen esikatselua – sivu voi olla tyhjä.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tämän sivun näyttäminen epäonnistui',
     'Brak strony do podglądu.': 'Ei esikatseltavaa sivua.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Sulje suuri esikatselu',
     'Ctrl + kółko myszy': 'Ctrl + hiiren rulla',
     'Powiększenie podglądu albo rozmiar miniatur': 'Esikatselun zoomaus tai pikkukuvien koko',
+    'Plik deklaruje zgodność z {formats}.': 'Tiedosto ilmoittaa yhteensopivuuden: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Tiedosto sisältää digitaalisen allekirjoituksen.',
 }
 
 PLURALS: dict = {

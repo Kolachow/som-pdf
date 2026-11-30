@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Anulowóno.',
     'Nieoczekiwany błąd: {error}': 'Niespòdzónô fela: {error}',
     'Przerywanie…': 'Przeriwanié…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Ùwôdżi do lopków pòkażą sã, czej wskażesz lopk na lësce.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Zapisóny lopk ju nie deklarëje zgòdnoscë z {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Cyfrowi pòdpis nie przeszedł do zapisónégò lopka.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Starna {n} · {file}, st. {page}',
     'cięcie za stroną': 'cãcé za starną',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}”: nen ôrt fòrmatu nie je òbsłëgiwóny.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}”: lopk je za wiôldżi, żebë gò zamienic na PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}”: zamiana na PDF dérowała za długò i òstała przerwónô.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitowi òbrôzk zapisóno z 8 bitama na farwã.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Dodóno blós pierszą klôtkã animacëji.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Òbrôzk HDR – farwë mògą wëzdrzec jinaczi.',
+    'Pominięto elementy wczytywane z innych plików.': 'Pòminiãto elementë wczëtëwóné z jinëch lopków.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Pòminiãto dzél efektów, chtërnëch program nie òbsłëgiwô.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Lopk zapisóno bez pòdzérkù złożonëch wiôrsztów – starna mòże bëc pùstô.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nie dało sã pòkazac ny starnë',
     'Brak strony do podglądu.': 'Ni ma starnë do pòdzérkù.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Zamkni wiôldżi pòdzérk',
     'Ctrl + kółko myszy': 'Ctrl + kółkò mëszë',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zwikszenié pòdzérkù abò miara miniaturów',
+    'Plik deklaruje zgodność z {formats}.': 'Lopk deklarëje zgòdnosc z {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Lopk mô w se cyfrowi pòdpis.',
 }
 
 PLURALS: dict = {

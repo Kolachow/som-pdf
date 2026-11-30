@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Cancelouse.',
     'Nieoczekiwany błąd: {error}': 'Erro inesperado: {error}',
     'Przerywanie…': 'Cancelando…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'As notas sobre os ficheiros móstranse ao pasar o punteiro sobre un ficheiro da lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'O ficheiro gardado xa non declara conformidade con {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'A sinatura dixital non se conservou no ficheiro gardado.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Páxina {n} · {file}, p. {page}',
     'cięcie za stroną': 'corte despois desta páxina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} kB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«{name}»: esta variante do formato non é compatible.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«{name}»: o ficheiro é demasiado grande para convertelo a PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«{name}»: a conversión a PDF tardou demasiado e interrompeuse.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'A imaxe de 16 bits gardouse con 8 bits por cor.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Só se engadiu o primeiro fotograma da animación.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imaxe HDR: as cores poden verse diferentes.',
+    'Pominięto elementy wczytywane z innych plików.': 'Omitíronse os elementos cargados desde outros ficheiros.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Omitíronse algúns efectos non compatibles co programa.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'O ficheiro gardouse sen a vista previa das capas combinadas: a páxina pode estar baleira.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Non foi posible amosar esta páxina',
     'Brak strony do podglądu.': 'Non hai páxina para a vista previa.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Pechar a vista previa grande',
     'Ctrl + kółko myszy': 'Ctrl + roda do rato',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom da vista previa ou tamaño das miniaturas',
+    'Plik deklaruje zgodność z {formats}.': 'O ficheiro declara conformidade con {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'O ficheiro contén unha sinatura dixital.',
 }
 
 PLURALS: dict = {

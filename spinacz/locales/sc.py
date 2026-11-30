@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Annulladu.',
     'Nieoczekiwany błąd: {error}': 'Faddina chi non s’isetaiat: {error}',
     'Przerywanie…': 'Annullende…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Sas notas de sos archìvios si mustrant passende su puntadore subra de un’archìviu de sa lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'S’archìviu sarvadu non declarat prus sa cunformidade cun {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Sa firma digitale no est colada in s’archìviu sarvadu.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pàgina {n} · {file}, p. {page}',
     'cięcie za stroną': 'segadura a pustis de sa pàgina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: custa variante de su formadu non si podet impreare.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: s’archìviu est tropu mannu pro lu cunvertire in PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: sa cunversione in PDF est durada tropu e est istada interrùmpida.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'S’imàgine de 16 bit est istada sarvada cun 8 bit pro colore.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Agiuntu petzi su primu fotogramma de s’animatzione.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imàgine HDR – sos colores podent pàrrere diferentes.',
+    'Pominięto elementy wczytywane z innych plików.': 'Brincados sos elementos carrigados dae àteros archìvios.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Brincada una parte de sos efetos chi su programma non podet impreare.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'S’archìviu est istadu sarvadu chene s’anteprima de sos livellos unidos – sa pàgina podet èssere bòida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'No at fatu a ammustrare custa pàgina',
     'Brak strony do podglądu.': 'Peruna pàgina pro s’anteprima.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Serra s’anteprima manna',
     'Ctrl + kółko myszy': 'Ctrl + roda de su ratu',
     'Powiększenie podglądu albo rozmiar miniatur': 'Ammanniamentu de s’anteprima o mannària de sas miniaturas',
+    'Plik deklaruje zgodność z {formats}.': 'S’archìviu declarat sa cunformidade cun {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'S’archìviu cuntenet una firma digitale.',
 }
 
 PLURALS: dict = {

@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Bertan behera utzi da.',
     'Nieoczekiwany błąd: {error}': 'Ustekabeko errorea: {error}',
     'Przerywanie…': 'Bertan behera uzten…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Fitxategiei buruzko oharrak ikusteko, jarri erakuslea zerrendako fitxategi baten gainean.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Gordetako fitxategiak jada ez du adostasun hau adierazten: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Sinadura digitala ez da gordetako fitxategira pasatu.',
     # models.py
     'Strona {n} · {file}, s. {page}': '{n}. orrialdea · {file}, {page}. orr.',
     'cięcie za stroną': 'mozketa orrialde honen ondoren',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: formatuaren aldaera hau ez da onartzen.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: fitxategia handiegia da PDF bihurtzeko.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: PDF bihurtzeak gehiegi iraun du eta eten egin da.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16 biteko irudia kolore bakoitzeko 8 bitekin gorde da.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Animazioaren lehen fotograma bakarrik gehitu da.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR irudia: koloreak desberdin ikus daitezke.',
+    'Pominięto elementy wczytywane z innych plików.': 'Beste fitxategi batzuetatik kargatutako elementuak baztertu dira.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Programak onartzen ez dituen efektu batzuk baztertu dira.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fitxategia geruza konbinatuen aurrebistarik gabe gorde da: orrialdea hutsik egon daiteke.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ezin izan da orrialde hau bistaratu',
     'Brak strony do podglądu.': 'Ez dago aurreikusteko orrialderik.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Itxi aurrebista handia',
     'Ctrl + kółko myszy': 'Ktrl + saguaren gurpila',
     'Powiększenie podglądu albo rozmiar miniatur': 'Aurrebistaren zooma edo miniaturen tamaina',
+    'Plik deklaruje zgodność z {formats}.': 'Fitxategiak adostasun hau adierazten du: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Fitxategiak sinadura digitala du.',
 }
 
 PLURALS: dict = {

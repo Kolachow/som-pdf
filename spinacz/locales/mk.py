@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Откажано.',
     'Nieoczekiwany błąd: {error}': 'Неочекувана грешка: {error}',
     'Przerywanie…': 'Се прекинува…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Забелешките за датотеките се прикажуваат кога ќе покажете на датотека во списокот.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Зачуваната датотека повеќе не декларира усогласеност со {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Дигиталниот потпис не е пренесен во зачуваната датотека.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Страница {n} · {file}, стр. {page}',
     'cięcie za stroną': 'рез зад страницата',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: оваа варијанта на форматот не е поддржана.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: датотеката е преголема за да се претвори во PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: претворањето во PDF траеше предолго и беше прекинато.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-битната слика е зачувана со 8 бита по боја.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Додадена е само првата рамка од анимацијата.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-слика – боите може да изгледаат поинаку.',
+    'Pominięto elementy wczytywane z innych plików.': 'Прескокнати се елементи што се вчитуваат од други датотеки.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Прескокнати се некои ефекти што програмата не ги поддржува.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Датотеката е зачувана без споен преглед на слоевите – страницата може да биде празна.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Страницава не можеше да се прикаже',
     'Brak strony do podglądu.': 'Нема страница за преглед.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Затвори го големиот преглед',
     'Ctrl + kółko myszy': 'Ctrl + тркалцето на глувчето',
     'Powiększenie podglądu albo rozmiar miniatur': 'Зголемување на прегледот или големина на минијатурите',
+    'Plik deklaruje zgodność z {formats}.': 'Датотеката декларира усогласеност со {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Датотеката содржи дигитален потпис.',
 }
 
 PLURALS: dict = {

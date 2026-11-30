@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Tühistatud.',
     'Nieoczekiwany błąd: {error}': 'Ootamatu tõrge: {error}',
     'Przerywanie…': 'Katkestamine…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Märkused failide kohta ilmuvad, kui osutate loendis failile.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Salvestatud fail ei deklareeri enam vastavust: {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Digiallkiri ei kandunud salvestatud faili üle.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Lehekülg {n} · {file}, lk {page}',
     'cięcie za stroną': 'lõikekoht selle lehekülje järel',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '„{name}“: seda vormingu varianti ei toetata.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '„{name}“: fail on PDF-iks teisendamiseks liiga suur.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '„{name}“: PDF-iks teisendamine kestis liiga kaua ja katkestati.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitine pilt salvestati 8 bitiga värvi kohta.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Lisati ainult animatsiooni esimene kaader.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-pilt – värvid võivad välja näha teistsugused.',
+    'Pominięto elementy wczytywane z innych plików.': 'Muudest failidest laaditavad elemendid jäeti vahele.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Osa efekte, mida programm ei toeta, jäeti vahele.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fail on salvestatud ilma ühendatud kihtide eelvaateta – lehekülg võib olla tühi.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Seda lehekülge ei õnnestunud kuvada',
     'Brak strony do podglądu.': 'Eelvaateks pole lehekülge.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Sulge suur eelvaade',
     'Ctrl + kółko myszy': 'Ctrl + hiireratas',
     'Powiększenie podglądu albo rozmiar miniatur': 'Eelvaate suurendus või pisipiltide suurus',
+    'Plik deklaruje zgodność z {formats}.': 'Fail deklareerib vastavust: {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Fail sisaldab digiallkirja.',
 }
 
 PLURALS: dict = {

@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Geannuleerd.',
     'Nieoczekiwany błąd: {error}': 'Onverwachte fout: {error}',
     'Przerywanie…': 'Annuleren…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Opmerkingen bij bestanden verschijnen als u een bestand in de lijst aanwijst.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Het opgeslagen bestand geeft niet meer aan te voldoen aan {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'De digitale handtekening is niet overgenomen in het opgeslagen bestand.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagina {n} · {file}, p. {page}',
     'cięcie za stroną': 'splitspunt na deze pagina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: deze variant van de indeling wordt niet ondersteund.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: het bestand is te groot om naar PDF te converteren.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: het converteren naar PDF duurde te lang en is afgebroken.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'De 16-bits afbeelding is opgeslagen met 8 bits per kleur.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Alleen het eerste frame van de animatie is toegevoegd.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-afbeelding – kleuren kunnen er anders uitzien.',
+    'Pominięto elementy wczytywane z innych plików.': 'Elementen die uit andere bestanden worden geladen, zijn overgeslagen.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Sommige effecten die het programma niet ondersteunt, zijn overgeslagen.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Het bestand is opgeslagen zonder voorbeeld van de samengevoegde lagen – de pagina kan leeg zijn.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Kan deze pagina niet weergeven',
     'Brak strony do podglądu.': 'Geen pagina om weer te geven.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Groot voorbeeld sluiten',
     'Ctrl + kółko myszy': 'Ctrl + muiswiel',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom van voorbeeld of grootte van miniaturen',
+    'Plik deklaruje zgodność z {formats}.': 'Het bestand geeft aan te voldoen aan {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Het bestand bevat een digitale handtekening.',
 }
 
 PLURALS: dict = {

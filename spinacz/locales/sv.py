@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Avbrutet.',
     'Nieoczekiwany błąd: {error}': 'Oväntat fel: {error}',
     'Przerywanie…': 'Avbryter…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Anmärkningar om filer visas när du pekar på en fil i listan.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'Den sparade filen anger inte längre överensstämmelse med {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'Den digitala signaturen följde inte med till den sparade filen.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Sida {n} · {file}, s. {page}',
     'cięcie za stroną': 'snitt efter sidan',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} KB',
     ('rozmiar pliku', '{size} MB'): '{size} MB',
     ('rozmiar pliku', '{size} GB'): '{size} GB',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '”{name}”: den här varianten av formatet stöds inte.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '”{name}”: filen är för stor för att konverteras till PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '”{name}”: konverteringen till PDF tog för lång tid och avbröts.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': '16-bitarsbilden sparades med 8 bitar per färg.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Endast den första bildrutan i animeringen lades till.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-bild – färgerna kan se annorlunda ut.',
+    'Pominięto elementy wczytywane z innych plików.': 'Element som läses in från andra filer hoppades över.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Vissa effekter som programmet inte stöder hoppades över.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Filen har sparats utan förhandsgranskning av de sammanslagna lagren – sidan kan vara tom.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Det gick inte att visa sidan',
     'Brak strony do podglądu.': 'Ingen sida att förhandsgranska.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Stäng stor förhandsgranskning',
     'Ctrl + kółko myszy': 'Ctrl + mushjulet',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zooma förhandsgranskningen eller ändra miniatyrstorleken',
+    'Plik deklaruje zgodność z {formats}.': 'Filen anger överensstämmelse med {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'Filen innehåller en digital signatur.',
 }
 
 PLURALS: dict = {

@@ -154,6 +154,9 @@ MESSAGES: dict = {
     'Anulowano.': 'Operazione abbandunata.',
     'Nieoczekiwany błąd: {error}': 'Sbagliu inaspettatu\xa0: {error}',
     'Przerywanie…': 'Interruzzione…',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'E rimarche nant’à i schedarii s’affissanu quandu u puntadore passa nant’à un schedariu di a lista.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'U schedariu arregistratu ùn dichjara più a cunfurmità cù {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'A firma numerica ùn hè micca stata ripresa in u schedariu arregistratu.',
     # models.py
     'Strona {n} · {file}, s. {page}': 'Pagina {n} · {file}, p. {page}',
     'cięcie za stroną': 'tagliu dopu à sta pagina',
@@ -194,6 +197,15 @@ MESSAGES: dict = {
     ('rozmiar pliku', '{size} KB'): '{size} Ko',
     ('rozmiar pliku', '{size} MB'): '{size} Mo',
     ('rozmiar pliku', '{size} GB'): '{size} Go',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '«\xa0{name}\xa0»\xa0: sta variante di u furmatu ùn hè micca accettata.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '«\xa0{name}\xa0»\xa0: u schedariu hè troppu maiò per esse cunvertitu in PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '«\xa0{name}\xa0»\xa0: a cunversione in PDF hà duratu troppu tempu è hè stata interrotta.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'A fiura di 16 bit hè stata arregistrata cù 8 bit per culore.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Hè stata aghjunta solu a prima fiura di l’animazione.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'Fiura HDR – i culori ponu parè sfarenti.',
+    'Pominięto elementy wczytywane z innych plików.': 'L’elementi caricati da altri schedarii sò stati ignurati.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Una parte di l’effetti chì u prugramma ùn accetta micca hè stata ignurata.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'U schedariu hè statu arregistratu senza l’anteprima di i strati uniti – a pagina pò esse viota.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibule d’affissà sta pagina',
     'Brak strony do podglądu.': 'Nisuna pagina da affissà.',
@@ -314,6 +326,8 @@ MESSAGES: dict = {
     'Zamknij duży podgląd': 'Chjode a grande anteprima',
     'Ctrl + kółko myszy': 'Ctrl + rotella di u topu',
     'Powiększenie podglądu albo rozmiar miniatur': 'Zoom di l’anteprima o dimensione di e miniature',
+    'Plik deklaruje zgodność z {formats}.': 'U schedariu dichjara a cunfurmità cù {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'U schedariu cuntene una firma numerica.',
 }
 
 PLURALS: dict = {

@@ -569,6 +569,20 @@ MESSAGES: dict = {
     'Proponowane': 'Suggested',
     'Wszystkie języki': 'All languages',
     'Nie ma takiego języka.': 'There is no such language.',
+    'Uwagi do plików pokażą się po wskazaniu pliku na liście.': 'Notes about files appear when you point to a file in the list.',
+    'Zapisany plik nie deklaruje już zgodności z {formats}.': 'The saved file no longer claims conformance with {formats}.',
+    'Podpis cyfrowy nie przeszedł do zapisanego pliku.': 'The digital signature wasn’t carried over to the saved file.',
+    '„{name}”: ta odmiana formatu nie jest obsługiwana.': '“{name}”: this variant of the format isn’t supported.',
+    '„{name}”: plik jest zbyt duży, żeby zamienić go na PDF.': '“{name}”: the file is too large to convert to PDF.',
+    '„{name}”: zamiana na PDF trwała zbyt długo i została przerwana.': '“{name}”: converting to PDF took too long and was stopped.',
+    'Obraz 16-bitowy zapisano z 8 bitami na kolor.': 'The 16-bit image was saved with 8 bits per color.',
+    'Dodano tylko pierwszą klatkę animacji.': 'Only the first frame of the animation was added.',
+    'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR image – colors may look different.',
+    'Pominięto elementy wczytywane z innych plików.': 'Elements loaded from other files were skipped.',
+    'Pominięto część efektów, których program nie obsługuje.': 'Some effects the program doesn’t support were skipped.',
+    'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'The file was saved without a preview of the merged layers – the page may be blank.',
+    'Plik deklaruje zgodność z {formats}.': 'The file claims conformance with {formats}.',
+    'Plik zawiera podpis cyfrowy.': 'The file contains a digital signature.',
 }
 
 PLURALS: dict = {
