@@ -113,9 +113,9 @@ def _kw(node: ast.Call, name: str):
 
 def source_files() -> list[str]:
     out = []
-    for name in sorted(os.listdir(PKG)):
-        if name.endswith(".py") and name not in SKIP_FILES:
-            out.append(os.path.join(PKG, name))
+    for folder, dirs, names in os.walk(PKG):
+        dirs[:] = sorted(d for d in dirs if d not in ("locales", "update", "__pycache__"))
+        out += [os.path.join(folder, n) for n in sorted(names) if n.endswith(".py") and n not in SKIP_FILES]
     return out
 
 

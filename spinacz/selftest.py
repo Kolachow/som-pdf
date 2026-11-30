@@ -35,17 +35,18 @@ def _render_check(path: str) -> bool:
 
 def _image_check(tmp: str) -> bool:
     """Konwersja zdjęcia w procesie pomocniczym – tak jak przy dodawaniu zdjęć w programie."""
-    import concurrent.futures
-    import multiprocessing
-
     from PIL import Image
 
-    from . import pdfcore
+    from . import importers
+    from .importers.service import ConvertService
     p = os.path.join(tmp, "zdjecie.jpg")
     Image.new("RGB", (60, 40), "white").save(p)
-    os.environ["PYINSTALLER_SUPPRESS_SPLASH_SCREEN"] = "1"
-    with concurrent.futures.ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as ex:
-        return ex.submit(pdfcore.image_to_pdf_bytes, p).result(timeout=60).startswith(b"%PDF")
+    service = ConvertService()
+    try:
+        done = service.convert(p, importers.detect(p))
+        return done is not None and done.pdf.startswith(b"%PDF")
+    finally:
+        service.kill()
 
 
 def _language_check() -> "list[str]":

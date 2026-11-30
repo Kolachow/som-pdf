@@ -14,9 +14,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFile
                                QMessageBox, QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, i18n, icons, pdfcore, qtlang
+from . import APP_NAME, i18n, icons, importers, pdfcore, qtlang
 from .grid import PageGridView, supported_paths
 from .i18n import N_, Lazy, Retranslator, ntr, tr
+from .importers import ConvertError
+from .importers.service import ConvertCancelled, ConvertService
 from .language_popup import LanguagePopup
 from .models import PagesModel, SourcePagesModel, Workspace
 from .pdfcore import Cancelled, PageItem, PasswordCancelled, PdfError, RangeError
@@ -31,7 +33,6 @@ from .widgets import BusyOverlay, EmptyState, FileCard, ShortcutsDialog, Toast, 
 # teksty tłumaczone dopiero przy użyciu: tr(ROTATION_TEXT[obrót])
 ROTATION_TEXT = {90: N_("obrót w prawo"), 180: N_("obrót o 180°"), 270: N_("obrót w lewo")}
 
-OPEN_PATTERNS = "*.pdf *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff"
 MIN_WIDTH, MIN_HEIGHT = 980, 620
 NARROW_WIDTH = 1180          # poniżej tej szerokości okna panel podglądu chowa się sam
 BIG_FILE = 50 * 1024 * 1024
@@ -39,7 +40,7 @@ BIG_FILE = 50 * 1024 * 1024
 
 def _file_filter() -> str:
     """Filtry okna „Dodaj pliki” w bieżącym języku (każdy filtr to osobna, pełna pozycja)."""
-    return ";;".join((tr("PDF i obrazy ({patterns})", patterns=OPEN_PATTERNS),
+    return ";;".join((tr("PDF i obrazy ({patterns})", patterns=importers.PATTERNS),
                       tr("Dokumenty PDF ({patterns})", patterns="*.pdf"),
                       tr("Wszystkie pliki ({patterns})", patterns="*.*")))
 
@@ -116,8 +117,7 @@ class MainWindow(QMainWindow):
         self.updates = UpdateController(self.settings, self)
         self._update_items: tuple = ()
         self._launch_dialog = None
-        self._img_pool = None          # proces do konwersji zdjęć (nie blokuje interfejsu)
-        self._img_bound: set[int] = set()
+        self._converter = ConvertService()       # zamienia inne formaty na PDF (osobny proces, nie blokuje okna)
         self._range_selecting = False
         # stałe teksty okna – ustawiane ponownie po zmianie języka (apply_language)
         self._rt = Retranslator()
@@ -1001,11 +1001,7 @@ class MainWindow(QMainWindow):
         self.toast.hide()
         self.hide()
         self.render.shutdown()
-        if self._img_pool is not None:
-            try:
-                self._img_pool.shutdown(wait=False, cancel_futures=True)
-            except Exception:
-                pass
+        self._converter.kill()
         self.ws.close_all()
         e.accept()
 
@@ -1077,14 +1073,15 @@ class MainWindow(QMainWindow):
 
         def heavy(p: str) -> bool:
             try:
-                return os.path.splitext(p)[1].lower() in pdfcore.IMAGE_EXTS or os.path.getsize(p) > BIG_FILE
+                return os.path.splitext(p)[1].lower() in importers.IMAGE_EXTS or os.path.getsize(p) > BIG_FILE
             except OSError:
                 return False
 
         show_overlay = len(paths) > 3 or any(heavy(p) for p in paths)
         self._busy = True
+        self._cancel.clear()
         if show_overlay:
-            self.overlay.start(tr("Wczytywanie plików…"), "", cancellable=False)
+            self.overlay.start(tr("Wczytywanie plików…"), "")
             self.overlay.bar.setRange(0, len(paths))
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -1094,8 +1091,10 @@ class MainWindow(QMainWindow):
                     self.overlay.set_detail(detail)
                     self.overlay.bar.setValue(i)
                     if not self.overlay.isVisible():
-                        self.overlay.start(tr("Wczytywanie plików…"), detail, cancellable=False)
+                        self.overlay.start(tr("Wczytywanie plików…"), detail)
                 QApplication.processEvents()
+                if self._cancel.is_set():
+                    break
                 key = os.path.normcase(os.path.abspath(path))
                 if key in seen:
                     continue
@@ -1112,8 +1111,11 @@ class MainWindow(QMainWindow):
                 if old is not None:
                     self._mark_stale(old)
                 try:
-                    prepared = self._convert_image(path)
-                    src = pdfcore.open_source(path, self.ws.next_color(), self._ask_password, prepared=prepared)
+                    fmt = importers.detect(path)
+                    prepared = self._convert(path, fmt)
+                    src = pdfcore.open_source(path, self.ws.next_color(), self._ask_password, prepared=prepared, fmt=fmt)
+                except ConvertCancelled:
+                    break
                 except PasswordCancelled:
                     skipped += 1
                     continue
@@ -1135,13 +1137,7 @@ class MainWindow(QMainWindow):
                 self.overlay.stop()
             self._busy = False
 
-        if self._img_pool is not None:
-            # proces pomocniczy zajmuje sporo pamięci – zwalniamy go po wczytaniu
-            try:
-                self._img_pool.shutdown(wait=False)
-            except Exception:
-                pass
-            self._img_pool = None
+        self._converter.close()
         if insert_at is not None:
             add_pages_from = dropped
         elif self.auto_add.isChecked():
@@ -1186,46 +1182,20 @@ class MainWindow(QMainWindow):
             self.toast.show_message(self.theme, tr("Ten plik jest już na liście."), "info")
         elif skipped and not errors:
             self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
+        elif self._cancel.is_set() and not errors:
+            self.toast.show_message(self.theme, tr("Anulowano."), "info")
 
-    def _convert_image(self, path: str) -> "bytes | None":
-        """Zamienia zdjęcie na PDF w osobnym procesie, pozwalając oknu się odświeżać.
-        None = proces pomocniczy niedostępny (konwersja odbędzie się na miejscu)."""
-        if os.path.splitext(path)[1].lower() not in pdfcore.IMAGE_EXTS:
+    def _convert(self, path: str, fmt) -> "bytes | None":
+        """Zamienia plik na PDF w osobnym procesie, pozwalając oknu się odświeżać i przerwać pracę.
+        None = to PDF albo proces pomocniczy niedostępny (zamiana odbędzie się na miejscu)."""
+        if fmt is None or fmt.id == "pdf" or not pdfcore.can_open(path):
             return None
-        import concurrent.futures
-        import concurrent.futures.process
-        name = os.path.basename(path)
         try:
-            if self._img_pool is None:
-                import multiprocessing
-                os.environ["PYINSTALLER_SUPPRESS_SPLASH_SCREEN"] = "1"
-                self._img_pool = concurrent.futures.ProcessPoolExecutor(
-                    max_workers=1, mp_context=multiprocessing.get_context("spawn"))
-            fut = self._img_pool.submit(pdfcore.image_to_pdf_bytes, path)
-        except Exception:
-            self._img_pool = None
-            return None
-        # proces pomocniczy ginie razem z programem (jak proces renderujący)
-        from .render import _bind_to_job
-        for pid, pr in list((getattr(self._img_pool, "_processes", None) or {}).items()):
-            if pid not in self._img_bound:
-                self._img_bound.add(pid)
-                _bind_to_job(pr)
-        while not fut.done():
-            concurrent.futures.wait([fut], timeout=0.05)     # czeka bez blokowania GIL
-            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents, 30)
-        try:
-            return fut.result()
-        except concurrent.futures.process.BrokenProcessPool:
-            try:
-                self._img_pool.shutdown(wait=False, cancel_futures=True)
-            except Exception:
-                pass
-            self._img_pool = None
-            raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-        except Exception:
-            raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-                              "lub ma nieobsługiwany format.", name=name))
+            done = self._converter.convert(path, fmt, lambda: QApplication.processEvents(QEventLoop.AllEvents, 30),
+                                           self._cancel.is_set)
+        except ConvertError as exc:
+            raise pdfcore.convert_error(exc, os.path.basename(path))
+        return done.pdf if done is not None else None
 
     def _gc_sources(self) -> None:
         """Zamyka pliki, do których nie odwołuje się już ani dokument, ani historia cofania."""

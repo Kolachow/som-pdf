@@ -6,7 +6,6 @@ Wszystkie wywołania PyMuPDF (fitz) w procesie programu odbywają się pod bloka
 """
 from __future__ import annotations
 
-import io
 import itertools
 import os
 import re
@@ -16,8 +15,9 @@ import threading
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable, Sequence
 
-from . import APP_ID, APP_NAME, i18n
-from .i18n import tr
+from . import APP_ID, APP_NAME, i18n, importers
+from .i18n import N_, tr
+from .importers import IMAGE_EXTS, PDF_EXTS, ConvertError, Format
 
 
 def load_pymupdf():
@@ -43,17 +43,11 @@ fitz = _LazyPyMuPDF()
 
 FITZ_LOCK = threading.RLock()
 
-PDF_EXTS = {".pdf"}
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff"}
 SUPPORTED_EXTS = PDF_EXTS | IMAGE_EXTS
 
 # Pliki mniejsze od tego progu wczytujemy do pamięci – nie blokujemy ich wtedy
 # na dysku i można nadpisać plik źródłowy wynikiem.
 IN_MEMORY_LIMIT = 300 * 1024 * 1024
-
-# Największy dłuższy bok strony powstałej ze zdjęcia (w punktach, A4 = 842).
-IMAGE_PAGE_LONG_SIDE = 842.0
-IMAGE_PAGE_MIN_SIDE = 72.0
 
 # Ile stron wstawiać jednym wywołaniem insert_pdf (postęp i anulowanie między porcjami).
 INSERT_CHUNK = 40
@@ -153,126 +147,32 @@ def expand_paths(paths: Iterable[str]) -> list[str]:
     return out
 
 
-def _page_size_for_image(w: float, h: float) -> tuple[float, float]:
-    long_side = max(w, h, 1e-3)
-    if long_side > 1.4 * IMAGE_PAGE_LONG_SIDE:
-        k = IMAGE_PAGE_LONG_SIDE / long_side
-    elif long_side < IMAGE_PAGE_MIN_SIDE:
-        k = IMAGE_PAGE_MIN_SIDE / long_side
-    else:
-        k = 1.0
-    return w * k, h * k
+# kod błędu zamiany → komunikat
+_CONVERT_ERRORS = {
+    "damaged": N_("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format."),
+    "crashed": N_("Nie udało się przetworzyć obrazu „{name}”."),
+}
 
 
-def _prepared_image(path: str) -> "tuple[bytes, str] | None":
-    """Obraz po korekcie orientacji EXIF (z zachowaniem DPI i przezroczystości) albo pierwsza
-    klatka GIF-a. Zwraca (bajty, typ) lub None, gdy plik można wstawić bez zmian."""
+def can_open(path: str) -> bool:
+    """Czy warto zaczynać zamianę – w przeciwnym razie open_source poda przyczynę."""
     try:
-        from PIL import Image, ImageOps
-    except Exception:
-        return None
-    try:
-        with Image.open(path) as im:
-            is_gif = (im.format or "").upper() == "GIF"
-            if not is_gif and getattr(im, "n_frames", 1) > 1:
-                return None          # wielostronicowy TIFF – obsługuje MuPDF
-            orientation = im.getexif().get(0x0112, 1) or 1
-            if orientation == 1 and not is_gif:
-                return None
-            dpi = im.info.get("dpi")
-            if is_gif:
-                im.seek(0)
-                fixed = im.convert("RGBA")
-            else:
-                fixed = ImageOps.exif_transpose(im)
-            if dpi and orientation in (5, 6, 7, 8):
-                dpi = (dpi[1], dpi[0])
-            kw = {"dpi": tuple(max(1, round(v)) for v in dpi)} if dpi else {}
-            buf = io.BytesIO()
-            has_alpha = fixed.mode in ("RGBA", "LA", "P", "PA") or "transparency" in fixed.info
-            if has_alpha or (im.format or "").upper() == "PNG":
-                if fixed.mode == "P":
-                    fixed = fixed.convert("RGBA")
-                fixed.save(buf, "PNG", **kw)
-                return buf.getvalue(), "png"
-            if fixed.mode not in ("RGB", "L", "CMYK"):
-                fixed = fixed.convert("RGB")
-            fixed.save(buf, "JPEG", quality=95, subsampling=0, **kw)
-            return buf.getvalue(), "jpg"
-    except Exception as exc:
-        _log(f"_prepared_image {path}: {exc!r}")
-        return None
+        return (os.path.splitext(path)[1].lower() in SUPPORTED_EXTS and os.path.isfile(path)
+                and os.path.getsize(path) > 0)
+    except OSError:
+        return False
 
 
-_JPEG_ROT = {3: 180, 6: 270, 8: 90}   # orientacja EXIF -> obrót przy wstawianiu (bez ponownej kompresji)
-_RASTER_FORMATS = ("image", "tiff", "bmp", "pnm", "jpx", "jbig2", "psd")
-
-
-def _jpeg_rotation(path: str) -> "int | None":
-    try:
-        from PIL import Image
-        with Image.open(path) as im:
-            if (im.format or "").upper() == "JPEG":
-                return _JPEG_ROT.get(im.getexif().get(0x0112, 1) or 1)
-    except Exception:
-        pass
-    return None
-
-
-def _image_to_pdf(path: str) -> fitz.Document:
-    """Zamienia obraz (także wielostronicowy TIFF) na dokument PDF w pamięci."""
-    rot = _jpeg_rotation(path)
-    if rot is not None:
-        # zdjęcie z telefonu: oryginalne bajty JPEG + obrót w PDF (bez utraty jakości)
-        img = fitz.open(path)
-        r = img[0].rect            # MuPDF uwzględnia DPI i zamienia wymiary dla orientacji 5–8
-        img.close()
-        out = fitz.open()
-        w, h = _page_size_for_image(r.width, r.height)
-        out.new_page(width=w, height=h).insert_image(fitz.Rect(0, 0, w, h), filename=path, rotate=rot)
-        data = out.tobytes(garbage=3, deflate=True)
-        out.close()
-        return fitz.open("pdf", data)
-    prepared = _prepared_image(path)
-    img = fitz.open(*prepared[::-1]) if prepared else fitz.open(path)
-    try:
-        out = fitz.open()
-        if img.page_count == 1:
-            r = img[0].rect
-            w, h = _page_size_for_image(r.width, r.height)
-            page = out.new_page(width=w, height=h)
-            if prepared:
-                page.insert_image(page.rect, stream=prepared[0])
-            else:
-                page.insert_image(page.rect, filename=path)
-        else:
-            src = fitz.open("pdf", img.convert_to_pdf())
-            for i in range(src.page_count):
-                r = src[i].rect
-                w, h = _page_size_for_image(r.width, r.height)
-                page = out.new_page(width=w, height=h)
-                page.show_pdf_page(page.rect, src, i)
-            src.close()
-        data = out.tobytes(garbage=3, deflate=True)
-        out.close()
-        return fitz.open("pdf", data)
-    finally:
-        img.close()
-
-
-def image_to_pdf_bytes(path: str) -> bytes:
-    """Konwersja obrazu do PDF (do wywołania w osobnym procesie – nie blokuje interfejsu)."""
-    doc = _image_to_pdf(path)
-    try:
-        return doc.tobytes(garbage=2, deflate=True)
-    finally:
-        doc.close()
+def convert_error(exc: ConvertError, name: str) -> PdfError:
+    if os.path.splitext(name)[1].lower() in PDF_EXTS:
+        return PdfError(tr("„{name}” ma rozszerzenie .pdf, ale jest uszkodzonym obrazem.", name=name))
+    return PdfError(tr(_CONVERT_ERRORS.get(exc.code, _CONVERT_ERRORS["damaged"]), name=name))
 
 
 def open_source(path: str, color_index: int, password_cb: "PasswordCallback | None" = None,
-                prepared: "bytes | None" = None) -> SourceDoc:
-    """Otwiera plik PDF lub obraz. Rzuca PdfError z komunikatem w bieżącym języku.
-    `prepared` – gotowy PDF z obrazu (image_to_pdf_bytes), żeby nie konwertować ponownie."""
+                prepared: "bytes | None" = None, fmt: "Format | None" = None) -> SourceDoc:
+    """Otwiera plik PDF lub plik zamieniany na PDF. Rzuca PdfError z komunikatem w bieżącym języku.
+    `prepared` – wynik zamiany (ConvertService), żeby nie robić jej tutaj; `fmt` – rozpoznany już format."""
     path = os.path.abspath(path)
     name = os.path.basename(path)
     ext = os.path.splitext(path)[1].lower()
@@ -290,16 +190,14 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
     if size == 0:
         raise PdfError(tr("Plik „{name}” jest pusty (0 B).", name=name))
 
-    is_image = ext in IMAGE_EXTS
+    fmt = fmt or importers.detect(path)
+    is_image = fmt is not None and fmt.id != "pdf"
     in_memory = True
     data: "bytes | None" = None
     with FITZ_LOCK:
         try:
-            if prepared is not None:
-                doc = fitz.open("pdf", prepared)
-                is_image = True
-            elif is_image:
-                doc = _image_to_pdf(path)
+            if is_image:
+                doc = fitz.open("pdf", prepared if prepared is not None else importers.convert(path, fmt).pdf)
             elif size <= IN_MEMORY_LIMIT:
                 with open(path, "rb") as fh:
                     data = fh.read()
@@ -313,23 +211,13 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
         except Exception as exc:
             _log(f"open_source {path}: {exc!r}")
             if is_image:
-                raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-                                  "lub ma nieobsługiwany format.", name=name))
+                raise convert_error(exc if isinstance(exc, ConvertError) else ConvertError("damaged"), name)
             raise PdfError(tr("Nie udało się otworzyć „{name}”: plik jest uszkodzony lub to nie jest PDF.",
                               name=name))
 
         if not doc.is_pdf:
-            # np. zdjęcie zapisane z rozszerzeniem .pdf – MuPDF rozpoznaje treść
-            fmt = ((doc.metadata or {}).get("format") or "").lower()
             doc.close()
-            if fmt.startswith(_RASTER_FORMATS):
-                try:
-                    doc = _image_to_pdf(path)
-                except Exception:
-                    raise PdfError(tr("„{name}” ma rozszerzenie .pdf, ale jest uszkodzonym obrazem.", name=name))
-                is_image, data, in_memory = True, None, True
-            else:
-                raise PdfError(tr("„{name}” ma rozszerzenie .pdf, ale nie jest dokumentem PDF.", name=name))
+            raise PdfError(tr("„{name}” ma rozszerzenie .pdf, ale nie jest dokumentem PDF.", name=name))
 
         password = None
         if doc.needs_pass:
