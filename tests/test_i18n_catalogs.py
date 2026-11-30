@@ -16,13 +16,15 @@ from test_i18n import (_FORMATS, _KEYS, _SHORTCUT, SAMPLES, _data_tokens, _load_
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGETS = [code for code in i18n.LANGUAGES if code != "pl"]
-POLISH_ONLY = re.compile(r"[ąćęłńśźżĄĆĘŁŃŚŹŻ]")
 RUSSIAN_ONLY = re.compile(r"[ыэъёЫЭЪЁ]")
 UKRAINIAN_ONLY = re.compile(r"[іїєґІЇЄҐ]")
 
 
 def _tool():
     return _load_tool()
+
+
+polish_letters = _tool().polish_letters      # litery polskie, których ten język sam nie ma
 
 
 def test_all_catalogs_complete_and_valid(capsys):
@@ -42,7 +44,7 @@ def test_plurals_render_for_many_numbers(code):
                 kw = {f: "X" for f in set().union(*(tool._fields(f) for f in m.plural)) if f != "n"}
                 text = i18n.ntr(n, *m.plural, ctx=m.ctx, **kw)
                 assert "{" not in text.replace("{{", ""), (code, key, n, text)
-                assert POLISH_ONLY.search(text) is None, (code, key, n, text)
+                assert polish_letters(text, code) is None, (code, key, n, text)
     finally:
         i18n.set_language("pl")
 
@@ -105,13 +107,15 @@ def test_no_polish_left_after_switch(real_gui):
         win.apply_language(code, save=False)
         _pump(150)
         messages, plurals = i18n._catalog(code)
-        same_ok = {v for v in messages.values() if isinstance(v, str)}       # np. „Folder:” po angielsku
-        same_ok |= {f for forms in plurals.values() for f in forms}
+        # tak samo jak po polsku, ale z katalogu (np. „Folder:” po angielsku, „Strona 1” po górnołużycku)
+        values = {*messages.values(), *(f for forms in plurals.values() for f in forms)}
+        values = {v for v in values if re.search(r"[^\W\d_]{4}", re.sub(r"{[^{}]*}", "", v))}
+        same_ok = re.compile("|".join(re.sub(r"\\{[^{}]*\\}", ".*", re.escape(v)) for v in values), re.S)
         for kind, who, text in collect(win):
             t = _strip_data(text)
-            if POLISH_ONLY.search(t):
+            if polish_letters(t, code):
                 problems.append(f"[{code}] {kind} {who}: polskie litery: {text!r}")
-            elif text in polish and text not in same_ok and re.search(r"[^\W\d_]{4,}", t):
+            elif text in polish and not same_ok.fullmatch(text) and re.search(r"[^\W\d_]{4,}", t):
                 # identyczny z polskim – dopuszczalne tylko, gdy to dane (nazwa pliku, liczby, skróty)
                 problems.append(f"[{code}] {kind} {who}: tekst jak po polsku: {text!r}")
             if "{n}" in text:
@@ -146,8 +150,9 @@ def test_key_names(code, seq, expected):
 def test_tooltip_key_names_match_key_table(code):
     """Skróty w przetłumaczonych podpowiedziach używają tych samych nazw klawiszy co okno skrótów i menu."""
     messages, _ = i18n._catalog(code)
-    local = set(i18n.KEY_NAMES.get(code, {}).values())
-    replaced = {k for k in i18n.KEY_NAMES.get(code, {}) if k not in ("Space", "Home", "End", "Backspace")}
+    names = i18n.key_names(code)
+    local = set(names.values())
+    replaced = {k for k in names if k not in ("Space", "Home", "End", "Backspace")}
     for v in messages.values():
         for sc in re.findall(r"\(((?:[^()\s]+\+)+[^()\s]+)\)", v):
             for part in sc.split("+")[:-1]:

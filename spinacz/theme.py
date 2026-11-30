@@ -566,6 +566,15 @@ QToolTip {{
     border-radius: 6px;
     padding: 5px 8px;
 }}
+QFrame#LanguagePopup {{
+    background: {t.surface};
+    border: 1px solid {t.border_strong};
+}}
+QListWidget#LanguageList {{
+    background: transparent;
+    border: none;
+    outline: none;
+}}
 QMenu {{
     background: {t.surface};
     border: 1px solid {t.border};

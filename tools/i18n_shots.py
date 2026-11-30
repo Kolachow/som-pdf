@@ -101,12 +101,6 @@ def main() -> int:
                     w.close()
         QTimer.singleShot(delay, shot)
 
-    def grab_menu(menu: QMenu, name: str, pos) -> None:
-        menu.popup(pos)
-        pump(250)
-        save(menu, name)
-        menu.hide()
-
     idle()
     save(win, "01_empty")
 
@@ -135,9 +129,11 @@ def main() -> int:
         r = win.file_list.visualItemRect(win.file_list.item(0))
         win._file_menu(r.center())
 
-    btn = getattr(win, "btn_lang", None)
-    if btn is not None and btn.menu() is not None:
-        grab_menu(btn.menu(), "05_lang_menu", btn.mapToGlobal(btn.rect().bottomLeft()))
+    if want("05_lang_panel"):
+        win.show_languages()
+        pump(200)
+        save(win._lang_popup, "05_lang_panel")
+        win._lang_popup.close()
 
     if want("06_split"):
         grab_modal("06_split", 900)

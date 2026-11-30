@@ -15,7 +15,7 @@ A Windows program for **merging and splitting PDF files** with page previews –
 - **Preview** with zoom up to 600 %.
 - **Merge** – saves the arranged pages as one PDF. **Split** – by ranges, every N pages, into equal parts, page by page
   or at the cut marks you place.
-- Light and dark theme, 7 languages: English, Polish, German, Spanish, Italian, Ukrainian, Russian.
+- Light and dark theme. The program and its installer speak **61 European languages** (see [Languages](#languages)).
 
 Original files are never changed. Everything happens on your computer – no document ever leaves it. The only network
 connection is the optional check for a new version (GitHub; version number and the update file).
@@ -31,6 +31,23 @@ connection is the optional check for a new version (GitHub; version number and t
 
 Both files are digitally signed (“Open Source Developer Mariusz Kolasiński”), and so is every library inside them – by
 its author or, where the author does not sign it (PyMuPDF, Pillow), by the publisher of SoM PDF.
+
+## Languages
+
+The first start uses the language of Windows; the language button in the header (a searchable list) changes it at any
+time. The installer offers the language of Windows too.
+
+- Official languages of European countries (36): Albanian, Belarusian, Bosnian, Bulgarian, Catalan, Croatian, Czech,
+  Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Icelandic, Irish, Italian, Latvian,
+  Lithuanian, Luxembourgish, Macedonian, Maltese, Norwegian Bokmål, Polish, Portuguese, Romanian, Russian, Serbian
+  (Cyrillic and Latin), Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian.
+- Regional and minority languages (25): Asturian, Bashkir, Basque, Breton, Chuvash, Cornish, Corsican, Faroese, Friulian,
+  Galician, Kashubian, Low German, Lower Sorbian, Manx, Northern Sami, Norwegian Nynorsk, Occitan, Romansh, Sardinian,
+  Scottish Gaelic, Silesian, Tatar, Upper Sorbian, Welsh, West Frisian.
+
+Most translations were prepared with AI and have not been proofread by native speakers – especially the regional ones
+may contain mistakes. Corrections are welcome: [open an issue](https://github.com/Kolachow/som-pdf/issues) or send a
+pull request (`spinacz/locales/<code>.py`, `installer/languages/<code>.isl`).
 
 ## Updates
 
@@ -57,7 +74,8 @@ python -m venv .venv
 Python 3.12, Windows. Building both versions: `.venv\Scripts\python.exe build_exe.py` (the installer needs
 [Inno Setup 6](https://jrsoftware.org/isinfo.php)). Releases are built with `--sign` and prepared by
 `tools/release.py`. Source texts and code comments are in Polish; translations are in
-`spinacz/locales` (`python tools/i18n_tool.py check`).
+`spinacz/locales` (`python tools/i18n_tool.py check`), the list of languages in `spinacz/languages.py`
+(`python tools/gen_installer_langs.py` updates the installer's list).
 
 ## Licence
 

@@ -21,6 +21,7 @@ import sys
 import time
 from ctypes import wintypes
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 try:
@@ -120,6 +121,24 @@ def _from_setup(h, setup: str) -> bool:
         k32.CloseHandle(hp)
 
 
+def _plain(text: str) -> str:
+    return text.replace("&", "").strip("<> ").lower()
+
+
+def forward_buttons() -> set[str]:
+    """Napisy „Dalej”, „Zainstaluj” i „Zakończ” we wszystkich językach instalatora."""
+    import gen_installer_langs as gen
+    inno = next(d for d in (r"D:\PROGRAMY\Inno Setup 6", r"C:\Program Files (x86)\Inno Setup 6") if os.path.isdir(d))
+    out = set()
+    for code in gen.order():
+        for name in gen.messages_file(code).split(","):
+            path = os.path.join(inno, name[9:]) if name.startswith("compiler:") else os.path.join(gen.ROOT, "installer", name)
+            for line in gen.read(path).splitlines():
+                if line.startswith(("ButtonNext=", "ButtonInstall=", "ButtonFinish=")):
+                    out.add(_plain(line.partition("=")[2]))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("setup")
@@ -138,6 +157,7 @@ def main() -> int:
               "albo dodaj --real, jeśli naprawdę chodzi o ten plik.", flush=True)
         return 2
     os.makedirs(a.shots, exist_ok=True)
+    forward = forward_buttons()
     args = [os.path.abspath(a.setup), f"/DIR={a.target}", *a.extra]
     if a.lang:
         args.append(f"/LANG={a.lang}")
@@ -233,11 +253,8 @@ def main() -> int:
         snap(w, "strona")
         nxt = None
         for c, t in texts.items():
-            tl = t.lower()
-            if any(k in tl for k in ("dalej", "next", "instaluj", "install", "zakończ", "finish", "weiter",
-                                     "installieren", "fertigstellen", "siguiente", "instalar", "avanti",
-                                     "installa", "далі", "далее", "установить", "встановити", "завершить",
-                                     "завершити", "fine", "terminar", "finalizar")):
+            tl = _plain(t)
+            if tl in forward:
                 nxt = c
         if nxt is None:
             time.sleep(0.5)

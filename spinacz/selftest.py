@@ -48,6 +48,13 @@ def _image_check(tmp: str) -> bool:
         return ex.submit(pdfcore.image_to_pdf_bytes, p).result(timeout=60).startswith(b"%PDF")
 
 
+def _language_check() -> "list[str]":
+    """Języki, których brakuje w zbudowanym programie (pusta lista = wszystkie są)."""
+    from . import i18n
+    want = len(i18n._catalog(i18n.FALLBACK)[0])
+    return [c for c in i18n.LANGUAGES if c != i18n.SOURCE and len(i18n._catalog(c)[0]) < want]
+
+
 def _report(out: "list[str]", result: int) -> int:
     report = "\n".join(out)
     try:
@@ -100,7 +107,9 @@ def run_selftest() -> int:
         out.append(f"render: {'OK' if ok3 else 'BŁĄD'}")
         ok4 = _image_check(tmp)
         out.append(f"image: {'OK' if ok4 else 'BŁĄD'}")
-        result = 0 if ok and ok2 and ok3 and ok4 else 1
+        missing = _language_check()
+        out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
+        result = 0 if ok and ok2 and ok3 and ok4 and not missing else 1
     except Exception as exc:  # pragma: no cover
         out.append(f"wyjątek: {exc!r}")
         result = 2

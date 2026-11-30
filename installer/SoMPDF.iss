@@ -149,118 +149,14 @@ ChangesAssociations=yes
 #include IssigKeys
 #endif
 
-; pierwszy = domyślny, gdy języka systemu nie ma na liście (jak w programie: angielski)
-[Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
-Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
-Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
-Name: "uk"; MessagesFile: "compiler:Languages\Ukrainian.isl"
-Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
-
-[CustomMessages]
-en.AppComment=Split or merge PDF files
-pl.AppComment=Łączenie i dzielenie plików PDF
-de.AppComment=PDFs zusammenführen und teilen
-es.AppComment=Combinar y dividir archivos PDF
-it.AppComment=Unione e divisione di file PDF
-uk.AppComment=Об’єднання й розділення PDF
-ru.AppComment=Объединение и разделение PDF
-
-en.GroupExplorer=File Explorer integration:
-pl.GroupExplorer=Integracja z Eksploratorem plików:
-de.GroupExplorer=Integration in den Datei-Explorer:
-es.GroupExplorer=Integración con el Explorador de archivos:
-it.GroupExplorer=Integrazione con Esplora file:
-uk.GroupExplorer=Інтеграція з Провідником:
-ru.GroupExplorer=Интеграция с Проводником:
-
-en.TaskSendTo=Add {#AppName} to the “Send to” menu (handy for merging several files at once)
-pl.TaskSendTo=Dodaj {#AppName} do menu „Wyślij do” (wygodne przy łączeniu kilku plików naraz)
-de.TaskSendTo={#AppName} zum Menü „Senden an“ hinzufügen (praktisch, um mehrere Dateien auf einmal zusammenzuführen)
-es.TaskSendTo=Añadir {#AppName} al menú «Enviar a» (práctico para combinar varios archivos a la vez)
-it.TaskSendTo=Aggiungi {#AppName} al menu «Invia a» (comodo per unire più file insieme)
-uk.TaskSendTo=Додати {#AppName} до меню «Надіслати» (зручно, щоб об’єднати кілька файлів одразу)
-ru.TaskSendTo=Добавить {#AppName} в меню «Отправить» (удобно, чтобы объединить несколько файлов сразу)
-
-en.TaskOpenWith=Show {#AppName} in “Open with” for PDF files and images
-pl.TaskOpenWith=Pokazuj {#AppName} w menu „Otwórz za pomocą” dla plików PDF i obrazów
-de.TaskOpenWith={#AppName} unter „Öffnen mit“ für PDF-Dateien und Bilder anzeigen
-es.TaskOpenWith=Mostrar {#AppName} en «Abrir con» para archivos PDF e imágenes
-it.TaskOpenWith=Mostra {#AppName} in «Apri con» per file PDF e immagini
-uk.TaskOpenWith=Показувати {#AppName} у меню «Відкрити за допомогою» для файлів PDF і зображень
-ru.TaskOpenWith=Показывать {#AppName} в меню «Открыть с помощью» для файлов PDF и изображений
-
-en.LangNotSaved=The program language could not be set for your account. Change it with the language switcher in the program.
-pl.LangNotSaved=Nie udało się ustawić języka programu dla Twojego konta. Zmień go przełącznikiem języka w programie.
-de.LangNotSaved=Die Programmsprache konnte für Ihr Konto nicht festgelegt werden. Ändern Sie sie mit der Sprachauswahl im Programm.
-es.LangNotSaved=No se pudo establecer el idioma del programa para su cuenta. Cámbielo con el selector de idioma del programa.
-it.LangNotSaved=Non è stato possibile impostare la lingua del programma per il tuo account. Cambiala con il selettore della lingua nel programma.
-uk.LangNotSaved=Не вдалося встановити мову програми для вашого облікового запису. Змініть її перемикачем мови в програмі.
-ru.LangNotSaved=Не удалось установить язык программы для вашей учётной записи. Измените его переключателем языка в программе.
-
-en.CheckTitle=Checking for updates
-pl.CheckTitle=Sprawdzanie aktualizacji
-de.CheckTitle=Suche nach Updates
-es.CheckTitle=Buscando actualizaciones
-it.CheckTitle=Ricerca aggiornamenti
-uk.CheckTitle=Перевірка оновлень
-ru.CheckTitle=Проверка обновлений
-
-en.CheckDesc=Setup is checking whether a newer version of {#AppName} is available.
-pl.CheckDesc=Instalator sprawdza, czy jest nowsza wersja {#AppName}.
-de.CheckDesc=Das Setup prüft, ob eine neuere Version von {#AppName} verfügbar ist.
-es.CheckDesc=El instalador comprueba si hay una versión más reciente de {#AppName}.
-it.CheckDesc=L’installazione verifica se è disponibile una versione più recente di {#AppName}.
-uk.CheckDesc=Інсталятор перевіряє, чи є новіша версія {#AppName}.
-ru.CheckDesc=Установщик проверяет, есть ли более новая версия {#AppName}.
-
-en.CheckLabel=Connecting to GitHub…
-pl.CheckLabel=Łączenie z GitHub…
-de.CheckLabel=Verbindung mit GitHub…
-es.CheckLabel=Conectando con GitHub…
-it.CheckLabel=Connessione a GitHub…
-uk.CheckLabel=З’єднання з GitHub…
-ru.CheckLabel=Подключение к GitHub…
-
-en.NewerTitle=Downloading the newer version
-pl.NewerTitle=Pobieranie nowszej wersji
-de.NewerTitle=Neuere Version wird heruntergeladen
-es.NewerTitle=Descargando la versión más reciente
-it.NewerTitle=Download della versione più recente
-uk.NewerTitle=Завантаження новішої версії
-ru.NewerTitle=Загрузка более новой версии
-
-en.NewerDesc=Version %1 is newer than the one in this installer (%2). It will be installed after the download.
-pl.NewerDesc=Wersja %1 jest nowsza niż w tym instalatorze (%2). Po pobraniu zostanie zainstalowana.
-de.NewerDesc=Version %1 ist neuer als die in diesem Installationsprogramm (%2). Sie wird nach dem Herunterladen installiert.
-es.NewerDesc=La versión %1 es más reciente que la de este instalador (%2). Se instalará después de la descarga.
-it.NewerDesc=La versione %1 è più recente di quella in questo programma di installazione (%2). Verrà installata dopo il download.
-uk.NewerDesc=Версія %1 новіша, ніж у цьому інсталяторі (%2). Після завантаження її буде встановлено.
-ru.NewerDesc=Версия %1 новее, чем в этом установщике (%2). После загрузки она будет установлена.
-
-en.NewerBad=The downloaded newer version is not valid. Version %1 from this installer will be installed.
-pl.NewerBad=Pobrany plik nowszej wersji jest nieprawidłowy. Zostanie zainstalowana wersja %1 z tego instalatora.
-de.NewerBad=Die heruntergeladene neuere Version ist ungültig. Es wird Version %1 aus diesem Installationsprogramm installiert.
-es.NewerBad=El archivo descargado de la versión más reciente no es válido. Se instalará la versión %1 de este instalador.
-it.NewerBad=Il file scaricato della versione più recente non è valido. Verrà installata la versione %1 di questo programma di installazione.
-uk.NewerBad=Завантажений файл новішої версії недійсний. Буде встановлено версію %1 з цього інсталятора.
-ru.NewerBad=Загруженный файл более новой версии недействителен. Будет установлена версия %1 из этого установщика.
-
-en.Downgrade=A newer version is already installed: %1. Install the older version %2?
-pl.Downgrade=Zainstalowana jest nowsza wersja: %1. Zainstalować starszą wersję %2?
-de.Downgrade=Es ist bereits eine neuere Version installiert: %1. Ältere Version %2 installieren?
-es.Downgrade=Ya está instalada una versión más reciente: %1. ¿Instalar la versión anterior %2?
-it.Downgrade=È già installata una versione più recente: %1. Installare la versione precedente %2?
-uk.Downgrade=Уже встановлено новішу версію: %1. Установити старішу версію %2?
-ru.Downgrade=Уже установлена более новая версия: %1. Установить более старую версию %2?
+; [Languages] – wszystkie języki programu – i funkcja LanguageOfWindows; teksty w installer\languages\*.isl
+#include "languages.iss"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "sendto"; Description: "{cm:TaskSendTo}"; GroupDescription: "{cm:GroupExplorer}"
+Name: "sendto"; Description: "{cm:TaskSendTo,{#AppName}}"; GroupDescription: "{cm:GroupExplorer}"
 #ifndef TestBuild
-Name: "openwith"; Description: "{cm:TaskOpenWith}"; GroupDescription: "{cm:GroupExplorer}"
+Name: "openwith"; Description: "{cm:TaskOpenWith,{#AppName}}"; GroupDescription: "{cm:GroupExplorer}"
 #endif
 
 [InstallDelete]
@@ -401,20 +297,10 @@ begin
     Result := 'user';
 end;
 
-{ Odpowiednik wykrywania języka przez kreator (LanguageDetectionMethod=uilanguage): język interfejsu Windows
-  dopasowany po języku podstawowym; bez dopasowania – pierwszy język z [Languages] (angielski). }
+{ Odpowiednik wykrywania języka przez kreator (LanguageDetectionMethod=uilanguage). }
 function WindowsLanguageName(): String;
 begin
-  case GetUILanguage() and $3FF of
-    $15: Result := 'pl';
-    $07: Result := 'de';
-    $0A: Result := 'es';
-    $10: Result := 'it';
-    $22: Result := 'uk';
-    $19: Result := 'ru';
-  else
-    Result := 'en';
-  end;
+  Result := LanguageOfWindows(GetUILanguage());
 end;
 
 function VersionOf(const Text: String; var Packed: Int64): Boolean;
@@ -508,7 +394,7 @@ procedure WriteLanguageAsOriginalUser();
 var
   ResultCode: Integer;
 begin
-  { nazwa języka pochodzi z [Languages] (same litery) – bezpieczna w wierszu poleceń }
+  { nazwa języka pochodzi z [Languages] (litery i „_”) – bezpieczna w wierszu poleceń }
   if ExecAsOriginalUser(ExpandConstant('{#RegExe}'),
        'add "HKCU\{#SettingsKey}" /v language /t REG_SZ /d ' + ActiveLanguage() + ' /f',
        '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
@@ -826,7 +712,7 @@ var
 begin
   if not ChecksForNewer() then
     Exit;
-  CheckPage := CreateCustomPage(wpWelcome, CustomMessage('CheckTitle'), CustomMessage('CheckDesc'));
+  CheckPage := CreateCustomPage(wpWelcome, CustomMessage('CheckTitle'), FmtMessage(CustomMessage('CheckDesc'), ['{#AppName}']));
   Text := TNewStaticText.Create(CheckPage);
   Text.Caption := CustomMessage('CheckLabel');
   Text.Parent := CheckPage.Surface;

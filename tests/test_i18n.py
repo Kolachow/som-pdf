@@ -131,11 +131,10 @@ def test_lazy_translates_at_use_time(lang, monkeypatch):
 
 def test_match_language():
     assert i18n.match_language(["de-DE", "en-US"]) == "de"
-    assert i18n.match_language(["pt-BR", "uk_UA"]) == "uk"
+    assert i18n.match_language(["ja-JP", "uk_UA"]) == "uk"
     assert i18n.match_language(["PL"]) == "pl"
     assert i18n.match_language(["zh-Hans-CN", "it-IT"]) == "it"
-    assert i18n.match_language(["be-BY"]) == "ru"                 # białoruski → rosyjski
-    assert i18n.match_language(["fr-FR"]) == "en"                 # nieobsługiwany → angielski
+    assert i18n.match_language(["ja-JP"]) == "en"                 # nieobsługiwany → angielski
     assert i18n.match_language([]) == "en" and i18n.match_language(None) == "en"
 
 
@@ -438,7 +437,7 @@ def test_pseudo_language_live_switch(gui, qapp):
     assert not problems, "\n".join(problems)
     # kontrola samego testu: tłumaczenie naprawdę objęło okno
     assert sum(OPEN in t for _k, _w, t in switched) > 60
-    assert win.btn_lang.text() == "EN" and win._lang_actions["en"].isChecked()
+    assert win.btn_lang.text() == "EN"
     assert win.toast.isVisible() and win.toast.text.text() == _wrap("Język: {name}").format(name="English")
     assert win.ws.undo.undoText().startswith(OPEN)
 
@@ -456,7 +455,7 @@ def test_pseudo_language_live_switch(gui, qapp):
     back = collect(win, with_toast=False)
     assert _texts(back) == _texts(polish), "powrót do polskiego ≠ stan początkowy" + _diff(
         _texts(back), _texts(polish))
-    assert win.btn_lang.text() == "PL" and win._lang_actions["pl"].isChecked()
+    assert win.btn_lang.text() == "PL"
 
 
 def test_language_switch_refused_while_busy_and_same_language_noop(gui):
@@ -466,7 +465,7 @@ def test_language_switch_refused_while_busy_and_same_language_noop(gui):
     win._busy = True
     try:
         win.apply_language("en", save=False)
-        assert i18n.language() == "pl" and win._lang_actions["pl"].isChecked()
+        assert i18n.language() == "pl" and win.btn_lang.text() == "PL"
         assert win.toast.isVisible()
     finally:
         win._busy = False
@@ -526,17 +525,19 @@ def test_shortcuts_dialog_in_pseudo_language(gui):
     assert _wrap("Pliki").upper() in texts                # nagłówek sekcji wielkimi literami
 
 
-def test_header_language_menu(gui):
+def test_header_language_panel(gui):
     win = gui()
     win.show()
     _pump(50)
-    menu = win.btn_lang.menu()
-    names = [a.text() for a in menu.actions()]
-    assert names == list(i18n.LANGUAGES.values())
-    assert [a.data() for a in menu.actions()] == list(i18n.LANGUAGES)
-    assert sum(a.isChecked() for a in menu.actions()) == 1 and win._lang_actions["pl"].isChecked()
     assert win.btn_lang.toolTip() == "Język interfejsu · Language"
-    win._lang_actions["en"].trigger()                    # wybór z menu – przez apply_language (zapis do INI)
+    win.btn_lang.click()
     _pump(50)
+    panel = win._lang_popup
+    assert panel.isVisible() and panel.current == "pl" and "en" in panel.codes()
+    panel.search.setText("english")
+    assert panel.codes() == ["en"]
+    panel._choose()                                      # przez apply_language (zapis do INI)
+    _pump(50)
+    assert not panel.isVisible()
     assert i18n.language() == "en" and win.btn_lang.text() == "EN"
     assert win.settings.value("language") == "en"

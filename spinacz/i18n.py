@@ -22,46 +22,35 @@ Liczba form w PLURALS zależy od języka (PLURAL_FORMS).
 """
 from __future__ import annotations
 
+import importlib
 import os
 import re
+import unicodedata
+
+from . import languages
 
 SOURCE = "pl"
 FALLBACK = "en"
 ENV_VAR = "SPINACZ_LANG"          # dziedziczą go procesy potomne (multiprocessing spawn)
 
-# kolejność = kolejność w menu; nazwy w danym języku
-LANGUAGES: dict[str, str] = {
-    "pl": "Polski",
-    "en": "English",
-    "de": "Deutsch",
-    "es": "Español",
-    "it": "Italiano",
-    "uk": "Українська",
-    "ru": "Русский",
-}
+def _sort_key(name: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", name.casefold()) if not unicodedata.combining(c))
+
+
+# nazwy w danym języku, alfabetycznie (łacinka, greka, cyrylica) – kolejność na liście wyboru
+LANGUAGES: dict[str, str] = {lang.code: lang.native for lang in
+                             sorted(languages.TABLE.values(), key=lambda x: _sort_key(x.native))}
 
 # skróty na przycisku języka (ukraiński jako „UA” – „UK” myli się z angielskim)
-BADGES: dict[str, str] = {"pl": "PL", "en": "EN", "de": "DE", "es": "ES", "it": "IT", "uk": "UA", "ru": "RU"}
+BADGES: dict[str, str] = {code: code.partition("_")[0].upper() for code in LANGUAGES} | {"uk": "UA"}
 
-PLURAL_FORMS: dict[str, int] = {"pl": 3, "en": 2, "de": 2, "es": 2, "it": 2, "uk": 3, "ru": 3}
+PLURAL_FORMS: dict[str, int] = {code: languages.PLURAL_RULES[lang.plural][0]
+                                for code, lang in languages.TABLE.items()}
 
 
 def plural_index(lang: str, n: int) -> int:
     """Numer formy mnogiej (CLDR, liczby całkowite)."""
-    n = abs(int(n))
-    if lang in ("uk", "ru"):
-        if n % 10 == 1 and n % 100 != 11:
-            return 0
-        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-            return 1
-        return 2
-    if lang == "pl":
-        if n == 1:
-            return 0
-        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-            return 1
-        return 2
-    return 0 if n == 1 else 1
+    return languages.PLURAL_RULES[languages.TABLE[lang].plural][1](abs(int(n)))
 
 
 def _initial() -> str:
@@ -71,28 +60,42 @@ def _initial() -> str:
 
 _current = _initial()
 _catalogs: dict[str, tuple[dict, dict]] = {}
+_extras: dict[str, dict] = {}         # nazwy klawiszy i teksty Qt z pliku języka
+
+
+def _load(lang: str):
+    """Plik języka; PyInstaller zna te moduły z HIDDEN_IMPORTS (build_exe.py)."""
+    try:
+        return importlib.import_module(f"{__package__}.locales.{lang}")
+    except ModuleNotFoundError as exc:
+        if exc.name != f"{__package__}.locales.{lang}":
+            raise
+        return None
 
 
 def _catalog(lang: str) -> tuple[dict, dict]:
     cat = _catalogs.get(lang)
     if cat is None:
-        mod = None
-        # importy statyczne – PyInstaller musi je zobaczyć przy budowaniu
-        if lang == "en":
-            from .locales import en as mod
-        elif lang == "de":
-            from .locales import de as mod
-        elif lang == "es":
-            from .locales import es as mod
-        elif lang == "it":
-            from .locales import it as mod
-        elif lang == "uk":
-            from .locales import uk as mod
-        elif lang == "ru":
-            from .locales import ru as mod
+        mod = None if lang == SOURCE else _load(languages.TRANSLITERATED.get(lang, lang))
         cat = (getattr(mod, "MESSAGES", {}), getattr(mod, "PLURALS", {})) if mod else ({}, {})
+        if lang in languages.TRANSLITERATED:
+            cat = ({k: languages.serbian_latin(v) for k, v in cat[0].items()},
+                   {k: tuple(map(languages.serbian_latin, v)) for k, v in cat[1].items()})
         _catalogs[lang] = cat
     return cat
+
+
+def extras(lang: "str | None" = None) -> dict:
+    """Dodatki z pliku języka: KEYS (nazwy klawiszy) i QT (teksty standardowych elementów Qt)."""
+    lang = lang or _current
+    data = _extras.get(lang)
+    if data is None:
+        mod = None if lang == SOURCE else _load(languages.TRANSLITERATED.get(lang, lang))
+        fix = languages.serbian_latin if lang in languages.TRANSLITERATED else str
+        data = {"KEYS": {k: fix(v) for k, v in getattr(mod, "KEYS", {}).items()},
+                "QT": {k: fix(v) for k, v in getattr(mod, "QT", {}).items()}}
+        _extras[lang] = data
+    return data
 
 
 def language() -> str:
@@ -114,11 +117,12 @@ def match_language(tags) -> str:
     """Pierwszy obsługiwany język z listy znaczników (np. QLocale.uiLanguages(): 'de-DE', 'pl'),
     w przeciwnym razie angielski."""
     for t in tags or ():
-        code = re.split(r"[-_]", str(t).strip().lower(), maxsplit=1)[0]
+        parts = re.split(r"[-_]", str(t).strip().lower())
+        code = languages.ALIASES.get(parts[0], parts[0])
+        if code == "sr" and "cyrl" not in parts and ("latn" in parts or "me" in parts):
+            code = "sr_latn"                # czarnogórski też zapisuje się łacinką
         if code in LANGUAGES:
             return code
-        if code == "be":                  # białoruski – najbliżej rosyjskiego
-            return "ru"
     return FALLBACK
 
 
@@ -163,6 +167,24 @@ def ntr(n: int, one: str, few: str, many: str, ctx: "str | None" = None, **kw) -
 def N_(msgid: str) -> str:
     """Oznacza tekst do przetłumaczenia bez tłumaczenia go teraz."""
     return msgid
+
+
+def upper(text: str) -> str:
+    """Wielkie litery wg języka interfejsu: po turecku i → İ, po grecku bez akcentów."""
+    if _current == "tr":
+        text = text.replace("i", "İ")
+    elif _current == "el":
+        text = unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).replace("́", ""))
+    return text.upper()
+
+
+def lower_first(text: str) -> str:
+    """Nazwa wewnątrz zdania – z małej litery (bez zmian w językach, w których rzeczowniki pisze się wielką,
+    i dla skrótowców)."""
+    if _current in ("de", "lb", "nds") or text[1:2].isupper():
+        return text
+    first = {"I": "ı", "İ": "i"}.get(text[:1]) if _current == "tr" else None
+    return (first or text[:1].lower()) + text[1:]
 
 
 class Lazy:
@@ -243,9 +265,15 @@ _KEY_ALIASES = {"Delete": "Del", "Return": "Enter", "Escape": "Esc", "Control": 
                 "Right": "→", "Up": "↑", "Down": "↓", "PgUp": "PgUp", "PgDown": "PgDn"}
 
 
+def key_names(lang: "str | None" = None) -> dict[str, str]:
+    """Nazwy klawiszy inne niż angielskie: z tabeli wyżej albo z pliku języka."""
+    lang = lang or _current
+    return KEY_NAMES[lang] if lang in KEY_NAMES else extras(lang)["KEYS"]
+
+
 def keys(seq: str, lang: "str | None" = None) -> str:
     """Skrót w zapisie Qt („Ctrl+Shift+S”, „Delete”, „Space”) z nazwami klawiszy w danym języku."""
-    names = KEY_NAMES.get(lang or _current, {})
+    names = key_names(lang)
     parts = seq.split("+")
     if seq.endswith("+"):                 # klawisz „+” na końcu, np. „Ctrl++”
         parts = parts[:-2] + ["+"]
@@ -262,6 +290,7 @@ def keys(seq: str, lang: "str | None" = None) -> str:
 
 # „do końca” w zakresach stron, np. „5-koniec”
 END_WORDS = ("koniec", "end", "ende", "fin", "fine", "кінець", "конец")
+
 
 # pola wzorca nazw plików części: alias → pole kanoniczne
 PATTERN_FIELDS = {

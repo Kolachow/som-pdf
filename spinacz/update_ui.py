@@ -6,7 +6,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, __version__, icons, qtlang
+from . import APP_NAME, __version__, i18n, icons, qtlang
 from .i18n import N_, Retranslator, tr
 from .theme import Theme
 from .update import controller as uc
@@ -339,7 +339,7 @@ class SettingsDialog(QDialog):
 
     @staticmethod
     def _section(text: str) -> QLabel:
-        lab = QLabel(text.upper())
+        lab = QLabel(i18n.upper(text))
         lab.setObjectName("SectionLabel")
         return lab
 

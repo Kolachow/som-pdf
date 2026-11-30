@@ -5,7 +5,8 @@
 ![SoM PDF](docs/okno.png)
 
 Program dla Windows do **łączenia i dzielenia plików PDF** z podglądem stron (dawniej „Spinacz PDF”).
-Interfejs w 7 językach: polski, angielski, niemiecki, hiszpański, włoski, ukraiński, rosyjski (przełącznik w nagłówku).
+Program i instalator w **61 językach Europy**: 36 państwowych i 25 regionalnych (pełna lista w [README.md](README.md#languages);
+serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z polem szukania.
 
 ## Co potrafi
 
@@ -59,8 +60,8 @@ python -m venv .venv
 Obie wersje mają te same funkcje i wspólne ustawienia. Kolejne wersje programu wydawane są zawsze w obu postaciach.
 Instalator nowej wersji aktualizuje poprzednią (zamyka uruchomiony program, usuwa stare biblioteki).
 
-**Język instalatora i programu.** Na początku instalator zawsze pokazuje okno wyboru języka (7 języków).
-Zaproponowany jest język poprzedniej instalacji, a przy pierwszej – język Windows (inny niż 7 obsługiwanych → angielski).
+**Język instalatora i programu.** Na początku instalator zawsze pokazuje okno wyboru języka (wszystkie języki programu).
+Zaproponowany jest język poprzedniej instalacji, a przy pierwszej – język Windows (nieobsługiwany → angielski).
 - Pierwsza instalacja: wybrany język staje się językiem programu.
 - Aktualizacja: wybranie **innego** języka niż zaproponowany zmienia język programu; zatwierdzenie zaproponowanego
   zostawia język ustawiony w programie przełącznikiem.

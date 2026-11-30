@@ -2,6 +2,7 @@
 *.py text eol=lf
 *.md text eol=lf
 *.iss text eol=crlf
+*.isl text eol=crlf
 *.png binary
 *.ico binary
 *.issig binary

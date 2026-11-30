@@ -43,7 +43,7 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from spinacz import APP_FULL_NAME, APP_ID, APP_NAME, ORG_NAME, __version__, i18n  # noqa: E402
+from spinacz import APP_FULL_NAME, APP_ID, APP_NAME, ORG_NAME, __version__, i18n, languages  # noqa: E402
 from spinacz.update import trust  # noqa: E402
 
 COPYRIGHT = "© 2026 Mariusz Kolasiński (Kolachow). AGPL-3.0-or-later"
@@ -70,7 +70,8 @@ KEEP_QM = [f"{prefix}_{code}.qm" for prefix in ("qtbase", "qt") for code in QT_L
 # moduły ładowane dopiero w trakcie działania (PyInstaller nie widzi ich w imporcie z run.py)
 HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
                   "spinacz.update_ui", "spinacz.update.controller", "spinacz.update.engine",
-                  *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES if code != i18n.SOURCE)]
+                  *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES
+                    if code != i18n.SOURCE and code not in languages.TRANSLITERATED)]
 # licencje dołączane do programu (obie wersje)
 LICENSE_FILES = [("LICENSE", "."), ("THIRD-PARTY-NOTICES.md", "."), ("licenses/*", "licenses")]
 

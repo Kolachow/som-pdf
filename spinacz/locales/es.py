@@ -559,6 +559,10 @@ MESSAGES: dict = {
     "Ostatnie sprawdzenie: {when}": "Última comprobación: {when}",
     "Zaktualizowano do wersji {version}": "Actualizado a la versión {version}",
     "Nie udało się zainstalować aktualizacji": "No se pudo instalar la actualización",
+    'Szukaj języka…': 'Buscar idioma…',
+    'Proponowane': 'Sugeridos',
+    'Wszystkie języki': 'Todos los idiomas',
+    'Nie ma takiego języka.': 'No existe ese idioma.',
 }
 
 PLURALS: dict = {

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGraphicsOpacityEffec
 
 from . import icons
 from .grid import MIME_SRC, supported_paths
-from .i18n import Lazy, N_, Retranslator, keys, ntr, tr
+from .i18n import Lazy, N_, Retranslator, keys, ntr, tr, upper
 from .pdfcore import SourceDoc, human_size
 from .render import RenderService
 from .theme import Theme, source_color
@@ -35,6 +35,21 @@ def apply_titlebar(widget: QWidget, theme: Theme) -> None:
         for attr, col in ((35, theme.panel), (36, theme.text), (34, theme.border)):
             v = colorref(col)
             dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:
+        pass
+
+
+def round_corners(widget: QWidget) -> None:
+    """Zaokrąglone rogi okienka bez ramki (Windows 11; starszy system nie zna tego ustawienia i je pomija)."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        value = ctypes.c_int(2)                  # DWMWCP_ROUND
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(int(widget.winId())), 33, ctypes.byref(value),
+                                                   ctypes.sizeof(value))
     except Exception:
         pass
 
@@ -746,7 +761,7 @@ class ShortcutsDialog(QDialog):
             row = 0
             for sid in ids:
                 name, rows = sections[sid]
-                lab = QLabel(tr(name).upper())
+                lab = QLabel(upper(tr(name)))
                 lab.setObjectName("SectionLabel")
                 grid.addWidget(lab, row, 0, 1, 2, Qt.AlignBottom)
                 grid.setRowMinimumHeight(row, 30)

@@ -572,6 +572,10 @@ MESSAGES: dict = {
     "Ostatnie sprawdzenie: {when}": "Остання перевірка: {when}",
     "Zaktualizowano do wersji {version}": "Оновлено до версії {version}",
     "Nie udało się zainstalować aktualizacji": "Не вдалося встановити оновлення",
+    'Szukaj języka…': 'Пошук мови…',
+    'Proponowane': 'Запропоновані',
+    'Wszystkie języki': 'Усі мови',
+    'Nie ma takiego języka.': 'Такої мови немає.',
 }
 
 PLURALS: dict = {

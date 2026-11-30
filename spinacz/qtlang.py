@@ -6,25 +6,15 @@ import os
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QSettings, QTranslator
 
-from . import APP_ID, LEGACY_APP_ID, LEGACY_ORG_NAME, ORG_NAME, i18n
+from . import APP_ID, LEGACY_APP_ID, LEGACY_ORG_NAME, ORG_NAME, i18n, languages
 
-QT_LOCALES = {
-    "pl": (QLocale.Polish, QLocale.Poland),
-    "en": (QLocale.English, QLocale.UnitedStates),
-    "de": (QLocale.German, QLocale.Germany),
-    "es": (QLocale.Spanish, QLocale.Spain),
-    "it": (QLocale.Italian, QLocale.Italy),
-    "uk": (QLocale.Ukrainian, QLocale.Ukraine),
-    "ru": (QLocale.Russian, QLocale.Russia),
-}
 SETTINGS_KEY = "language"
 
-_translator: "QTranslator | None" = None
+_translators: list[QTranslator] = []
 
 
 def qlocale(lang: "str | None" = None) -> QLocale:
-    language, territory = QT_LOCALES.get(lang or i18n.language(), QT_LOCALES[i18n.FALLBACK])
-    return QLocale(language, territory)
+    return QLocale(languages.TABLE[lang or i18n.language()].qt)
 
 
 def app_settings() -> QSettings:
@@ -77,22 +67,45 @@ def _translation_dirs() -> list[str]:
     return [d for d in dirs if d and os.path.isdir(d)]
 
 
+class _OwnTranslator(QTranslator):
+    """Teksty elementów Qt i nazwy klawiszy z pliku języka (Qt ma tłumaczenia tylko części języków)."""
+
+    def __init__(self, lang: str, parent=None) -> None:
+        super().__init__(parent)
+        data = i18n.extras(lang)
+        self._texts = data["QT"]
+        names = i18n.key_names(lang)
+        self._keys = {**names, "Return": names.get("Enter", ""), "Delete": names.get("Del", "")}
+
+    def isEmpty(self) -> bool:
+        return not self._texts and not self._keys
+
+    def translate(self, context, source, disambiguation=None, n=-1):
+        text = self._keys.get(source) if context == "QShortcut" else None
+        return text or self._texts.get(source) or None          # None = szuka dalej (qtbase, potem angielski)
+
+
 def apply_qt_language(app, lang: "str | None" = None) -> None:
-    """Ustawia domyślny QLocale i tłumaczenie qtbase dla języka (po angielsku Qt mówi sam)."""
-    global _translator
+    """Ustawia domyślny QLocale i tłumaczenia Qt dla języka (po angielsku Qt mówi sam): plik qtbase, jeśli Qt ma ten
+    język, a przed nim teksty z pliku języka programu."""
     lang = lang or i18n.language()
     loc = qlocale(lang)
     QLocale.setDefault(loc)
-    if _translator is not None:
-        app.removeTranslator(_translator)
-        _translator.deleteLater()
-        _translator = None
-    if lang == "en":
+    while _translators:
+        old = _translators.pop()
+        app.removeTranslator(old)
+        old.deleteLater()
+    if lang == i18n.FALLBACK:
         return
-    tr = QTranslator(app)
-    for d in _translation_dirs():
-        if tr.load(loc, "qtbase", "_", d):
-            app.installTranslator(tr)
-            _translator = tr
-            return
-    tr.deleteLater()
+    # język, którego Qt nie zna, ma QLocale podobnego – ale nie jego tłumaczenia
+    if loc.name().partition("_")[0] == lang.partition("_")[0]:
+        qt = QTranslator(app)
+        if any(qt.load(loc, "qtbase", "_", d) for d in _translation_dirs()):
+            app.installTranslator(qt)
+            _translators.append(qt)
+        else:
+            qt.deleteLater()
+    if i18n.extras(lang)["QT"]:
+        own = _OwnTranslator(lang, app)
+        app.installTranslator(own)
+        _translators.append(own)

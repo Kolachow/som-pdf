@@ -24,13 +24,31 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "spinacz")
 sys.path.insert(0, ROOT)
 
-from spinacz import i18n  # noqa: E402
+from spinacz import i18n, languages  # noqa: E402
 
 SKIP_FILES = {"i18n.py", "lucide_data.py"}
 # pliki tylko dla deweloperów / testów – scan ich nie zgłasza
-SCAN_SKIP = {"selftest.py", "automation.py"}
+SCAN_SKIP = {"selftest.py", "automation.py", "languages.py"}          # languages.py: polskie nazwy języków
 POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 POLISH_ONLY = re.compile(r"[ąćęłńśźżĄĆĘŁŃŚŹŻ]")      # bez ó (hiszpański)
+# języki, które same używają niektórych z tych liter
+OWN_LETTERS = {"csb": "ąćęłńśźż", "szl": "ąćęłńśźż", "lt": "ąę", "mt": "ż", "hr": "ć", "bs": "ć", "sr_latn": "ć",
+               "hsb": "ćłńśź", "dsb": "ćłńśź"}
+
+
+def polish_letters(text: str, lang: str):
+    """Litery, po których widać nieprzetłumaczony polski tekst (None = brak)."""
+    own = OWN_LETTERS.get(lang, "")
+    return next((m for m in POLISH_ONLY.finditer(text) if m.group().lower() not in own), None)
+
+
+def forms_of_one_number(lang: str) -> set[int]:
+    """Numery form mnogich używanych tylko dla jednej liczby (np. 1) – w nich {n} można pominąć."""
+    count: dict[int, int] = {}
+    for n in range(1000):
+        i = i18n.plural_index(lang, n)
+        count[i] = count.get(i, 0) + 1
+    return {i for i, c in count.items() if c == 1}
 POLISH_WORDS = re.compile(
     r"\b(strona|strony|stron|plik|pliki|plików|dodaj|zapisz|usuń|podziel|obróć|zaznacz|wybierz|nie|jest|są|"
     r"oraz|albo|lub|dokument|dokumentu|podgląd|wszystkie|anuluj|zamknij|otwórz|folder|nazwa|część|części|"
@@ -166,6 +184,9 @@ def extract() -> tuple[dict, list]:
 
 
 def load_catalog(lang: str):
+    if lang in languages.TRANSLITERATED:
+        i18n._catalogs.pop(lang, None)
+        return i18n._catalog(lang)
     mod = importlib.import_module(f"spinacz.locales.{lang}")
     importlib.reload(mod)
     return getattr(mod, "MESSAGES", {}), getattr(mod, "PLURALS", {})
@@ -178,6 +199,7 @@ def check(langs: list[str], verbose: bool = True) -> int:
     for lang in langs:
         messages, plurals = load_catalog(lang)
         nforms = i18n.PLURAL_FORMS[lang]
+        single = forms_of_one_number(lang)
         for key, m in msgs.items():
             where = f"[{lang}] {m.refs[0][0]}:{m.refs[0][1]}"
             if m.plural:
@@ -196,9 +218,11 @@ def check(langs: list[str], verbose: bool = True) -> int:
                     extra = _fields(f) - src_fields
                     if extra:
                         errors.append(f"{where}: „{f}” – nieznane pola {sorted(extra)}")
-                # uk/ru: forma „one” obejmuje też 21, 31, 101… – musi pokazywać liczbę, jeśli robi to źródło
-                if lang in ("uk", "ru") and "n" in src_fields and "n" not in _fields(tr[0]):
-                    errors.append(f"{where}: „{tr[0]}” – forma pierwsza (1, 21, 31…) musi zawierać {{n}}")
+                # np. po ukraińsku pierwsza forma obejmuje też 21, 31, 101… – musi pokazywać liczbę
+                if "n" in src_fields and all("n" in _fields(f) for f in m.plural):
+                    for i, f in enumerate(tr):
+                        if "n" not in _fields(f) and i not in single:
+                            errors.append(f"{where}: „{f}” – forma {i + 1} obejmuje wiele liczb, musi zawierać {{n}}")
                 tr_fields = set().union(*(_fields(f) for f in tr))
                 missing = (src_fields - {"n"}) - tr_fields
                 if missing:
@@ -228,7 +252,7 @@ def check(langs: list[str], verbose: bool = True) -> int:
                     last = sc.strip("()").split("+")[-1].strip()
                     if re.fullmatch(r"[A-Z0-9]|F\d{1,2}", last) and not re.search(rf"\+\s*{last}\b|\b{last}\)", tr):
                         warnings.append(f"{where}: brak skrótu {sc} w „{tr[:60]}”")
-                if lang != "pl" and POLISH_ONLY.search(tr):
+                if polish_letters(tr, lang):
                     warnings.append(f"{where}: polskie znaki w tłumaczeniu: „{tr[:60]}”")
         known = set(msgs)
         for key in messages:
@@ -322,6 +346,10 @@ def template(lang: str) -> str:
         out.append(f"    # {refs}  |  pl: {' / '.join(f.encode('unicode_escape').decode('ascii') if chr(10) in f else f for f in m.plural)}  |  form: {nforms}")
         out.append(f"    {key!r}: {plurals.get(key)!r},")
     out += ["}", ""]
+    mod = importlib.import_module(f"spinacz.locales.{lang}") if lang in i18n.LANGUAGES and lang != "pl" else None
+    for name in ("KEYS", "QT"):
+        if hasattr(mod, name):
+            out += [f"{name}: dict = {{", *(f"    {k!r}: {v!r}," for k, v in getattr(mod, name).items()), "}", ""]
     return "\n".join(out)
 
 

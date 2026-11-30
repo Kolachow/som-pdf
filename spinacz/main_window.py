@@ -8,7 +8,7 @@ import threading
 import traceback
 
 from PySide6.QtCore import QEventLoop, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QKeySequence, QPainter, QPalette
+from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QPainter, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog, QFrame, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFile
 from . import APP_NAME, i18n, icons, pdfcore, qtlang
 from .grid import PageGridView, supported_paths
 from .i18n import N_, Lazy, Retranslator, ntr, tr
+from .language_popup import LanguagePopup
 from .models import PagesModel, SourcePagesModel, Workspace
 from .pdfcore import Cancelled, PageItem, PasswordCancelled, PdfError, RangeError
 from .preview import PreviewDialog, PreviewEntry, PreviewPanel
@@ -31,6 +32,7 @@ from .widgets import BusyOverlay, EmptyState, FileCard, ShortcutsDialog, Toast, 
 ROTATION_TEXT = {90: N_("obrót w prawo"), 180: N_("obrót o 180°"), 270: N_("obrót w lewo")}
 
 OPEN_PATTERNS = "*.pdf *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff"
+MIN_WIDTH, MIN_HEIGHT = 980, 620
 NARROW_WIDTH = 1180          # poniżej tej szerokości okna panel podglądu chowa się sam
 BIG_FILE = 50 * 1024 * 1024
 
@@ -51,8 +53,10 @@ class _ElidedLabel(QLabel):
     """Jednowierszowa etykieta skracana wielokropkiem, gdy brakuje miejsca. Rozmiar preferowany
     odpowiada pełnemu tekstowi, więc po poszerzeniu okna tekst wraca w całości."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, mode=Qt.ElideRight, full_text_tip: bool = True):
         super().__init__(parent)
+        self._mode = mode
+        self._full_text_tip = full_text_tip
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
 
     def minimumSizeHint(self) -> QSize:
@@ -61,9 +65,9 @@ class _ElidedLabel(QLabel):
 
     def paintEvent(self, e) -> None:
         rect = self.contentsRect()
-        text = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, rect.width())
+        text = self.fontMetrics().elidedText(self.text(), self._mode, rect.width())
         tip = self.text() if text != self.text() else ""
-        if self.toolTip() != tip:
+        if self._full_text_tip and self.toolTip() != tip:
             self.setToolTip(tip)
         p = QPainter(self)
         self.style().drawItemText(p, rect, int(self.alignment()), self.palette(), self.isEnabled(), text,
@@ -117,7 +121,7 @@ class MainWindow(QMainWindow):
         self._range_selecting = False
         # stałe teksty okna – ustawiane ponownie po zmianie języka (apply_language)
         self._rt = Retranslator()
-        self._lang_actions: dict[str, QAction] = {}
+        self._lang_popup: "LanguagePopup | None" = None
         # lewa część paska stanu: funkcja tworząca tekst (po zmianie języka – w nowym języku)
         self._status_fn = None
         self._status_tag: "str | None" = None
@@ -125,7 +129,7 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icons.app_icon())
-        self.setMinimumSize(980, 620)
+        self.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
         self.setAcceptDrops(True)
 
         self._build_ui()
@@ -133,6 +137,7 @@ class MainWindow(QMainWindow):
         self._connect()
         self.ws.selection_provider = self.selected_uids
         self.apply_theme(self.theme, save=False)
+        self._fit_minimum_width()
         self._restore_state()
         self._refresh_files()
         self._refresh_comp_state()
@@ -351,7 +356,7 @@ class MainWindow(QMainWindow):
         self._rt(lambda: lab.setText(tr("STRONY PLIKU")))
         row.addWidget(lab)
         row.addSpacing(8)
-        self.src_name = QLabel("")
+        self.src_name = _ElidedLabel(mode=Qt.ElideMiddle, full_text_tip=False)      # podpowiedź: pełna ścieżka
         self.src_name.setObjectName("Muted")
         self.src_name.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.src_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -541,29 +546,24 @@ class MainWindow(QMainWindow):
         return b
 
     def _build_lang_button(self) -> QToolButton:
-        """Przełącznik języka: ikona + kod bieżącego języka, menu z nazwami języków (w ich językach)."""
+        """Przełącznik języka: ikona + kod bieżącego języka; otwiera panel z wyszukiwarką (language_popup.py)."""
         b = QToolButton()
         b.setObjectName("LangButton")
         b.setIconSize(QSize(19, 19))
         b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        b.setPopupMode(QToolButton.InstantPopup)
         b.setAutoRaise(True)
         b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(self.show_languages)
         self._icon_buttons.append((b, "languages", "text"))
-        menu = QMenu(b)
-        group = QActionGroup(menu)
-        group.setExclusive(True)
-        for code, name in i18n.LANGUAGES.items():
-            a = menu.addAction(name)
-            a.setCheckable(True)
-            a.setData(code)
-            group.addAction(a)
-            a.triggered.connect(lambda _checked=False, code=code: self.apply_language(code))
-            self._lang_actions[code] = a
-        b.setMenu(menu)
         self._lang_button = b
         self._update_lang_button()
         return b
+
+    def show_languages(self) -> None:
+        if self._lang_popup is None:
+            self._lang_popup = LanguagePopup(self.theme, self)
+            self._lang_popup.chosen.connect(self.apply_language)
+        self._lang_popup.open_below(self._lang_button, self.theme)
 
     def _update_lang_button(self) -> None:
         lang = i18n.language()
@@ -575,8 +575,6 @@ class MainWindow(QMainWindow):
             tip = " · ".join((tip, "Language"))
         b.setToolTip(tip)
         b.setAccessibleName(tr("Język interfejsu: {name}", name=i18n.LANGUAGES.get(lang, lang)))
-        for code, a in self._lang_actions.items():
-            a.setChecked(code == lang)
 
     # =========================================================== język
     def apply_language(self, lang: str, save: bool = True) -> None:
@@ -586,7 +584,6 @@ class MainWindow(QMainWindow):
             self._update_lang_button()
             return
         if self._busy:
-            self._update_lang_button()          # przywraca zaznaczenie bieżącego języka w menu
             self.toast.show_message(self.theme, tr("Język zmienisz po zakończeniu bieżącej operacji."), "info")
             return
         lang = i18n.set_language(lang)
@@ -595,6 +592,11 @@ class MainWindow(QMainWindow):
             qtlang.save_language(lang)
         self.retranslate()
         self.toast.show_message(self.theme, tr("Język: {name}", name=i18n.LANGUAGES.get(lang, lang)), "info")
+
+    def _fit_minimum_width(self) -> None:
+        """Przyciski nagłówka mieszczą się też w językach z dłuższymi słowami."""
+        self.header.layout().activate()
+        self.setMinimumWidth(max(MIN_WIDTH, self.header.minimumSizeHint().width()))
 
     def retranslate(self) -> None:
         """Wszystkie teksty okna w bieżącym języku (i18n.language())."""
@@ -627,6 +629,7 @@ class MainWindow(QMainWindow):
         # 4) teksty zależne od stanu
         self._update_theme_tip()
         self._update_lang_button()
+        self._fit_minimum_width()
         self._update_files_texts()
         self._refresh_comp_state()
         self._show_preview(self._preview_ctx, self._preview_row, force=True)
@@ -725,18 +728,11 @@ class MainWindow(QMainWindow):
         self.addAction(self.a_undo)
         self.addAction(self.a_redo)
 
-    @staticmethod
-    def _lc(t: str) -> str:
-        """Nazwa kroku wewnątrz zdania – z małej litery (bez zmian po niemiecku i dla skrótowców)."""
-        if i18n.language() == "de" or t[1:2].isupper():
-            return t
-        return t[:1].lower() + t[1:]
-
     def _undo_text_changed(self, t: str) -> None:
-        self.btn_undo.setToolTip(tr("Cofnij: {action} (Ctrl+Z)", action=self._lc(t)) if t else tr("Cofnij (Ctrl+Z)"))
+        self.btn_undo.setToolTip(tr("Cofnij: {action} (Ctrl+Z)", action=i18n.lower_first(t)) if t else tr("Cofnij (Ctrl+Z)"))
 
     def _redo_text_changed(self, t: str) -> None:
-        self.btn_redo.setToolTip(tr("Ponów: {action} (Ctrl+Y)", action=self._lc(t)) if t else tr("Ponów (Ctrl+Y)"))
+        self.btn_redo.setToolTip(tr("Ponów: {action} (Ctrl+Y)", action=i18n.lower_first(t)) if t else tr("Ponów (Ctrl+Y)"))
 
     def _undo_index_changed(self, idx: int) -> None:
         if self._toast_undo_index is not None and idx != self._toast_undo_index:
@@ -1323,17 +1319,9 @@ class MainWindow(QMainWindow):
         self.src_hint.setVisible(not has)
         self.range_edit.setEnabled(has)
         self.btn_add_all.setEnabled(has)
-        self.src_name.setText(src.name if has else "")
+        self.src_name.setText(os.path.basename(src.path) if has else "")
         self.src_name.setToolTip(src.path if has else "")
-        self._elide_src_name()
         self._src_selection_changed()
-
-    def _elide_src_name(self) -> None:
-        full = self.src_name.toolTip()
-        if full:
-            fm = self.src_name.fontMetrics()
-            self.src_name.setText(fm.elidedText(os.path.basename(full), Qt.ElideMiddle,
-                                                max(40, self.src_name.width())))
 
     def _remove_current_file(self) -> None:
         item = self.file_list.currentItem()
