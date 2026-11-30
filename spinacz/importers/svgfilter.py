@@ -8,10 +8,17 @@ from PIL import Image, ImageChops, ImageFilter, ImageMath
 from . import svgcss as css
 
 CLEAR = (0, 0, 0, 0)
+_LINEAR = [round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4)) for v in range(256)]
+_SRGB = [round(255 * (v / 255 * 12.92 if v / 255 <= 0.0031308 else 1.055 * (v / 255) ** (1 / 2.4) - 0.055)) for v in range(256)]
+_SAME = list(range(256))
 
 
 class Unsupported(Exception):
     pass
+
+
+def _space(im: Image.Image, lut: list) -> Image.Image:
+    return im.point(lut * 3 + _SAME)
 
 
 def _pre(im: Image.Image) -> Image.Image:
@@ -159,12 +166,29 @@ def pair(text) -> "tuple[float, float]":
     return (v[0], v[1] if len(v) > 1 else v[0]) if v else (0.0, 0.0)
 
 
-def run(source: Image.Image, primitives: list, sx: float, sy: float, unit, style_of) -> Image.Image:
-    """primitives – elementy fe*; sx, sy – piksele na jednostkę; unit – (w, h) elementu dla objectBoundingBox albo None."""
+def run(source: Image.Image, primitives: list, sx: float, sy: float, unit, style_of, origin=(0.0, 0.0),
+        box=None) -> Image.Image:
+    """primitives – elementy fe*; sx, sy – piksele na jednostkę; unit – (w, h) elementu dla objectBoundingBox albo None;
+    origin – lewy górny róg obrazu w jednostkach użytkownika; box – prostokąt elementu."""
     size = source.size
     results: dict = {}
     last = source
     ux, uy = unit or (1.0, 1.0)
+
+    def region(el):
+        """Obszar kroku (x, y, width, height) w pikselach albo None = cały obraz."""
+        if not any(el.get(n) for n in ("x", "y", "width", "height")):
+            return None
+        bx, by = (box[0], box[1]) if unit and box else (0.0, 0.0)
+        vals = []
+        for name, u, b, o, s, whole in (("x", ux, bx, origin[0], sx, size[0]), ("y", uy, by, origin[1], sy, size[1])):
+            v = css.length(el.get(name), 0.0, 16.0, None) if el.get(name) and "%" not in el.get(name) else None
+            vals.append(0.0 if v is None else (v * u + b - o) * s)
+        for name, u, s, start, whole in (("width", ux, sx, vals[0], size[0]), ("height", uy, sy, vals[1], size[1])):
+            v = css.length(el.get(name), 0.0, 16.0, None) if el.get(name) and "%" not in el.get(name) else None
+            vals.append(float(whole) if v is None else start + v * u * s)
+        out = [round(min(1e6, max(-1e6, v))) for v in vals]
+        return (max(0, out[0]), max(0, out[1]), min(size[0], out[2]), min(size[1], out[3]))
 
     def get(name):
         if not name:
@@ -185,17 +209,20 @@ def run(source: Image.Image, primitives: list, sx: float, sy: float, unit, style
         tag = css.local(el.tag)
         if not tag.startswith("fe"):
             continue
-        a = get(el.get("in"))
+        st = style_of(el)
+        linear = st.get("color-interpolation-filters") != "sRGB" and tag not in ("feOffset", "feFlood", "feMorphology")
+        conv = (lambda im: _space(im, _LINEAR)) if linear else (lambda im: im)
+        a = conv(get(el.get("in")))
         if tag == "feGaussianBlur":
             x, y = pair(el.get("stdDeviation"))
             out = _blur(a, x * ux * sx, y * uy * sy)
         elif tag == "feOffset":
             out = _offset(a, css.number(el.get("dx"), 0) * ux * sx, css.number(el.get("dy"), 0) * uy * sy)
         elif tag == "feFlood":
-            out = _flood(size, style_of(el))
+            out = _flood(size, st)
         elif tag == "feDropShadow":
             x, y = pair(el.get("stdDeviation") or "2")
-            shadow = _composite(_flood(size, style_of(el)), a, "in")
+            shadow = _composite(conv(_flood(size, st)), a, "in")
             shadow = _offset(_blur(shadow, x * ux * sx, y * uy * sy), css.number(el.get("dx"), 2) * ux * sx,
                              css.number(el.get("dy"), 2) * uy * sy)
             out = Image.alpha_composite(shadow, a)
@@ -203,12 +230,12 @@ def run(source: Image.Image, primitives: list, sx: float, sy: float, unit, style
             out = Image.new("RGBA", size, CLEAR)
             for n in el:
                 if css.local(n.tag) == "feMergeNode":
-                    out = Image.alpha_composite(out, get(n.get("in")))
+                    out = Image.alpha_composite(out, conv(get(n.get("in"))))
         elif tag == "feComposite":
-            out = _composite(a, get(el.get("in2")), el.get("operator", "over"),
+            out = _composite(a, conv(get(el.get("in2"))), el.get("operator", "over"),
                              [css.number(el.get(f"k{i}"), 0) for i in range(1, 5)])
         elif tag == "feBlend":
-            out = _blend(a, get(el.get("in2")), el.get("mode", "normal"))
+            out = _blend(a, conv(get(el.get("in2"))), el.get("mode", "normal"))
         elif tag == "feColorMatrix":
             out = _color_matrix(a, el.get("type", "matrix"), css.lengths(el.get("values") or ""))
         elif tag == "feComponentTransfer":
@@ -217,6 +244,14 @@ def run(source: Image.Image, primitives: list, sx: float, sy: float, unit, style
             out = _morphology(a, el, sx, sy)
         else:
             raise Unsupported(tag)
+        if linear:
+            out = _space(out, _SRGB)
+        area = region(el)
+        if area is not None:
+            cut = Image.new("RGBA", size, CLEAR)
+            if area[2] > area[0] and area[3] > area[1]:
+                cut.paste(out.crop(area), area[:2])
+            out = cut
         last = out
         if el.get("result"):
             results[el.get("result")] = out

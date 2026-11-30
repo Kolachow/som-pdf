@@ -1,5 +1,6 @@
 """SVG → PDF: kształty, kolory, gradienty, maski, wzory, filtry i tekst; tekst zostaje tekstem, nic nie jest wczytywane
 spoza pliku, pliki złośliwe i uszkodzone są odrzucane."""
+import base64
 import gzip
 import io
 import os
@@ -129,6 +130,146 @@ CASES = {
     "superscript": ('<text x="5" y="90" font-size="50" font-family="Arial" font-weight="bold" fill="red">I<tspan baseline-shift="50%" fill="blue">I</tspan></text>', [((12, 80), R), ((26, 45), B)]),
     "data svg": ('<image width="100" height="100" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1 1%22%3E%3Crect width=%221%22 height=%221%22 fill=%22red%22/%3E%3C/svg%3E"/>', [((50, 50), R)]),
 }
+
+
+CUTS = ('<clipPath id="c"><rect width="30" height="100"/><rect x="15" width="20" height="100"/></clipPath>'
+        '<clipPath id="d"><rect width="100" height="50"/><circle cx="30" cy="30" r="20"/></clipPath>'
+        '<mask id="m"><rect width="100" height="100" fill="#fff"/></mask><mask id="h"><rect width="100" height="100" fill="#808080"/></mask>'
+        '<linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="red" stop-opacity=".99"/></linearGradient>')
+BOX = '<rect width="100" height="100" fill="red"/>'
+MASKS = {                                                     # kolejna maska nie może skasować poprzedniej
+    "clip + mask": ('<rect width="100" height="100" fill="red" clip-path="url(#c)" mask="url(#m)"/>', [((20, 50), R), ((60, 50), W)]),
+    "mask in clip": (f'<g clip-path="url(#c)"><g mask="url(#m)">{BOX}</g></g>', [((20, 50), R), ((60, 50), W)]),
+    "clip in clip": (f'<g clip-path="url(#c)"><g clip-path="url(#d)">{BOX}</g></g>', [((20, 25), R), ((60, 25), W), ((20, 75), W)]),
+    "moved clip in clip": (f'<g clip-path="url(#c)"><g transform="translate(20 10) scale(2)"><g clip-path="url(#d)">{BOX}</g></g></g>',
+                           [((25, 50), R), ((10, 50), W), ((60, 50), W)]),
+    "clip of clip": ('<clipPath id="e" clip-path="url(#c)"><rect width="100" height="50"/><rect x="5" width="10" height="100"/></clipPath>'
+                     '<rect width="100" height="100" fill="red" clip-path="url(#e)"/>', [((25, 25), R), ((60, 25), W), ((25, 75), W), ((10, 75), R)]),
+    "clip + gradient": ('<rect width="100" height="100" fill="url(#g)" clip-path="url(#c)"/>', [((20, 50), R), ((60, 50), W)]),
+    "mask in mask": ('<g mask="url(#h)"><rect width="100" height="100" fill="red" mask="url(#h)"/></g>', [((50, 50), (255, 190, 190))]),
+    "after mask": ('<rect width="30" height="100" fill="red" mask="url(#m)"/><rect x="60" width="30" height="100" fill="blue"/>',
+                   [((15, 50), R), ((75, 50), B)]),
+}
+
+
+@pytest.mark.parametrize("name", MASKS)
+def test_masks_add_up(name):
+    body, pts = MASKS[name]
+    points(draw(CUTS + body), pts, 8)
+
+
+FAR = f'<svg {NS} width="100" height="100" viewBox="4500000 5500000 10 10">'
+FAR_CASES = {                                                 # mapy: wartości większe, niż mieści liczba w PDF
+    "shapes": ('<rect x="4500004" y="5500001" width=".4" height="5" fill="blue"/><rect x="4500002.5" y="5500001" width="1" height="5" fill="red"/>',
+               [((42, 33), B), ((30, 33), R), ((37, 33), W), ((46, 33), W)]),
+    "groups": ('<g transform="translate(4500000 5500000)"><g transform="scale(2)"><rect x="2" y="1" width=".2" height="2" fill="blue"/></g></g>',
+               [((42, 33), B), ((46, 33), W)]),
+    "clip": ('<clipPath id="k"><rect x="4500001" y="5500001" width="1" height="1"/></clipPath>'
+             '<rect x="4500000" y="5500000" width="5" height="5" fill="red" clip-path="url(#k)"/>', [((15, 15), R), ((25, 25), W)]),
+    "opacity": ('<g opacity=".5"><rect x="4500006" y="5500001" width=".4" height="1" fill="red"/>'
+                '<rect x="4500006" y="5500001" width=".4" height="1" fill="blue"/></g>', [((62, 15), (128, 128, 255))]),
+    "gradient": ('<linearGradient id="q" gradientUnits="userSpaceOnUse" x1="4500000" x2="4500010" y1="0" y2="0"><stop offset=".5" stop-color="red"/>'
+                 '<stop offset=".5" stop-color="blue"/></linearGradient><rect x="4500000" y="5500000" width="10" height="10" fill="url(#q)"/>',
+                 [((47, 33), R), ((53, 33), B)]),
+    "pattern": ('<pattern id="q" patternUnits="userSpaceOnUse" x="4500000" y="5500000" width="2" height="2"><rect x="4500000" y="5500000" width="1" '
+                'height="2" fill="red"/></pattern><rect x="4500000" y="5500000" width="10" height="10" fill="url(#q)"/>',
+                [((5, 33), R), ((15, 33), W), ((25, 33), R)]),
+    "filter": ('<filter id="f"><feOffset dx="1" dy="0"/></filter><rect x="4500001" y="5500001" width="2" height="2" fill="red" filter="url(#f)"/>',
+               [((15, 20), W), ((25, 20), R)]),
+}
+
+
+@pytest.mark.parametrize("name", FAR_CASES)
+def test_large_coordinates(name):
+    body, pts = FAR_CASES[name]
+    points(draw(body, FAR), pts, 8)
+
+
+def test_text_at_large_coordinates():
+    doc = draw('<text x="4500001" y="5500005" font-size="2" font-family="Arial">Tekst</text>', FAR)
+    word = doc[0].get_text("words")[0]
+    assert word[4] == "Tekst" and word[0] == pytest.approx(7.5, abs=.3)
+
+
+def test_lines_are_not_filled():
+    """Wypełnienie kreski bez pola – inne programy rysują je jako czarną linię."""
+    body = '<line x1="0" y1="50" x2="100" y2="50" stroke="red" stroke-dasharray="5 20"/><path d="M0 70H100M5 5L9 9"/><polyline points="0,0 9,9 20,20"/>'
+    doc = draw(body)
+    assert not any(line in (b"f", b"f*", b"B", b"B*", b"b", b"b*") for line in doc[0].read_contents().split(b"\n"))
+    points(doc, [((15, 50), W), ((50, 70), W)])
+    assert b"\nf" in draw('<path d="M0 0L50 50Z M0 0H9V9Z"/>')[0].read_contents()
+
+
+def test_css_like_in_browsers():
+    """Niezrozumiała deklaracja nie kasuje wcześniejszej; draw.io zapisuje kolory jako light-dark()."""
+    points(draw('<rect width="50" height="50" fill="#fff" stroke="#000" style="fill: light-dark(#00ff00, var(--x, #121212)); '
+                'stroke: light-dark(rgb(0, 0, 255), rgb(1,2,3));" stroke-width="10"/>'
+                '<rect x="60" width="30" height="30" style="fill:red;fill:nieznane(1)"/>'
+                '<rect x="60" y="35" width="30" height="30" style="fill:oklch(62.8% 0.2577 29.23)"/>'
+                '<rect x="60" y="70" width="30" height="30" fill="lab(54.29 80.8 69.89)"/>'
+                '<rect y="60" width="30" height="30" style="fill:hwb(240 0% 0%)"/>'),
+           [((25, 25), (0, 255, 0)), ((2, 25), B), ((75, 15), R), ((75, 50), R), ((75, 85), R), ((15, 75), B)], 8)
+
+
+def test_filter_colour_space():
+    """Filtry liczą w świetle liniowym, chyba że plik wskaże sRGB – tak jak przeglądarki."""
+    grey = '<feColorMatrix type="saturate" values="0"/></filter>'
+    half = "".join(f'<feFunc{c} type="linear" slope=".5"/>' for c in "RGB")
+    area = 'x="0" y="0" width="1" height="1"'
+    points(draw(f'<filter id="f" {area}>{grey}<rect width="30" height="30" fill="red" filter="url(#f)"/>'
+                f'<filter id="h" {area}><feComponentTransfer>{half}</feComponentTransfer></filter><rect x="40" width="30" height="30" fill="#fff" filter="url(#h)"/>'
+                f'<g style="color-interpolation-filters:sRGB"><filter id="s" {area}>{grey}</g><rect y="60" width="30" height="30" fill="red" filter="url(#s)"/>'),
+           [((15, 15), (127, 127, 127)), ((55, 15), (188, 188, 188)), ((15, 75), (54, 54, 54))])
+
+
+def test_filter_step_area():
+    points(draw('<filter id="f" x="0" y="0" width="1" height="1"><feFlood flood-color="blue" x="0" y="0" width="30" height="100"/></filter>'
+                '<rect width="100" height="100" fill="red" filter="url(#f)"/>'), [((15, 50), B), ((60, 50), W)])
+    points(draw('<filter id="f" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox"><feFlood flood-color="blue" x=".5" y="0" width=".5" '
+                'height="1"/></filter><rect x="20" width="60" height="100" fill="red" filter="url(#f)"/>'), [((30, 50), W), ((65, 50), B)])
+
+
+def test_gradient_inside_filter():
+    points(draw('<linearGradient id="q" gradientUnits="userSpaceOnUse" x1="20" x2="60"><stop offset=".5" stop-color="red"/><stop offset=".5" '
+                'stop-color="blue"/></linearGradient><filter id="f"><feOffset dx="0" dy="10"/></filter>'
+                '<rect x="20" y="20" width="40" height="40" fill="url(#q)" filter="url(#f)"/>'), [((30, 50), R), ((50, 50), B), ((30, 25), W)])
+
+
+def test_masks_readable_by_every_program():
+    """Maska obrazu zawsze w DeviceGray – z profilem obraz znika w innych programach."""
+    b = io.BytesIO()
+    Image.new("RGBA", (9, 9), (255, 0, 0, 128)).save(b, "PNG")
+    png = base64.b64encode(b.getvalue()).decode()
+    for body in ('<rect x="20" y="20" width="30" height="30" fill="red" style="filter:drop-shadow(4px 4px 2px #000)"/>',
+                 f'<image width="100" height="100" href="data:image/png;base64,{png}"/>'):
+        doc = draw(body)
+        masks = [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, "SMask")[0] == "xref"
+                 and doc.xref_get_key(x, "Subtype")[1] == "/Image"]
+        assert masks
+        for x in masks:
+            assert doc.xref_get_key(int(doc.xref_get_key(x, "SMask")[1].split()[0]), "ColorSpace") == ("name", "/DeviceGray")
+
+
+def test_16_bit_image_in_drawing():
+    b = io.BytesIO()
+    Image.new("I;16", (9, 9), 0x4000).save(b, "PNG")
+    doc = draw(f'<image width="100" height="100" href="data:image/png;base64,{base64.b64encode(b.getvalue()).decode()}"/>')
+    points(doc, [((50, 50), (64, 64, 64))])
+    assert doc.notes == {"16bit"}
+
+
+@pytest.mark.parametrize("body", [
+    '<style>@font-face{font-family:Moja;src:url(data:font/woff2;base64,AA)}</style><text y="50" font-family="Moja">x</text>',
+    '<text y="50" writing-mode="tb">x</text>',
+    '<style>rect:nth-child(2){fill:red}</style><rect width="9" height="9"/>',
+    '<rect width="9" height="9" style="clip-path:inset(5px)"/>',
+])
+def test_changed_look_is_announced(body):
+    assert draw(body).notes == {"svg_partial"}
+
+
+def test_no_needless_notes():
+    assert draw('<style>rect:hover{fill:red}a:link{}@font-face{font-family:Inna;src:url(data:,)}</style><rect width="9" height="9"/>').notes == set()
 
 
 @pytest.mark.parametrize("name", CASES)

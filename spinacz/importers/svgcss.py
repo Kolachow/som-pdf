@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 
 from .svgpath import NUM
 
 INHERITED = frozenset("""color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin
 stroke-miterlimit stroke-dasharray stroke-dashoffset font-family font-size font-style font-weight font-variant font-stretch
 text-anchor letter-spacing word-spacing visibility clip-rule marker-start marker-mid marker-end paint-order writing-mode
-dominant-baseline white-space direction""".split())
+dominant-baseline white-space direction color-interpolation-filters""".split())
 _OWN = frozenset("""opacity clip-path mask filter display stop-color stop-opacity flood-color flood-opacity mix-blend-mode
 overflow vector-effect text-decoration text-decoration-line baseline-shift alignment-baseline transform transform-origin
 mask-type font marker background background-color isolation""".split())
@@ -20,6 +21,9 @@ _COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _DECL = re.compile(r"""([-\w]+)\s*:\s*((?:[^;"'()]|"[^"]*"|'[^']*'|\((?:[^()"']|"[^"]*"|'[^']*'|\([^()]*\))*\))+)""")
 _SIMPLE = re.compile(r"""(\*|[\w-]+)|\.([\w-]+)|\#([\w-]+)|\[\s*([\w:-]+)\s*(?:=\s*["']?([^"'\]]*)["']?\s*)?\]|(:[\w-]+(?:\([^)]*\))?|::[\w-]+)""")
 _VAR = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,\s*((?:[^()]|\([^()]*\))*))?\)")
+
+
+_DYNAMIC = re.compile(r":(?:hover|focus|active|visited|link|any-link|target|checked|disabled|selection|before|after|host)|::", re.I)
 
 
 def declarations(text: str) -> "list[tuple[str, str, bool]]":
@@ -73,6 +77,8 @@ class Sheet:
     def __init__(self) -> None:
         self.by_key: dict = {}
         self.count = 0
+        self.skipped = False                               # reguły, których program nie rozumie
+        self.fonts: set[str] = set()                       # czcionki dołączone do pliku (@font-face)
 
     def add(self, text: str, depth: int = 0) -> None:
         text = re.sub(r"<!--|-->", "", _COMMENT.sub("", text or "")) if not depth else text
@@ -89,10 +95,14 @@ class Sheet:
             if prelude.startswith("@"):
                 if depth < 4 and re.fullmatch(r"@media\s+(?:all|screen|only screen|print)(?:\s*,.*)?", prelude, re.S):
                     self.add(body, depth + 1)
+                elif prelude.lower().startswith("@font-face"):
+                    self.fonts |= {v.strip().strip("\"'").lower() for k, v, _ in declarations(body) if k == "font-family"}
                 continue
             decls = declarations(body)
             for one in prelude.split(","):
                 parts = _selector(one.strip())
+                if parts is None and decls and one.strip() and not _DYNAMIC.search(one):
+                    self.skipped = True
                 if parts and decls:
                     tag, classes, ids, _ = parts[-1][1]
                     key = f"#{min(ids)}" if ids else f".{min(classes)}" if classes else tag or "*"
@@ -153,19 +163,60 @@ _FONT = re.compile(rf"((?:[\w-]+\s+)*?)({NUM}(?:px|pt|em|rem|%|mm|cm|in|pc)?)\s*
 _SIZES = {"xx-small": 9.6, "x-small": 12.0, "small": 13.33, "medium": 16.0, "large": 19.2, "x-large": 25.6, "xx-large": 38.4}
 
 
+_COLORS = frozenset(("color", "stop-color", "flood-color", "lighting-color"))
+_NUMBERS = frozenset(("opacity", "fill-opacity", "stroke-opacity", "stop-opacity", "flood-opacity", "stroke-miterlimit"))
+_LENGTHS = frozenset(("stroke-width", "stroke-dashoffset"))
+_CHECKED = _COLORS | _NUMBERS | _LENGTHS | {"fill", "stroke"}
+_WIDE = frozenset(("inherit", "initial", "unset", "revert", "revert-layer"))
+
+
+def _light(v: str) -> str:
+    """light-dark(a, b) → a (strona PDF jest jasna)."""
+    for _ in range(8):
+        i = v.find("light-dark(")
+        if i < 0:
+            break
+        level, cut, j = 1, None, i + 11
+        while j < len(v) and level:
+            level += {"(": 1, ")": -1}.get(v[j], 0)
+            if v[j] == "," and level == 1 and cut is None:
+                cut = j
+            j += 1
+        v = v[:i] + v[i + 11:cut if cut is not None else max(i + 11, j - 1)].strip() + v[j:]
+    return v
+
+
+@lru_cache(4096)
+def _valid(k: str, v: str) -> bool:
+    """Czy wartość jest zrozumiała – tylko dla właściwości, których błędna wartość zmienia wygląd (_CHECKED)."""
+    v = _light(v.strip())
+    if "var(" in v or v.lower() in _WIDE:
+        return True
+    if k in ("fill", "stroke"):
+        return valid_paint(v)
+    if k in _COLORS:
+        return color(v) is not None
+    if k in _NUMBERS:
+        return number(v, math.nan) == number(v, math.nan)
+    if k in _LENGTHS:
+        return length(v, 1.0, 1.0, None) is not None
+    return True
+
+
 def computed(el, tag: str, parent: dict, sheet: Sheet, parents: dict) -> dict:
     """Styl elementu: odziedziczone + własne (font-size jako liczba w pikselach)."""
     props: dict[str, str] = {}
     strong: dict[str, str] = {}
     for k, v in el.items():
-        if k in ATTRIBUTES:
+        if k in ATTRIBUTES and (k not in _CHECKED or _valid(k, v)):
             props[k] = v.strip()
     sources = [r[3] for r in sheet.match(el, tag, parents)]
     if el.get("style"):
         sources.append(declarations(el.get("style")))
     for decls in sources:
         for k, v, important in decls:
-            (strong if important else props)[k] = v
+            if k not in _CHECKED or _valid(k, v):          # nieznana wartość nie przesłania wcześniejszej dobrej
+                (strong if important else props)[k] = v
     props.update(strong)
 
     if "font" in props and (m := _FONT.match(props.pop("font"))):
@@ -194,6 +245,7 @@ def computed(el, tag: str, parent: dict, sheet: Sheet, parents: dict) -> dict:
             if "var(" not in v:
                 break
             v = _VAR.sub(lambda m: str(out.get(m[1], m[2] or "")).strip(), v)
+        v = _light(v)
         if k == "font-size":
             low = v.lower()
             px = (_SIZES.get(low) or (size * 1.2 if low == "larger" else size / 1.2 if low == "smaller" else None)
@@ -278,12 +330,13 @@ slategray 708090 slategrey 708090 snow fffafa springgreen 00ff7f steelblue 4682b
 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00
 yellowgreen 9acd32 windowtext 000000 window ffffff canvastext 000000 canvas ffffff buttontext 000000""".split()
 NAMED = {n: tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)) for n, h in zip(_NAMES[::2], _NAMES[1::2])}
-_COLOR_FUNC = re.compile(r"(rgba?|hsla?|color|device-cmyk)\(([^()]*)\)", re.I)
+_COLOR_FUNC = re.compile(r"(rgba?|hsla?|hwb|oklab|oklch|lab|lch|color|device-cmyk)\(([^()]*)\)", re.I)
 _PIECE = re.compile(rf"({NUM})\s*(%|deg|rad|turn|grad)?")
 _HEX = re.compile(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-fA-F])")
 _URL = re.compile(r"""url\(\s*["']?\s*([^"')]*?)\s*["']?\s*\)""")
 
 
+@lru_cache(4096)
 def color(text: str, current=(0.0, 0.0, 0.0, 1.0)):
     """(r, g, b, krycie) w zakresie 0–1 albo None."""
     t = (text or "").strip()
@@ -316,10 +369,46 @@ def color(text: str, current=(0.0, 0.0, 0.0, 1.0)):
             s, ll = (min(1.0, max(0.0, p[i][0] / 100)) for i in (1, 2))
             a = s * min(ll, 1 - ll)
             return (*(ll - a * max(-1, min((n + hue) % 12 - 3, 9 - (n + hue) % 12, 1)) for n in (0, 8, 4)), alpha)
+        if fn == "hwb":
+            w, k = (min(1.0, max(0.0, p[i][0] / 100)) for i in (1, 2))
+            if w + k >= 1:
+                return (*(w / (w + k),) * 3, alpha)
+            hue = p[0][0] * {"rad": 180 / math.pi, "turn": 360, "grad": 0.9}.get(p[0][1], 1) % 360 / 60
+            pure = [min(1.0, max(0.0, abs((hue + d) % 6 - 3) - 1)) for d in (0, 4, 2)]
+            return (*(c * (1 - w - k) + w for c in pure), alpha)
+        if fn in ("oklab", "oklch", "lab", "lch"):
+            return (*_lab(fn, p), alpha)
         full = 1 if fn == "color" else 255
         return (*(min(1.0, max(0.0, a / (100 if u == "%" else full))) for a, u in p[:3]), alpha)
     v = NAMED.get(low.split()[0] if low else "")
     return (*v, 1.0) if v else None
+
+
+def _lab(fn: str, p) -> "tuple[float, float, float]":
+    """oklab / oklch / lab / lch → sRGB."""
+    ok = fn.startswith("ok")
+    ll = p[0][0] / 100 if p[0][1] == "%" else p[0][0] / (1 if ok else 100)
+    full = 0.4 if ok else 125.0 if fn == "lab" else 150.0
+    if fn.endswith("ch"):
+        c = p[1][0] / 100 * full if p[1][1] == "%" else p[1][0]
+        hue = math.radians(p[2][0] * {"rad": 180 / math.pi, "turn": 360, "grad": 0.9}.get(p[2][1], 1))
+        a, b = c * math.cos(hue), c * math.sin(hue)
+    else:
+        a, b = (v / 100 * full if u == "%" else v for v, u in p[1:3])
+    if ok:
+        lms = [(ll + x * a + y * b) ** 3 for x, y in ((0.3963377774, 0.2158037573), (-0.1055613458, -0.0638541728),
+                                                      (-0.0894841775, -1.2914855480))]
+        rows = ((4.0767416621, -3.3077115913, 0.2309699292), (-1.2684380046, 2.6097574011, -0.3413193965),
+                (-0.0041960863, -0.7034186147, 1.7076147010))
+    else:
+        fy = (ll * 100 + 16) / 116
+        f = (fy + a / 500, fy, fy - b / 200)
+        xyz = [w * (t ** 3 if t ** 3 > 216 / 24389 else (116 * t - 16) / (24389 / 27)) for w, t in zip((0.96422, 1.0, 0.82521), f)]
+        lms = xyz
+        rows = ((3.1341359569, -1.6173863321, -0.4906619460), (-0.9787954765, 1.9162543773, 0.0334427376),
+                (0.0719768178, -0.2289939390, 1.4053860578))
+    rgb = (sum(k * v for k, v in zip(r, lms)) for r in rows)
+    return tuple(min(1.0, max(0.0, 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)) for v in rgb)
 
 
 def valid_paint(text: str) -> bool:

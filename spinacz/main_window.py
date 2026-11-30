@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import traceback
 
 from PySide6.QtCore import QEventLoop, QObject, QSize, Qt, QTimer, Signal
@@ -36,6 +37,7 @@ ROTATION_TEXT = {90: N_("obrót w prawo"), 180: N_("obrót o 180°"), 270: N_("o
 MIN_WIDTH, MIN_HEIGHT = 980, 620
 NARROW_WIDTH = 1180          # poniżej tej szerokości okna panel podglądu chowa się sam
 BIG_FILE = 50 * 1024 * 1024
+OVERLAY_DELAY = 0.4                                        # s – dłuższa zamiana pliku pokazuje okno z „Anuluj”
 
 
 def _one_line(name: str) -> str:
@@ -1092,9 +1094,10 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             for i, path in enumerate(paths):
-                if show_overlay:
-                    detail = tr("{i} z {n}: {name}", i=i + 1, n=len(paths), name=os.path.basename(path))
+                detail = tr("{i} z {n}: {name}", i=i + 1, n=len(paths), name=os.path.basename(path))
+                if show_overlay or self.overlay.isVisible():
                     self.overlay.set_detail(detail)
+                if show_overlay:
                     self.overlay.bar.setValue(i)
                     if not self.overlay.isVisible():
                         self.overlay.start(tr("Wczytywanie plików…"), detail)
@@ -1118,7 +1121,7 @@ class MainWindow(QMainWindow):
                     self._mark_stale(old)
                 try:
                     fmt = importers.detect(path)
-                    prepared = self._convert(path, fmt)
+                    prepared = self._convert(path, fmt, detail)
                     src = pdfcore.open_source(path, self.ws.next_color(), self._ask_password, prepared=prepared, fmt=fmt)
                 except ConvertCancelled:
                     break
@@ -1139,7 +1142,7 @@ class MainWindow(QMainWindow):
                 dropped.append(src)
         finally:
             QApplication.restoreOverrideCursor()
-            if show_overlay:
+            if show_overlay or self.overlay.isVisible():
                 self.overlay.stop()
             self._busy = False
 
@@ -1197,14 +1200,19 @@ class MainWindow(QMainWindow):
         elif self._cancel.is_set() and not errors:
             self.toast.show_message(self.theme, tr("Anulowano."), "info")
 
-    def _convert(self, path: str, fmt):
+    def _convert(self, path: str, fmt, detail: str = ""):
         """Zamienia plik na PDF w osobnym procesie, pozwalając oknu się odświeżać i przerwać pracę.
         None = to PDF albo proces pomocniczy niedostępny (zamiana odbędzie się na miejscu)."""
         if fmt is None or fmt.id == "pdf" or not pdfcore.can_open(path):
             return None
+        started = time.monotonic()
+
+        def pump() -> None:
+            if not self.overlay.isVisible() and not self._cancel.is_set() and time.monotonic() - started > OVERLAY_DELAY:
+                self.overlay.start(tr("Wczytywanie plików…"), detail)      # np. duży obraz z rozszerzeniem .pdf
+            QApplication.processEvents(QEventLoop.AllEvents, 30)
         try:
-            return self._converter.convert(path, fmt, lambda: QApplication.processEvents(QEventLoop.AllEvents, 30),
-                                           self._cancel.is_set)
+            return self._converter.convert(path, fmt, pump, self._cancel.is_set)
         except ConvertError as exc:
             raise pdfcore.convert_error(exc, os.path.basename(path))
 

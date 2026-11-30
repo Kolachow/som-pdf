@@ -17,7 +17,7 @@ import pymupdf as fitz
 from . import Converted, ConvertError, Format
 from . import svgcss as css
 from . import svgpath as geo
-from .raster import _add_page, check_size, page_size
+from .raster import _add_page, check_size, eight_bits, page_size
 from .svgpath import ID, num
 
 MAX_XML = 200_000_000                        # rozpakowany plik
@@ -35,14 +35,24 @@ BLEND = {"multiply": "Multiply", "screen": "Screen", "overlay": "Overlay", "dark
          "luminosity": "Luminosity"}
 
 
-class Canvas:
-    """Jeden strumień treści (strona, formularz, kafelek wzoru) z własnymi zasobami."""
+FAR = 50_000.0
+_CSS_SHAPE = re.compile(r"\s*(inset|circle|ellipse|polygon|path|rect|xywh)\(")
 
-    def __init__(self, outer=ID) -> None:
+
+class Canvas:
+    """Jeden strumień treści (strona, formularz, kafelek wzoru) z własnymi zasobami.
+
+    off – przesunięcie dodawane do współrzędnych. Przy dużych przesunięciach (mapy, rysunki CAD) w strumieniu zostaje
+    sama skala z obrotem: czytniki PDF liczą w pojedynczej precyzji i gubiłyby szczegóły.
+    """
+
+    def __init__(self, outer=ID, off=(0.0, 0.0)) -> None:
         self.ops: list[str] = []
         self.res: dict[str, dict[str, int]] = {}
         self.ctm = ID                                      # względem początku tego strumienia
         self.outer = outer                                 # początek strumienia → strona
+        self.off = self.start = off
+        self.mask = None                                   # (stan graficzny z maską, ctm) – nałożona maska
         self.stack: list = []
 
     def name(self, kind: str, xref: int) -> str:
@@ -51,18 +61,43 @@ class Canvas:
         return table.setdefault(f"{prefix}{xref}", xref) and f"/{prefix}{xref}"
 
     def push(self, m=ID) -> None:
-        self.stack.append(self.ctm)
+        self.stack.append((self.ctm, self.off, self.mask))
         self.ops.append("q")
         self.cm(m)
 
     def cm(self, m) -> None:
-        if m != ID:
-            self.ops.append(" ".join(map(num, m)) + " cm")
-            self.ctm = geo.mul(m, self.ctm)
+        if m == ID:
+            return
+        self.ctm = geo.mul(m, self.ctm)
+        e, g = m[4] + self.off[0], m[5] + self.off[1]
+        inv = geo.inverse((*m[:4], 0.0, 0.0)) if self.off != (0.0, 0.0) or max(abs(e), abs(g)) > FAR else None
+        if inv is None:
+            self.ops.append(" ".join(map(num, (*m[:4], e, g))) + " cm")
+            self.off = (0.0, 0.0)
+            return
+        if m[:4] != ID[:4]:
+            self.ops.append(" ".join(map(num, (*m[:4], 0.0, 0.0))) + " cm")
+        self.off = geo.apply(inv, e, g)
+
+    def pattern(self, m):
+        """Macierz gradientu albo wzoru: układ m w bieżącym układzie → początek strumienia."""
+        return geo.mul(geo.mul(m, self.ctm), (1, 0, 0, 1, *self.start))
+
+    def path(self, segs) -> str:
+        return geo.pdf(segs if self.off == (0.0, 0.0) else geo.moved(segs, (1, 0, 0, 1, *self.off)))
+
+    def rect(self, w: float, h: float) -> str:
+        return f"{num(self.off[0])} {num(self.off[1])} {num(w)} {num(h)} re"
+
+    def do(self, xref: int) -> None:
+        """Formularz narysowany w bieżącym układzie bez przesunięcia off."""
+        if self.off != (0.0, 0.0):
+            self.ops.append(f"1 0 0 1 {num(self.off[0])} {num(self.off[1])} cm")
+        self.ops.append(self.name("XObject", xref) + " Do")
 
     def pop(self) -> None:
         self.ops.append("Q")
-        self.ctm = self.stack.pop()
+        self.ctm, self.off, self.mask = self.stack.pop()
 
     def full(self):
         return geo.mul(self.ctm, self.outer)
@@ -88,6 +123,8 @@ class Svg:
                 self.ids.setdefault(el.get("id"), el)
             if css.local(el.tag) == "style" and (el.get("type") or "text/css") == "text/css":
                 self.sheet.add("".join(el.itertext()))
+        if self.sheet.skipped:
+            self.notes.add("svg_partial")
         self.gstates: dict = {}
         self.images: dict = {}
         self.drawn = 0
@@ -166,12 +203,13 @@ class Svg:
             self.out.update_stream(x, data)
         return x
 
-    def gstate(self, cv: Canvas, **kw) -> None:
+    def gstate(self, cv: Canvas, **kw) -> int:
         text = "".join(f"/{k} {v}" for k, v in sorted(kw.items()))
         x = self.gstates.get(text)
         if x is None:
             x = self.gstates[text] = self.obj(f"<</Type/ExtGState{text}>>")
         cv.ops.append(cv.name("ExtGState", x) + " gs")
+        return x
 
     def area(self, ctm) -> "tuple | None":
         """Widoczny obszar w bieżącym układzie – BBox grup i masek."""
@@ -183,6 +221,8 @@ class Svg:
         return (x0 - dx, y0 - dy, x1 + dx, y1 + dy)
 
     def form(self, cv: Canvas, box, group="<</S/Transparency/CS/DeviceRGB/I true>>") -> int:
+        dx, dy = cv.start
+        box = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
         return self.obj(f"<</Type/XObject/Subtype/Form/BBox[{' '.join(map(num, box))}]"
                         f"{'/Group' + group if group else ''}/Resources{cv.resources()}>>", cv.data())
 
@@ -191,7 +231,7 @@ class Svg:
         box = self.area(cv.ctm)
         if box is None:
             return None
-        inner = Canvas(cv.full())
+        inner = Canvas(cv.full(), cv.off)
         visible, self.visible = self.visible, box
         try:
             draw(inner)
@@ -200,8 +240,26 @@ class Svg:
         return self.form(inner, box)
 
     def soft_mask(self, cv: Canvas, form: int, kind="Luminosity") -> None:
+        """Nakłada maskę. Nowa maska w PDF zastępuje poprzednią, więc poprzednia wchodzi do środka nowej."""
+        inv = geo.inverse(cv.ctm)
+        box = self.area(cv.ctm)
+        if cv.mask is not None and inv is not None and box is not None:
+            before, ctm, off = cv.mask
+            rel = geo.mul(ctm, inv)                        # układ, w którym nałożono poprzednią maskę → bieżący
+            back = geo.inverse(rel)
+            if back is not None:
+                inner = Canvas(cv.full(), cv.off)
+                inner.push(rel)
+                inner.ops.append(f"1 0 0 1 {num(inner.off[0] - off[0])} {num(inner.off[1] - off[1])} cm")
+                inner.ops.append(inner.name("ExtGState", before) + " gs")
+                inner.ops.append(f"1 0 0 1 {num(off[0] - inner.off[0])} {num(off[1] - inner.off[1])} cm")
+                inner.cm(back)
+                inner.ops.append(f"1 0 0 1 {num(inner.off[0] - cv.off[0])} {num(inner.off[1] - cv.off[1])} cm")
+                inner.ops.append(inner.name("XObject", form) + " Do")
+                inner.pop()
+                form = self.form(inner, box)
         bc = "/BC[0 0 0]" if kind == "Luminosity" else ""
-        self.gstate(cv, SMask=f"<</Type/Mask/S/{kind}/G {form} 0 R{bc}>>")
+        cv.mask = (self.gstate(cv, SMask=f"<</Type/Mask/S/{kind}/G {form} 0 R{bc}>>"), cv.ctm, cv.off)
 
     # ------------------------------------------------------------ rysowanie elementów
 
@@ -220,6 +278,8 @@ class Svg:
         st = self.style(el, parent)
         if st.get("display") == "none":
             return
+        if _CSS_SHAPE.match(st.get("clip-path") or ""):
+            self.notes.add("svg_partial")
         if tag in CONTAINERS and tag != "svg" and not len(el):
             return
         self.depth += 1
@@ -342,7 +402,7 @@ class Svg:
         m, inner = self.view_matrix(content, w, h)
         cv.push((1, 0, 0, 1, x, y))
         if st.get("overflow") not in ("visible", "auto"):
-            cv.ops.append(f"0 0 {num(w)} {num(h)} re W n")
+            cv.ops.append(cv.rect(w, h) + " W n")
         cv.cm(m)
         old, self.viewport = self.viewport, inner
         try:
@@ -439,7 +499,7 @@ class Svg:
         stroke = self._resolve(st.get("stroke", "none"), st) if "s" in what else ("none",)
         width = css.length(st.get("stroke-width", "1"), math.hypot(*self.viewport) / math.sqrt(2), st["font-size"], 1.0)
         steps = []
-        if fill[0] != "none":
+        if fill[0] != "none" and geo.has_area(segs):
             steps.append(lambda: self._fill(segs, fill, st, cv, alpha * css.fraction(st.get("fill-opacity"), 1.0), box))
         if stroke[0] != "none" and width and width > 0:
             steps.append(lambda: self._stroke(segs, stroke, width, st, cv,
@@ -456,7 +516,7 @@ class Svg:
     def _fill(self, segs, paint, st, cv, alpha, box) -> None:
         cv.push()
         if self._set_paint(paint, segs, cv, alpha, box, False):
-            cv.ops.append(geo.pdf(segs))
+            cv.ops.append(cv.path(segs))
             cv.ops.append("f*" if st.get("fill-rule") == "evenodd" else "f")
         cv.pop()
 
@@ -485,7 +545,7 @@ class Svg:
                     off = css.length(st.get("stroke-dashoffset", "0"), diag, st["font-size"]) or 0.0
                     off %= sum(d)
                     ops.append(f"[{' '.join(map(num, d))}] {num(off)} d")
-            cv.ops += ops + [geo.pdf(segs), "S"]
+            cv.ops += ops + [cv.path(segs), "S"]
         cv.pop()
 
     def _set_paint(self, paint, segs, cv, alpha, box, stroke: bool) -> bool:
@@ -593,7 +653,10 @@ class Svg:
         spread = self._attr(chain, "spreadMethod")
         if spread in ("reflect", "repeat"):
             coords, stops = self._spread(tag, coords, stops, spread, m, box)
-        matrix = " ".join(map(num, geo.mul(m, cv.ctm)))
+        ox, oy = coords[0], coords[1]
+        coords = [v - (ox, oy, 0, ox, oy, 0)[i] if tag == "radialGradient" else v - (ox, oy)[i % 2] for i, v in enumerate(coords)]
+        m = geo.mul((1, 0, 0, 1, ox, oy), m)
+        matrix = " ".join(map(num, cv.pattern(m)))
         shading = self._shading(tag, coords, [(o, c) for o, c, _ in stops], "/DeviceRGB")
         pattern = self.obj(f"<</Type/Pattern/PatternType 2/Matrix[{matrix}]/Shading {shading} 0 R>>")
         cs, sc = ("/Pattern CS", "SCN") if stroke else ("/Pattern cs", "scn")
@@ -602,6 +665,8 @@ class Svg:
 
             def draw(c):
                 c.cm(m)
+                if c.off != (0.0, 0.0):
+                    c.ops.append(f"1 0 0 1 {num(c.off[0])} {num(c.off[1])} cm")
                 c.ops.append(c.name("Shading", gray) + " sh")
             form = self.sub(cv, draw)
             if form is None:
@@ -685,10 +750,10 @@ class Svg:
             inner, size = geo.mul((bw, 0, 0, bh, 0, 0), (1, 0, 0, 1, box[0] - x, box[1] - y)), (1.0, 1.0)
         else:
             inner, size = (1, 0, 0, 1, -x, -y), self.viewport
-        matrix = geo.mul(geo.mul((1, 0, 0, 1, x, y), outer), cv.ctm)
+        matrix = cv.pattern(geo.mul((1, 0, 0, 1, x, y), outer))
         if geo.inverse(matrix) is None:
             return None
-        tile = Canvas(geo.mul(matrix, cv.outer))
+        tile = Canvas(geo.mul(geo.mul(matrix, (1, 0, 0, 1, -cv.start[0], -cv.start[1])), cv.outer))
         saved = self.visible, self.viewport
         self.visible, self.viewport = (-w, -h, 2 * w, 2 * h), size
         self.using.append(el)
@@ -764,7 +829,7 @@ class Svg:
         c, sn = math.cos(angle) * s, math.sin(angle) * s
         cv.push(geo.mul((1, 0, 0, 1, -rx, -ry), (c, sn, -sn, c, x, y)))
         if st.get("overflow") not in ("visible", "auto"):
-            cv.ops.append(f"0 0 {num(w)} {num(h)} re W n")
+            cv.ops.append(cv.rect(w, h) + " W n")
         cv.cm(m)
         old, self.viewport = self.viewport, inner
         self.using.append(el)
@@ -819,7 +884,7 @@ class Svg:
             apart = all(a is None or b is None or a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
                         for i, a in enumerate(boxes) for b in boxes[:i]) if len(parts) <= 60 else False
             if (len(parts) == 1 or apart and len({p[1] for p in parts}) == 1) and not any(p[2] for p in parts):
-                cv.ops.append("\n".join(geo.pdf(p[0]) for p in parts))
+                cv.ops.append("\n".join(cv.path(p[0]) for p in parts))
                 cv.ops.append("W* n" if parts[0][1] else "W n")
                 return True
 
@@ -828,7 +893,7 @@ class Svg:
                 for segs, even, extra, child, cm, raw in parts:
                     c.push(cm if extra is not None else ID)
                     if extra is None or self._clip(child, extra, c):
-                        c.ops += [geo.pdf(segs if extra is None else raw), "f*" if even else "f"]
+                        c.ops += [c.path(segs if extra is None else raw), "f*" if even else "f"]
                     c.pop()
             form = self.sub(cv, draw)
             if form is None:
@@ -887,7 +952,7 @@ class Svg:
 
         def draw(c):
             c.push()
-            c.ops += [geo.pdf(region), "W n"]
+            c.ops += [c.path(region), "W n"]
             c.cm(content)
             old = self.viewport
             if content is not ID:
@@ -966,8 +1031,15 @@ class Svg:
         from . import svgtext
         return svgtext.Layout(self.fonts, self.style, self.find, self.viewport).run(el, st)
 
+    def _lost_font(self, families: str) -> bool:
+        """Czy napis miał być czcionką dołączoną do pliku (takich program nie wczytuje)."""
+        first = families.split(",")[0].strip().strip("\"'").lower()
+        return first in self.sheet.fonts and first not in self.fonts.installed
+
     def _draw_text(self, el, st, cv, alpha) -> None:
         segs = self._layout(el, st)
+        if str(st.get("writing-mode", "")).startswith(("tb", "vertical")) or any(s.style.get("font-family") is not None and self._lost_font(s.style["font-family"]) for s in segs):
+            self.notes.add("svg_partial")
         box = None
         batch: list = []
         batch_alpha = 1.0
@@ -975,7 +1047,7 @@ class Svg:
         def flush():
             nonlocal batch
             if batch:
-                form = self.pages.add(batch)
+                form = self.pages.add(batch, cv.off)
                 cv.push()
                 if batch_alpha < 1:
                     self.gstate(cv, ca=num(batch_alpha), CA=num(batch_alpha))
@@ -1047,11 +1119,11 @@ class Svg:
             return
         m, _ = self.view_matrix(_NoView(el), w, hh, (0.0, 0.0, iw, ih))
         cv.push((1, 0, 0, 1, x, y))
-        cv.ops.append(f"0 0 {num(w)} {num(hh)} re W n")
+        cv.ops.append(cv.rect(w, hh) + " W n")
         if alpha < 1:
             self.gstate(cv, ca=num(alpha), CA=num(alpha))
         cv.cm(geo.mul((iw, 0, 0, -ih, 0, ih), m))
-        cv.ops.append(cv.name("XObject", xref) + " Do")
+        cv.do(xref)
         cv.pop()
 
     def _load_image(self, uri: str):
@@ -1076,7 +1148,9 @@ class Svg:
                 if im.format == "JPEG" and (im.getexif().get(0x0112, 1) or 1) == 1:
                     tmp.new_page(width=w, height=h).insert_image((0, 0, w, h), stream=data)
                 else:
-                    im = ImageOps.exif_transpose(im)
+                    im, deep = eight_bits(ImageOps.exif_transpose(im))
+                    if deep:
+                        self.notes.add("16bit")
                     w, h = im.size
                     _add_page(tmp, im, 72.0, icc=im.info.get("icc_profile"), lossy=im.format in ("WEBP", "AVIF"))
         scratch = self.out.new_page(width=100, height=100)
@@ -1155,7 +1229,7 @@ class Svg:
         unit = geo.scale_of(cv.full())
         k = min(FILTER_DPI / 72 * unit, FILTER_SIDE / max(w, h))
         pw, ph = max(1, math.ceil(w * k)), max(1, math.ceil(h * k))
-        inner = Canvas(cv.full())
+        inner = Canvas(cv.full(), (-x, -y))
         visible, self.visible = self.visible, (x, y, x + w, y + h)
         self._content(el, tag, st, inner, 1.0)
         self.visible = visible
@@ -1164,17 +1238,17 @@ class Svg:
         page = self.out.new_page(width=pw, height=ph)
         c = self.out.get_new_xref()
         self.out.update_object(c, "<<>>")
-        self.out.update_stream(c, f"q {num(k)} 0 0 {num(-k)} {num(-x * k)} {num(ph + y * k)} cm /F Do Q".encode())
+        self.out.update_stream(c, f"q {num(k)} 0 0 {num(-k)} 0 {ph} cm /F Do Q".encode())
         self.out.xref_set_key(page.xref, "Contents", f"{c} 0 R")
         self.out.xref_set_key(page.xref, "Resources", f"<</XObject<</F {form} 0 R>>>>")
         page = self.out.reload_page(page)
         pm = page.get_pixmap(alpha=True)
         src = Image.frombytes("RGBa", (pm.width, pm.height), pm.samples).convert("RGBA")
         self.out.delete_page(page.number)
-        top = self._vector_on_top(prims)
+        top = self._vector_on_top(prims, self.own_style(prims[-1]).get("color-interpolation-filters", "linearRGB"))
         unit_box = (box[2] - box[0], box[3] - box[1]) if filt.get("primitiveUnits") == "objectBoundingBox" and box else None
         try:
-            result = svgfilter.run(src, top[1] if top else prims, k, k, unit_box, lambda e: self.style(e, {}))
+            result = svgfilter.run(src, top[1] if top else prims, k, k, unit_box, self.own_style, (x, y), box)
         except svgfilter.Unsupported:
             self.notes.add("svg_partial")
             self._content(el, tag, st, cv, 1.0)
@@ -1187,7 +1261,7 @@ class Svg:
             ix = scratch.show_pdf_page(fitz.Rect(0, 0, r.width, r.height), tmp, 0)
             self.out.delete_page(scratch.number)
             cv.push((w / r.width, 0, 0, -h / r.height, x, y + h))
-            cv.ops.append(cv.name("XObject", ix) + " Do")
+            cv.do(ix)
             cv.pop()
         if top:
             self._content(el, tag, st, cv, 1.0)
@@ -1198,19 +1272,21 @@ class Svg:
         return bool(prims) and all(css.local(e.tag) in known for e in prims)
 
     @staticmethod
-    def _vector_on_top(prims):
+    def _vector_on_top(prims, space):
         """Czy wynik = coś + SourceGraphic na wierzchu (cień). Zwraca (True, elementy bez ostatniego kroku)."""
         last = prims[-1]
         tag = css.local(last.tag)
+        if any(last.get(n) for n in ("x", "y", "width", "height")):
+            return None
         if tag == "feMerge":
             nodes = [n for n in last if css.local(n.tag) == "feMergeNode"]
             if len(nodes) >= 2 and nodes[-1].get("in") == "SourceGraphic":
-                merge = ET.Element("feMerge")
+                merge = ET.Element("feMerge", {"color-interpolation-filters": space})
                 merge.extend(nodes[:-1])
                 return True, prims[:-1] + [merge]
         if tag in ("feBlend", "feComposite") and last.get("in") == "SourceGraphic" and last.get("in2") \
                 and last.get("mode", "normal") == "normal" and last.get("operator", "over") == "over":
-            merge = ET.Element("feMerge")
+            merge = ET.Element("feMerge", {"color-interpolation-filters": space})
             ET.SubElement(merge, "feMergeNode", {"in": last.get("in2")})
             return True, prims[:-1] + [merge]
         if tag == "feDropShadow" and last.get("in") in (None, "SourceGraphic") and len(prims) == 1:

@@ -223,6 +223,25 @@ def test_cancel_adding_in_window(win, tmp_path):
     assert len(win.ws.order) == 1
 
 
+def test_cancel_for_image_with_other_extension(win, tmp_path, monkeypatch):
+    """Okno z „Anuluj” pokazuje się przy każdej dłuższej zamianie, nie tylko według rozszerzenia."""
+    from PySide6.QtCore import QTimer
+
+    from spinacz import main_window
+    monkeypatch.setattr(main_window, "OVERLAY_DELAY", 0.1)
+    Image.frombytes("RGB", (5000, 4000), os.urandom(60_000_000)).save(tmp_path / "duzy.bmp")
+    os.rename(tmp_path / "duzy.bmp", tmp_path / "duzy.pdf")
+    monkeypatch.setattr(main_window, "BIG_FILE", 1 << 40)
+    shown = []
+    timer = QTimer()
+    timer.timeout.connect(lambda: win.overlay.isVisible() and (shown.append(win.overlay.detail.text()), win.overlay.cancel.click()))
+    timer.start(40)
+    win.add_files([str(tmp_path / "duzy.pdf")])
+    timer.stop()
+    assert shown and "duzy.pdf" in shown[0] and not win.ws.order and not win.warnings
+    assert not win.overlay.isVisible() and not win._busy
+
+
 def test_broken_and_missing_files_in_window(win, tmp_path):
     (tmp_path / "zly.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 50)
     (tmp_path / "zly.pdf").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 50)

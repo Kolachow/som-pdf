@@ -7,7 +7,7 @@ import os
 import re
 import sys
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pymupdf as fitz
 
@@ -401,8 +401,10 @@ class TextPages:
         self.out, self.fonts = out, fonts
         self.pending: list = []
 
-    def add(self, segs: "list[tuple[Seg, tuple]]") -> int:
-        """Numer obiektu Form XObject (powstanie w flush) w układzie elementu text."""
+    def add(self, segs: "list[tuple[Seg, tuple]]", off=(0.0, 0.0)) -> int:
+        """Numer obiektu Form XObject (powstanie w flush) w układzie elementu text przesuniętym o off."""
+        if off != (0.0, 0.0):
+            segs = [(replace(s, x=s.x + off[0], y=s.y + off[1]), c) for s, c in segs]
         xref = self.out.get_new_xref()
         self.out.update_object(xref, "<<>>")
         self.pending.append((xref, segs))

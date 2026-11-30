@@ -267,6 +267,23 @@ def pdf(segs) -> str:
     return "\n".join("h" if s[0] == "Z" else " ".join([*map(num, s[1:]), _OPS[s[0]]]) for s in segs)
 
 
+def has_area(segs) -> bool:
+    """Czy wypełnienie ma co zamalować (linia prosta ma pole zerowe – część czytników rysuje ją wtedy jako włos)."""
+    pts: list = []
+    for s in [*segs, ("M", 0.0, 0.0)]:
+        if s[0] != "M":
+            pts += zip(s[1::2], s[2::2])
+            continue
+        if len(pts) > 2:
+            x0, y0 = pts[0]
+            fx, fy = max(((x - x0, y - y0) for x, y in pts), key=lambda d: d[0] * d[0] + d[1] * d[1])
+            size = fx * fx + fy * fy
+            if size > 0 and any(abs(fx * (y - y0) - fy * (x - x0)) > 1e-9 * size for x, y in pts):
+                return True
+        pts = [(s[1], s[2])]
+    return False
+
+
 def vertices(segs) -> list:
     """Wierzchołki dla znaczników (marker): (x, y, kierunek wejścia, kierunek wyjścia); brak kierunku = None."""
     out: list = []

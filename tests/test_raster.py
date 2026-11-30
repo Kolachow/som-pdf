@@ -53,7 +53,9 @@ def test_colours(tmp_path, name, mode, kw, want):
     assert importers.detect(str(p)).id == name[2:]
     d = pdf(p)
     assert d.page_count == 1 and close(middle(d), want, 4) and d.notes == ()
-    assert bool(d[0].get_images()[0][1]) == (mode == "RGBA")         # przezroczystość jako maska
+    smask = d[0].get_images()[0][1]
+    assert bool(smask) == (mode == "RGBA")                           # przezroczystość jako maska
+    assert not smask or d.xref_get_key(smask, "ColorSpace") == ("name", "/DeviceGray")     # inaczej znika w innych programach
 
 
 def test_content_beats_extension(tmp_path):
@@ -122,6 +124,23 @@ def test_dcx_pages(tmp_path):
     (tmp_path / "a.dcx").write_bytes(struct.pack("<5I", 0x3ADE68B1, *offsets, 0) + b"".join(parts))
     d = pdf(tmp_path / "a.dcx")
     assert [middle(d, i) for i in range(d.page_count)] == [RED, (0, 128, 0), (0, 0, 255)]
+
+
+def test_fax_resolution(tmp_path):
+    """Faks ma inną rozdzielczość w poziomie i w pionie."""
+    Image.new("1", (1728, 1056), 1).save(tmp_path / "a.pcx", dpi=(204, 98))
+    raw = bytearray((tmp_path / "a.pcx").read_bytes())
+    raw[12:16] = struct.pack("<HH", 204, 98)
+    (tmp_path / "a.pcx").write_bytes(raw)
+    (tmp_path / "a.dcx").write_bytes(struct.pack("<3I", 0x3ADE68B1, 12, 0) + raw)
+    for name in ("a.pcx", "a.dcx"):
+        r = pdf(tmp_path / name)[0].rect
+        assert (round(r.width), round(r.height)) == (610, 776), name
+
+
+def test_time_for_large_scans():
+    assert importers.BY_ID["tiff"].timeout >= 600 and importers.BY_ID["psd"].timeout >= 600
+    assert importers.BY_ID["svg"].timeout <= 300
 
 
 def test_hdr_note(tmp_path):

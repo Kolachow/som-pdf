@@ -20,7 +20,7 @@ class Format:
     exts: tuple[str, ...]
     sniff: Callable[[bytes], bool]
     handler: str = ""                     # moduł w spinacz.importers z funkcją convert(path, fmt); "" = PDF
-    timeout: float = 60.0                 # sekundy na zamianę jednego pliku
+    timeout: float = 1800.0               # sekundy na zamianę jednego pliku (duży skan trwa minuty – jest „Anuluj”)
 
 
 class ConvertError(Exception):
@@ -53,7 +53,7 @@ FORMATS: tuple[Format, ...] = (
     Format("avif", (".avif",), lambda h: bool(_AVIF.match(h)), "raster"),
     Format("psd", (".psd", ".psb"), lambda h: h[:6] in (b"8BPS\0\1", b"8BPS\0\2"), "raster"),
     Format("pcx", (".pcx", ".dcx"), lambda h: h[:4] == b"\xb1\x68\xde\x3a" or bool(_PCX.match(h)), "raster"),
-    Format("svg", (".svg", ".svgz"), lambda h: bool(_SVG.search(h)) and b"<html" not in h[:500].lower(), "svg"),
+    Format("svg", (".svg", ".svgz"), lambda h: bool(_SVG.search(h)) and b"<html" not in h[:500].lower(), "svg", 180.0),
 )
 
 BY_ID = {f.id: f for f in FORMATS}

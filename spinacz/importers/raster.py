@@ -101,10 +101,18 @@ def check_size(width: int, height: int, size: int) -> None:
         raise ConvertError("too_big", f"{width}×{height}")
 
 
-def _add_page(out, im, dpi: "float | None", alpha=None, icc: "bytes | None" = None, lossy: bool = False) -> None:
+def eight_bits(im):
+    """(obraz z 8 bitami na kolor, czy zmniejszono głębię). Pillow przy zwykłej zamianie obcina wartości zamiast je przeliczyć."""
+    if im.mode.startswith("I"):
+        top = 65535 if im.mode != "I" or im.getextrema()[1] > 255 else 255
+        return im.convert("F").point(lambda v, k=255 / top: v * k + 0.5).convert("L"), top > 255
+    return im, False
+
+
+def _add_page(out, im, dpi, alpha=None, icc: "bytes | None" = None, lossy: bool = False) -> None:
     """Strona z obrazem Pillow. Bezstratnie; obraz, który był już skompresowany stratnie – JPEG (inaczej rósłby
-    kilkanaście razy)."""
-    from PIL import Image
+    kilkanaście razy). dpi – liczba, para (poziomo, pionowo) albo None."""
+    im, _ = eight_bits(im)
     if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
         im = im.convert("RGBA")
         alpha = im.getchannel("A")
@@ -121,16 +129,21 @@ def _add_page(out, im, dpi: "float | None", alpha=None, icc: "bytes | None" = No
         im.save(buf, "JPEG", quality=95, subsampling=0, **kw)
     else:
         im.save(buf, "PNG", **kw)
-    if not dpi or not 10 <= dpi <= 10000:
-        dpi = DPI_DEFAULT
-    w, h = page_size(im.width * 72 / dpi, im.height * 72 / dpi)
+    dx, dy = dpi if isinstance(dpi, tuple) else (dpi, dpi)
+    if not dx or not dy or not (10 <= dx <= 10000 and 10 <= dy <= 10000):
+        dx = dy = DPI_DEFAULT
+    w, h = page_size(im.width * 72 / dx, im.height * 72 / dy)
     page = out.new_page(width=w, height=h)
     mask = None
     if alpha is not None:
         m = io.BytesIO()
         alpha.convert("L").save(m, "PNG")
         mask = m.getvalue()
-    page.insert_image(page.rect, stream=buf.getvalue(), mask=mask)
+    xref = page.insert_image(page.rect, stream=buf.getvalue(), mask=mask)
+    if mask is not None:                                   # PDF wymaga tu DeviceGray; MuPDF wpisuje profil i inne programy
+        kind, value = out.xref_get_key(xref, "SMask")      # nie pokazują wtedy obrazu
+        if kind == "xref":
+            out.xref_set_key(int(value.split()[0]), "ColorSpace", "/DeviceGray")
 
 
 def _pillow(out, path: str, fmt: Format) -> list[str]:
@@ -155,8 +168,10 @@ def _pillow(out, path: str, fmt: Format) -> list[str]:
             im.seek(k)
             check_size(im.width, im.height, im.width * im.height * len(im.getbands()))
             dpi = im.info.get("dpi")
-            x = dpi[0] if dpi else None
-            if fmt.id == "pcx" and x in (im.width, im.height):
+            x = (float(dpi[0]), float(dpi[1])) if dpi else None
+            if fmt.id != "pcx":
+                x = x and x[0]
+            elif x and (x[0] in (im.width, im.height) or x[1] in (im.width, im.height)):
                 x = None                                   # stare programy wpisywały tu rozmiar ekranu
             icc = im.info.get("icc_profile")
             page = im.copy() if fmt.id == "pcx" else ImageOps.exif_transpose(im)
