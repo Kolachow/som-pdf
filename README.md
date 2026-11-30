@@ -17,7 +17,8 @@ A Windows program for **merging and splitting PDF files** with page previews –
   or at the cut marks you place.
 - Light and dark theme, 7 languages: English, Polish, German, Spanish, Italian, Ukrainian, Russian.
 
-Original files are never changed. Everything happens on your computer – no document ever leaves it.
+Original files are never changed. Everything happens on your computer – no document ever leaves it. The only network
+connection is the optional check for a new version (GitHub; version number and the update file).
 
 ## Download
 
@@ -27,6 +28,21 @@ Original files are never changed. Everything happens on your computer – no doc
 |---|---|
 | `SoMPDF-Setup-x.y.z.exe` | installer (starts in about half a second, Start menu, “Send to”, “Open with”) |
 | `SoMPDF-Portable-x.y.z.exe` | one file, no installation (starts in about 3 seconds) |
+
+Both files are digitally signed (“Open Source Developer Mariusz Kolasiński”).
+
+## Updates
+
+- The installed program checks for a new version right after it starts (or once a day / week / month – *Settings*, the
+  gear icon; the check can be switched off). Without an internet connection it simply starts as usual.
+- When there is a new version you decide: **install now** or **at the next start**. The portable version only notifies
+  you and opens the download page.
+- The installer checks for a newer version first. If there is one, it downloads and installs that; without internet it
+  installs its own version.
+- An update is accepted only when all of the following match: the ECDSA P-256 signature of the release (`.issig`, key
+  built into the program), the Authenticode signature of the publisher with a time stamp, and the product name and
+  version number in the file. A failed update restores the previous version. Copies built from source never connect
+  to the network.
 
 ## Running from source
 
@@ -38,7 +54,8 @@ python -m venv .venv
 ```
 
 Python 3.12, Windows. Building both versions: `.venv\Scripts\python.exe build_exe.py` (the installer needs
-[Inno Setup 6](https://jrsoftware.org/isinfo.php)). Source texts and code comments are in Polish; translations are in
+[Inno Setup 6](https://jrsoftware.org/isinfo.php)). Releases are built with `--sign` and prepared by
+`tools/release.py`. Source texts and code comments are in Polish; translations are in
 `spinacz/locales` (`python tools/i18n_tool.py check`).
 
 ## Licence

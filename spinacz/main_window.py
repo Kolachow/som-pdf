@@ -23,6 +23,8 @@ from .preview import PreviewDialog, PreviewEntry, PreviewPanel
 from .render import RenderService
 from .split_dialog import SplitDialog
 from .theme import DARK, LIGHT, Theme, build_palette, build_qss
+from .update.controller import UpdateController
+from .update_ui import LaunchDialog, SettingsDialog, UpdateBar
 from .widgets import BusyOverlay, EmptyState, FileCard, ShortcutsDialog, Toast, apply_titlebar, divider, set_prop
 
 # teksty tłumaczone dopiero przy użyciu: tr(ROTATION_TEXT[obrót])
@@ -105,6 +107,11 @@ class MainWindow(QMainWindow):
         self._toast_undo_index: "int | None" = None
         self._auto_hidden = False
         self._closing = False
+        self._skip_save_question = False         # aktualizacja: pytanie o zapis już było
+        # aktualizacje: start() wywołuje app.py po pokazaniu okna
+        self.updates = UpdateController(self.settings, self)
+        self._update_items: tuple = ()
+        self._launch_dialog = None
         self._img_pool = None          # proces do konwersji zdjęć (nie blokuje interfejsu)
         self._img_bound: set[int] = set()
         self._range_selecting = False
@@ -213,10 +220,12 @@ class MainWindow(QMainWindow):
         self.btn_lang = self._build_lang_button()
         self.btn_theme = self._tool("moon", "")            # podpowiedź zależy od motywu (apply_theme)
         self.btn_help = self._tool("keyboard", N_("Skróty klawiszowe (F1)"))
+        self.btn_settings = self._tool("settings", N_("Ustawienia"))
         self.btn_panel = self._tool("panel-right", N_("Pokaż / ukryj podgląd"), checkable=True)
         hl.addWidget(self.btn_lang)
         hl.addWidget(self.btn_theme)
         hl.addWidget(self.btn_help)
+        hl.addWidget(self.btn_settings)
         hl.addWidget(self.btn_panel)
         hl.addSpacing(6)
         hl.addWidget(_vdiv(26))
@@ -229,6 +238,10 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.btn_save)
         self.header = header
         root.addWidget(header)
+
+        # ---------------- powiadomienie o nowej wersji (zwykle niewidoczne)
+        self.update_bar = UpdateBar(self.updates, self.theme)
+        root.addWidget(self.update_bar)
 
         # ---------------- treść
         body = QWidget()
@@ -597,6 +610,7 @@ class MainWindow(QMainWindow):
         if self._preview_dialog is not None:
             self._preview_dialog.retranslate()
         self.overlay.retranslate()
+        self.update_bar.retranslate()
         self._toast_undo_index = None
         self.toast.retranslate()                # chowa powiadomienie w poprzednim języku
         self.comp_grid.retranslate()
@@ -673,6 +687,9 @@ class MainWindow(QMainWindow):
         self.btn_undo.clicked.connect(lambda: self.ws.undo.undo())
         self.btn_redo.clicked.connect(lambda: self.ws.undo.redo())
         self.btn_help.clicked.connect(lambda: self.show_shortcuts())
+        self.btn_settings.clicked.connect(lambda: self.show_settings())
+        self.updates.readyToInstall.connect(self._install_update)
+        self.updates.closeProgram.connect(self._close_for_update)
         self.btn_theme.clicked.connect(lambda: self.toggle_theme())
         self.btn_panel.toggled.connect(self.set_preview_visible)
         self.tb_rot_l.clicked.connect(lambda: self.rotate_selected(-90))
@@ -803,6 +820,7 @@ class MainWindow(QMainWindow):
         self.empty_state.set_theme(theme)
         self.preview.set_theme(theme)
         self.toast.set_theme(theme)
+        self.update_bar.set_theme(theme)
         self.overlay.theme = theme
         if self._preview_dialog is not None:
             self._preview_dialog.set_theme(theme)
@@ -908,31 +926,74 @@ class MainWindow(QMainWindow):
     def has_unsaved_changes(self) -> bool:
         return bool(self.ws.items) and tuple(self.ws.items) != self._saved_items
 
+    def _ask_unsaved(self) -> str:
+        """Pytanie o niezapisany dokument: "save" | "discard" | ""."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle(APP_NAME)
+        box.setText(tr("Nowy dokument nie został zapisany."))
+        box.setInformativeText(tr("Czy zapisać go przed zamknięciem programu?"))
+        save = box.addButton(tr("Zapisz…"), QMessageBox.AcceptRole)
+        discard = box.addButton(tr("Zamknij bez zapisu"), QMessageBox.DestructiveRole)
+        box.addButton(tr("Anuluj"), QMessageBox.RejectRole)
+        box.setDefaultButton(save)
+        box.exec()
+        clicked = box.clickedButton()
+        box.deleteLater()
+        return "save" if clicked is save else "discard" if clicked is discard else ""
+
+    # ======================================================== aktualizacja
+    def _install_update(self) -> None:
+        """„Zainstaluj teraz”: plik jest pobrany i sprawdzony. Niezapisany dokument – najpierw decyzja użytkownika."""
+        if self._busy:
+            self.updates.keep_ready()
+            self.toast.show_message(self.theme, tr("Aktualizację zainstalujesz po zakończeniu bieżącej operacji."),
+                                    "info")
+            return
+        if self.has_unsaved_changes():
+            answer = self._ask_unsaved()
+            if answer == "save":
+                self.updates.keep_ready()
+                self.save_document()               # po zapisie wystarczy ponownie kliknąć „Zainstaluj teraz”
+                return
+            if answer != "discard":
+                self.updates.keep_ready()
+                return
+        self._update_items = tuple(self.ws.items)      # o tych zmianach użytkownik właśnie zdecydował
+        dlg = LaunchDialog(self.updates, self.theme, QApplication.activeModalWidget() or self)
+        self._launch_dialog = dlg
+        dlg.finished.connect(dlg.deleteLater)
+        dlg.open()
+        self.updates.launch(i18n.language(), [])
+
+    def _close_for_update(self) -> None:
+        dlg, self._launch_dialog = self._launch_dialog, None
+        if dlg is not None:
+            dlg.accept()
+        self._skip_save_question = tuple(self.ws.items) == self._update_items
+        self.close()
+        self._skip_save_question = False
+
+    def show_settings(self) -> None:
+        dlg = SettingsDialog(self.updates, self.theme, self)
+        dlg.exec()
+        dlg.deleteLater()
+
     def closeEvent(self, e) -> None:
         if self._busy:
             e.ignore()
             return
-        if self.has_unsaved_changes():
-            box = QMessageBox(self)
-            box.setIcon(QMessageBox.Question)
-            box.setWindowTitle(APP_NAME)
-            box.setText(tr("Nowy dokument nie został zapisany."))
-            box.setInformativeText(tr("Czy zapisać go przed zamknięciem programu?"))
-            save = box.addButton(tr("Zapisz…"), QMessageBox.AcceptRole)
-            discard = box.addButton(tr("Zamknij bez zapisu"), QMessageBox.DestructiveRole)
-            box.addButton(tr("Anuluj"), QMessageBox.RejectRole)
-            box.setDefaultButton(save)
-            box.exec()
-            clicked = box.clickedButton()
-            box.deleteLater()
-            if clicked is save:
+        if self.has_unsaved_changes() and not self._skip_save_question:
+            answer = self._ask_unsaved()
+            if answer == "save":
                 e.ignore()
                 self.save_document(close_after=True)
                 return
-            if clicked is not discard:
+            if answer != "discard":
                 e.ignore()
                 return
         self._closing = True
+        self.updates.shutdown()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("splitter", self.splitter.saveState())
         self.settings.setValue("leftSplitter", self.left_split.saveState())

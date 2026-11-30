@@ -48,6 +48,21 @@ def _image_check(tmp: str) -> bool:
         return ex.submit(pdfcore.image_to_pdf_bytes, p).result(timeout=60).startswith(b"%PDF")
 
 
+def _report(out: "list[str]", result: int) -> int:
+    report = "\n".join(out)
+    try:
+        with open(os.path.join(os.environ.get("TEMP", "."), "spinacz_selftest.txt"), "w", encoding="utf-8") as fh:
+            fh.write(report + f"\nexit={result}\n")
+    except Exception:
+        pass
+    if sys.stdout:
+        try:
+            print(report)
+        except Exception:
+            pass
+    return result
+
+
 def run_selftest() -> int:
     import pymupdf as fitz
 
@@ -91,15 +106,31 @@ def run_selftest() -> int:
         result = 2
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    report = "\n".join(out)
+    return _report(out, result)
+
+
+def run_update_selftest() -> int:
+    """Aktualizacje w zbudowanym programie (SoMPDF.exe --selftest-update): rozpoznanie kopii, sprawdzenie, pobranie
+    i pełna weryfikacja ostatniego wydania z GitHub. Niczego nie instaluje, pobiera do folderu tymczasowego."""
+    import dataclasses
+
+    from .update import engine, winapi
+    from .update.release import Version
+    tmp = tempfile.mkdtemp(prefix="sompdf_update_")
+    cfg = dataclasses.replace(engine.default_config(), current=Version(0, 0, 1),
+                              folder=os.path.join(tmp, "SoMPDF", "Update"))
+    out = [f"kopia: {engine.kind(cfg)}, Internet: {winapi.online()}, trwa aktualizacja: {engine.in_progress()}"]
     try:
-        with open(os.path.join(os.environ.get("TEMP", "."), "spinacz_selftest.txt"), "w", encoding="utf-8") as fh:
-            fh.write(report + f"\nexit={result}\n")
-    except Exception:
-        pass
-    if sys.stdout:
-        try:
-            print(report)
-        except Exception:
-            pass
-    return result
+        r = engine.check(cfg, 10)
+        out.append(f"wydanie: {r.version if r else None}")
+        if r is not None:
+            engine.download(cfg, r)
+            with engine.verify(cfg, r.version) as f:
+                out.append(f"plik: {os.path.basename(f.path)} {f.size} B – podpisy OK")
+        result = 0
+    except Exception as exc:
+        out.append(f"BŁĄD: {type(exc).__name__}: {exc}")
+        result = 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return _report(out, result)

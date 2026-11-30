@@ -1,0 +1,7 @@
+SoMPDF-release 1
+version=9.9.9
+file=SoMPDF-Setup-9.9.9.exe
+size=6641913
+sha256=8a3071ae88cb8ecb5f4503f3c1e9adcc25c6e54f0142f1269be5bf4b89f0e116
+minbuild=17763
+published=2026-11-30

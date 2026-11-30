@@ -1,11 +1,16 @@
 """Buduje SoM PDF dla Windows w dwóch wersjach: przenośnej i instalacyjnej (PyInstaller + Inno Setup).
 
-Użycie:  .venv\\Scripts\\python.exe build_exe.py [--no-installer | --installer-only | --test-installer [/D…]]
+Użycie:  .venv\\Scripts\\python.exe build_exe.py [--sign] [--no-installer | --installer-only | --test-installer [/D…]]
+         (--sign: podpis cyfrowy programu, wersji przenośnej, deinstalatora i instalatora certyfikatem wydawcy
+          z spinacz/update/trust.py – signtool z Windows SDK, certyfikat w magazynie użytkownika Windows,
+          np. Certum SimplySign Desktop po zalogowaniu; w kopii bez podpisu aktualizacje są wyłączone)
          (--installer-only: tylko nowy instalator z gotowego dist\\SoMPDF – po zmianach w installer\\SoMPDF.iss;
           wersja programu w dist musi się zgadzać z __version__;
           --test-installer: kopia testowa dist\\SoMPDF-Setup-TEST.exe – jej instalator nie dotyka prawdziwej
           instalacji ani ustawień programu (zainstalowanego programu TEST nie uruchamiać – używa zwykłych
-          ustawień); dodatkowe /D… trafiają do ISCC, np. /DTestOriginalUser)
+          ustawień); dodatkowe /D… trafiają do ISCC, np. /DTestOriginalUser; do prób aktualizacji:
+          --test-keys=plik.ispublickey, --test-version=9.9.9, --test-url=http://127.0.0.1:port/,
+          --test-name=nazwa pliku)
 Wynik (w katalogu projektu):
   SoMPDF.exe         – wersja przenośna: jeden plik bez instalacji, przy każdym starcie rozpakowuje się
                        do folderu tymczasowego (stąd ekran powitalny bootloadera),
@@ -35,6 +40,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
 from spinacz import APP_FULL_NAME, APP_ID, APP_NAME, ORG_NAME, __version__, i18n  # noqa: E402
+from spinacz.update import trust  # noqa: E402
+
+COPYRIGHT = "© 2026 Mariusz Kolasiński (Kolachow). AGPL-3.0-or-later"
+TIMESTAMP_URL = "http://time.certum.pl"
 
 PORTABLE_NAME = f"{APP_ID}-portable"          # nazwa robocza (inna niż wersji folderowej – osobne pliki .pkg)
 SETUP_NAME = f"{APP_ID}-Setup"
@@ -56,7 +65,10 @@ QT_LANGS = [code for code in i18n.LANGUAGES if code != "en"]
 KEEP_QM = [f"{prefix}_{code}.qm" for prefix in ("qtbase", "qt") for code in QT_LANGS]
 # moduły ładowane dopiero w trakcie działania (PyInstaller nie widzi ich w imporcie z run.py)
 HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
+                  "spinacz.update_ui", "spinacz.update.controller", "spinacz.update.engine",
                   *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES if code != i18n.SOURCE)]
+# licencje dołączane do programu (obie wersje)
+LICENSE_FILES = [("LICENSE", "."), ("THIRD-PARTY-NOTICES.md", "."), ("licenses/*", "licenses")]
 
 # Inno Setup 6 – zmienna ISCC, PATH albo typowe miejsca instalacji
 ISCC_CANDIDATES = [
@@ -123,7 +135,7 @@ def make_version_file(path: str) -> None:
       StringStruct('FileDescription', '{APP_NAME} – {APP_FULL_NAME}'),
       StringStruct('FileVersion', '{__version__}'),
       StringStruct('InternalName', '{APP_ID}'),
-      StringStruct('LegalCopyright', '© 2026 {APP_NAME}. PyMuPDF: AGPL-3.0, Qt for Python: LGPL-3.0'),
+      StringStruct('LegalCopyright', '{COPYRIGHT}'),
       StringStruct('OriginalFilename', '{APP_ID}.exe'),
       StringStruct('ProductName', '{APP_NAME}'),
       StringStruct('ProductVersion', '{__version__}')])]),
@@ -248,7 +260,7 @@ a = Analysis(
     [{os.path.join(ROOT, "run.py")!r}],
     pathex=[{ROOT!r}],
     binaries=[],
-    datas=[],
+    datas={[(os.path.join(ROOT, src), dest) for src, dest in LICENSE_FILES]!r},
     hiddenimports={HIDDEN_IMPORTS!r},
     excludes=EXCLUDES,
     runtime_hooks=[{os.path.join(ROOT, "rth_mpchild.py")!r}],
@@ -322,10 +334,67 @@ def find_iscc() -> "str | None":
     return None
 
 
+def find_signtool() -> str:
+    found = os.environ.get("SIGNTOOL", "") or shutil.which("signtool") or ""
+    if not found:
+        kits = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Windows Kits", "10", "bin")
+        found = max(glob.glob(os.path.join(kits, "10.*", "x64", "signtool.exe")), default="")
+    if not found or not os.path.isfile(found):
+        raise SystemExit("Brak signtool.exe (Windows SDK) – potrzebny do --sign.")
+    return found
+
+
+def sign_command() -> list[str]:
+    """Certyfikat wybierany jest po nazwie wydawcy (trust.PUBLISHERS), więc odnowienie niczego tu nie zmienia."""
+    return [find_signtool(), "sign", "/n", trust.PUBLISHERS[0].common_name, "/fd", "sha256", "/td", "sha256",
+            "/tr", TIMESTAMP_URL, "/d", APP_NAME, "/du", trust.REPO_URL]
+
+
+def check_signed(path: str) -> None:
+    """Podpis musi przejść dokładnie tę regułę, którą program sprawdza przed aktualizacją."""
+    from spinacz.update import authenticode, winapi
+    with winapi.LockedFile(path) as f:
+        if not authenticode.file_is_trusted(f, trust.PUBLISHERS):
+            raise SystemExit(f"Podpis nie zgadza się z regułą wydawcy: {path}")
+
+
+def sign(*paths: str) -> None:
+    r = subprocess.run([*sign_command(), *paths], cwd=ROOT)
+    if r.returncode != 0:
+        raise SystemExit(f"signtool zakończył się błędem ({r.returncode}). Zaloguj się w SimplySign Desktop.")
+    for p in paths:
+        check_signed(p)
+
+
+def read_public_key(path: str) -> trust.Key:
+    """Klucz publiczny z pliku .ispublickey (ISSigTool export-public-key)."""
+    values = {}
+    with open(path, encoding="ascii") as fh:
+        for line in fh:
+            name, _, value = line.strip().partition(" ")
+            values[name] = value
+    return trust.Key(values["key-id"], values["public-x"], values["public-y"])
+
+
+def write_issig_keys(keys: "tuple[trust.Key, ...]", path: str) -> None:
+    """Klucze wydań dla instalatora – te same, które ma program."""
+    lines = ["; Wygenerowane przez build_exe.py z spinacz/update/trust.py", "[ISSigKeys]"]
+    lines += [f'Name: release{i}; RuntimeID: release{i}; KeyID: "{k.key_id}"; PublicX: "{k.x}"; PublicY: "{k.y}"'
+              for i, k in enumerate(keys, 1)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8-sig", newline="\r\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 def build_installer(dist_dir: str, wizard: dict[str, str], ico: str, test: bool = False,
-                    extra: "list[str] | None" = None) -> "str | None":
+                    extra: "list[str] | None" = None, keys: "tuple[trust.Key, ...] | None" = None,
+                    version: str = "", name: str = "", signed: bool = False) -> "str | None":
     """test=True: kopia testowa (/DTestBuild – osobny identyfikator, nazwa „… TEST”, osobny klucz ustawień),
-    plik dist\\SoMPDF-Setup-TEST.exe; extra: dodatkowe parametry ISCC, np. /DTestOriginalUser."""
+    plik dist\\SoMPDF-Setup-TEST.exe; extra: dodatkowe parametry ISCC, np. /DTestOriginalUser; keys, version
+    i name – tylko w kopii testowej."""
+    if not test and (keys is not None or version or name):
+        raise ValueError("keys, version i name tylko w kopii testowej")
+    keys = trust.KEYS if keys is None else keys
     iscc = find_iscc()
     if not iscc:
         print("\nUWAGA: brak Inno Setup 6 (ISCC.exe) – instalator nie powstał. Zainstaluj go, np.:\n"
@@ -334,26 +403,42 @@ def build_installer(dist_dir: str, wizard: dict[str, str], ico: str, test: bool 
         return None
     out_dir = os.path.join(ROOT, "dist")
     defines = {
-        "AppVersion": __version__,
+        "AppVersion": version or __version__,
         "AppName": APP_NAME,
         "AppId": APP_ID,
         "AppPublisher": ORG_NAME,
         "AppUserModelID": f"{ORG_NAME}.{APP_ID}.1",        # jak w spinacz/app.py – przypięcia na pasku zadań
         "DistDir": dist_dir,
         "OutputDir": out_dir,
-        "OutputName": SETUP_NAME + ("-TEST" if test else ""),
+        "OutputName": name or SETUP_NAME + ("-TEST" if test else ""),
         "SetupIcon": ico,
+        "AppUrl": trust.REPO_URL,
+        "AppCopyright": COPYRIGHT,
         **wizard,
     }
+    if keys:
+        defines["IssigKeys"] = os.path.join(ROOT, "build", "installer", "issig_keys.iss")
+        write_issig_keys(keys, defines["IssigKeys"])
+    else:
+        print("\nUWAGA: brak kluczy wydań (spinacz/update/trust.py) – instalator nie sprawdzi nowszej wersji.",
+              flush=True)
     if test:
         defines["TestBuild"] = "1"
-    cmd = [iscc, "/Q", *(f"/D{k}={v}" for k, v in defines.items()), *(extra or []),
+    options = []
+    if signed:
+        defines["SignName"] = "som"
+        # $q = cudzysłów, $f = plik (Inno Setup)
+        options = ["/Ssom=" + " ".join(f"$q{a}$q" if " " in a else a for a in sign_command()) + " $f"]
+    cmd = [iscc, "/Q", *options, *(f"/D{k}={v}" for k, v in defines.items()), *(extra or []),
            os.path.join(ROOT, "installer", "SoMPDF.iss")]
     print("\n" + " ".join(f'"{c}"' if " " in c else c for c in cmd), flush=True)
     r = subprocess.run(cmd, cwd=ROOT)
     if r.returncode != 0:
         raise SystemExit(f"Inno Setup zakończył się błędem ({r.returncode}).")
-    return os.path.join(out_dir, defines["OutputName"] + ".exe")
+    setup = os.path.join(out_dir, defines["OutputName"] + ".exe")
+    if signed:
+        check_signed(setup)
+    return setup
 
 
 def exe_version(path: str) -> str:
@@ -375,6 +460,10 @@ def exe_version(path: str) -> str:
     return ".".join(map(str, parts))
 
 
+def option(name: str) -> str:
+    return next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith(f"--{name}=")), "")
+
+
 def installer_only(test: bool = False) -> int:
     """Nowy instalator z gotowej wersji folderowej (bez PyInstaller) – po zmianach tylko w installer\\SoMPDF.iss.
     test=True: kopia testowa, zostaje w dist (nie trafia obok plików do wydania)."""
@@ -387,8 +476,19 @@ def installer_only(test: bool = False) -> int:
         raise SystemExit(f"Wersja w dist ({have}) różni się od __version__ ({__version__}) – potrzebne pełne budowanie.")
     ico = os.path.join(ROOT, "assets", "icon.ico")
     wizard = make_wizard_images(os.path.join(ROOT, "build", "installer"))
-    extra = [a for a in sys.argv[1:] if a.startswith("/D")] if test else []
-    setup = build_installer(dist_dir, wizard, ico, test=test, extra=extra)
+    signed = "--sign" in sys.argv[1:] and not test
+    if signed:
+        check_signed(exe)
+    args: dict = {}
+    extra = []
+    if test:
+        extra = [a for a in sys.argv[1:] if a.startswith("/D")]
+        key_file, url = option("test-keys"), option("test-url")
+        args = {"keys": (read_public_key(key_file),) if key_file else (), "version": option("test-version"),
+                "name": option("test-name")}
+        if url:
+            extra += [f"/DUpdateLatestUrl={url}latest.txt", f"/DUpdateFilesUrl={url}"]
+    setup = build_installer(dist_dir, wizard, ico, test=test, extra=extra, signed=signed, **args)
     if not setup:
         return 1
     target = setup if test else os.path.join(ROOT, os.path.basename(setup))
@@ -405,6 +505,9 @@ def main() -> int:
     if "--installer-only" in sys.argv[1:]:
         return installer_only()
     with_installer = "--no-installer" not in sys.argv[1:]
+    signed = "--sign" in sys.argv[1:]
+    if signed:
+        sign_command()                  # brak signtool ma wyjść na jaw przed budowaniem, a nie po nim
     build = os.path.join(ROOT, "build")
     os.makedirs(build, exist_ok=True)
     assets = os.path.join(ROOT, "assets")
@@ -428,6 +531,8 @@ def main() -> int:
 
     # wersja przenośna pod zwykłą nazwą programu
     portable = os.path.join(dist, f"{PORTABLE_NAME}.exe")
+    if signed:
+        sign(portable, os.path.join(dist, APP_ID, f"{APP_ID}.exe"))
     target = os.path.join(ROOT, f"{APP_ID}.exe")
     shutil.copy2(portable, target)
     results = [(target, os.path.getsize(target))]
@@ -436,7 +541,7 @@ def main() -> int:
         dist_dir = os.path.join(dist, APP_ID)
         if not os.path.isfile(os.path.join(dist_dir, f"{APP_ID}.exe")):
             raise SystemExit(f"Brak wersji folderowej: {dist_dir}")
-        setup = build_installer(dist_dir, wizard, ico)
+        setup = build_installer(dist_dir, wizard, ico, signed=signed)
         if setup:
             setup_target = os.path.join(ROOT, os.path.basename(setup))
             shutil.copy2(setup, setup_target)

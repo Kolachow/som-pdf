@@ -1,0 +1,8 @@
+format issig-v2
+file-name "latest.txt"
+file-size 180
+file-hash 7d4e67567a967c242b384e781beaef1bcce51dfcdad3d9fcd95e5e57f1dcf331
+file-tag ""
+key-id c19d9922a93bcc154f8ca01981cd92ded6d049c9e1ed701305a20a00aba62da3
+sig-r c34a6e58ad453db306f347f1495849dec7cc6e52eb37d0d055280da69594eb4b
+sig-s c6bc380b2aaaefd1c1320e59f8ac1d3c6ceb63c55fb6ba1bbf278ae6ae4fe583

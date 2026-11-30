@@ -24,7 +24,21 @@ Interfejs w 7 językach: polski, angielski, niemiecki, hiszpański, włoski, ukr
   tylko zaznaczone strony. Nazwy plików według wzorca `{nazwa}_{nr}` (także `{od}`, `{do}`).
 - Motyw jasny i ciemny, skróty klawiszowe pod `F1`.
 
-Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą).
+Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą). Wszystko dzieje się na
+Twoim komputerze – program łączy się z Internetem tylko po numer wersji i plik aktualizacji (GitHub); można to wyłączyć.
+
+## Aktualizacje
+
+- Program zainstalowany sprawdza zaraz po uruchomieniu, czy jest nowa wersja (albo raz dziennie / w tygodniu / w miesiącu
+  – *Ustawienia*, koło zębate; sprawdzanie można wyłączyć). Bez Internetu po prostu się uruchamia.
+- Po wykryciu nowej wersji wybierasz: **Zainstaluj teraz** albo **Przy następnym uruchomieniu**. Wersja przenośna tylko
+  powiadamia i otwiera stronę pobierania.
+- Instalator najpierw sprawdza, czy jest nowsza wersja – jeśli tak, pobiera ją i instaluje; bez Internetu instaluje
+  wersję, którą ma w sobie. Starsza wersja nie zastąpi nowszej bez pytania.
+- Aktualizacja jest przyjmowana tylko wtedy, gdy zgadza się wszystko naraz: podpis wydania ECDSA P-256 (`.issig`, klucz
+  publiczny w `spinacz/update/trust.py`), podpis cyfrowy wydawcy ze znacznikiem czasu oraz nazwa programu i numer wersji
+  w pliku. Plik jest od sprawdzenia do uruchomienia trzymany tak, że nie można go podmienić.
+- Nieudana aktualizacja przywraca poprzednią wersję. Kopie zbudowane ze źródeł (niepodpisane) niczego nie sprawdzają.
 
 ## Uruchamianie ze źródeł
 
@@ -67,6 +81,11 @@ wczytywany w tle dopiero po pokazaniu okna. Pomiar: `python tools/startup_timing
 .venv\Scripts\python.exe build_exe.py
 ```
 
+`--sign` podpisuje program, wersję przenośną, deinstalator i instalator (signtool z Windows SDK; certyfikat wybierany po
+nazwie wydawcy z `spinacz/update/trust.py`). Pliki wydania (nazwy z numerem wersji, podpisy `.issig`, `latest.txt`)
+przygotowuje `python tools/release.py` – klucz prywatny wskazuje zmienna `ISSIGTOOL_KEY_FILE` i nigdy nie leży
+w repozytorium. Kontrola aktualizacji w zbudowanym programie: `SoMPDF.exe --selftest-update`.
+
 Powstają w katalogu projektu: `SoMPDF.exe` (przenośna, ok. 45 MB) i `SoMPDF-Setup.exe` (instalator, ok. 33 MB;
 po instalacji ok. 100 MB). Instalator buduje Inno Setup 6 (`ISCC.exe` – szukany w PATH, zmiennej `ISCC`,
 `D:\PROGRAMY\Inno Setup 6` i typowych folderach) ze skryptu `installer\SoMPDF.iss`; bez niego powstaje tylko
@@ -104,6 +123,9 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   widocznego fragmentu.
 - Ustawienia: rejestr `HKCU\Software\SoM\SoMPDF` (przy pierwszym starcie kopiowane z dawnego `Spinacz\SpinaczPDF`);
   dziennik błędów: `%LOCALAPPDATA%\SoMPDF\bledy.log`.
+- `spinacz/update/` – aktualizacje bez Qt i bez OpenSSL: opis wydania (`release.py`), podpisy (`issig.py` przez CNG,
+  `authenticode.py` przez WinVerifyTrust), pobieranie (`winhttp.py`), całość (`engine.py`), stan dla okna
+  (`controller.py`); okno ustawień i pasek: `spinacz/update_ui.py`.
 - `spinacz/i18n.py`, `spinacz/locales/` – tłumaczenia (teksty źródłowe po polsku); `tools/i18n_tool.py check` sprawdza katalogi.
 
 ## Testy

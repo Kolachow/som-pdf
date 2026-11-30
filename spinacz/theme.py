@@ -649,6 +649,24 @@ QPushButton#ToastButton {{
 QPushButton#ToastButton:hover {{
     text-decoration: underline;
 }}
+QFrame#UpdateBar {{
+    background: {t.accent_soft};
+    border: 1px solid {t.border};
+    border-radius: 12px;
+}}
+QLabel#UpdateText {{
+    font-weight: 600;
+}}
+QPushButton#LinkButton {{
+    background: transparent;
+    border: none;
+    color: {t.accent_ink};
+    padding: 4px 2px;
+    text-align: left;
+}}
+QPushButton#LinkButton:hover, QPushButton#LinkButton:focus {{
+    text-decoration: underline;
+}}
 QFrame#OverlayCard {{
     background: {t.surface};
     border: 1px solid {t.border};

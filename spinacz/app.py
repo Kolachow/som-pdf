@@ -8,7 +8,7 @@ import re
 import sys
 import traceback
 
-from . import APP_ID, LEGACY_APP_ID, ORG_NAME, i18n
+from . import APP_ID, LEGACY_APP_ID, ORG_NAME, __version__, i18n
 from .i18n import tr
 
 _GUI_ACTIVE = {"on": False}   # czy wolno pokazywać okna błędów (tylko gdy działa pętla zdarzeń)
@@ -189,6 +189,39 @@ def _import_main_window(app):
     return result["mod"].MainWindow
 
 
+def _install_pending_update(files: "list[str]") -> "tuple[bool, str]":
+    """Aktualizacja zaplanowana na to uruchomienie. (True, …) – instalator już działa, program ma się zamknąć.
+    Gdy trwa instalacja aktualizacji, stara wersja się nie otwiera: przekazuje pliki nowej."""
+    if not getattr(sys, "frozen", False):
+        return False, ""
+    try:
+        from .update import pending
+        if _update_in_progress():
+            pending.add_relaunch(files)
+            return True, ""
+        if not pending.exists():                   # zwykły start: sprawdzenie jednego pliku
+            return False, ""
+        from .update import engine
+        return engine.install_pending(engine.default_config(), i18n.language(), files)
+    except Exception:
+        return False, ""
+
+
+def _update_in_progress() -> bool:
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32")
+    k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.OpenMutexW.restype = ctypes.c_void_p
+    h = k32.OpenMutexW(0x00100000, False, f"{APP_ID}SetupUpdate")       # szybkie pytanie przy każdym starcie
+    if not h:
+        return False
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    k32.CloseHandle(h)
+    from .update import engine
+    return engine.installed_copy() and engine.in_progress()
+
+
 def main(argv: "list[str] | None" = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(prog=APP_ID, add_help=True)
@@ -198,8 +231,12 @@ def main(argv: "list[str] | None" = None) -> int:
     parser.add_argument("--size", help=argparse.SUPPRESS)
     parser.add_argument("--script", help=argparse.SUPPRESS)
     parser.add_argument("--selftest", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--selftest-update", action="store_true", help=argparse.SUPPRESS)
     # język interfejsu bez zapisywania go w ustawieniach (testy, zrzuty ekranu)
     parser.add_argument("--lang", choices=list(i18n.LANGUAGES), help=argparse.SUPPRESS)
+    # uruchomienie przez instalator po aktualizacji
+    parser.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--update-failed", action="store_true", help=argparse.SUPPRESS)
     args, _unknown = parser.parse_known_args(argv)
 
     if sys.platform == "win32":
@@ -221,6 +258,10 @@ def main(argv: "list[str] | None" = None) -> int:
             i18n.set_language(args.lang)
         from .selftest import run_selftest
         return run_selftest()
+    if args.selftest_update:
+        _close_splash()
+        from .selftest import run_update_selftest
+        return run_update_selftest()
 
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
@@ -238,6 +279,23 @@ def main(argv: "list[str] | None" = None) -> int:
         pass
     # język interfejsu (ustawienia → język systemu → angielski) – zanim pojawi się pierwszy napis
     qtlang.initial_language(args.lang)
+
+    files = [os.path.abspath(p) for p in args.files]
+    update_note = ""
+    testing = bool(args.screenshot or args.script)
+    if args.updated:
+        from .update import pending
+        files += pending.take_relaunch()
+    elif not testing:
+        # po nieudanej aktualizacji program tylko się otwiera – bez natychmiastowej kolejnej próby
+        started, update_note = (False, "failed") if args.update_failed else _install_pending_update(files)
+        if started:
+            _close_splash()
+            return 0
+        if getattr(sys, "frozen", False):
+            # pliki odłożone na czas aktualizacji, która się nie udała, albo z uruchomień w jej trakcie
+            from .update import pending
+            files += [f for f in pending.take_relaunch() if f not in files]
 
     # Ekran ładowania. Wersja przenośna: od razu, w miejscu statycznego obrazka bootloadera (widać go podczas
     # rozpakowywania). Wersja instalowana: tylko gdy okno nie jest gotowe po LOADING_DELAY_MS.
@@ -289,12 +347,12 @@ def main(argv: "list[str] | None" = None) -> int:
             delayed.stop()            # moduły gotowe – samo okno buduje się już krótko
         step(0.66, tr("Przygotowywanie okna…"), cap=0.9)
         # foldery rozwija add_files (z komunikatem, gdy są puste)
-        win = MainWindow([os.path.abspath(p) for p in args.files], theme_override=args.theme)
+        win = MainWindow(files, theme_override=args.theme)
         if args.size:
             w, h = (int(x) for x in args.size.lower().split("x"))
             win.resize(w, h)
         if loading["screen"] is not None:
-            loading["screen"].step(0.95, tr("Otwieranie plików…") if args.files else tr("Gotowe", ctx="ładowanie"))
+            loading["screen"].step(0.95, tr("Otwieranie plików…") if files else tr("Gotowe", ctx="ładowanie"))
         win.show()
     except BaseException:
         if loading["screen"] is not None:
@@ -305,6 +363,15 @@ def main(argv: "list[str] | None" = None) -> int:
         QTimer.singleShot(0, lambda: screen.finish(win))
     # silnik PDF w procesie okna – w tle, gdy okno jest już narysowane
     QTimer.singleShot(120, _preload_pdf_engine)
+    if not testing:
+        # nowa wersja programu – sprawdzenie w tle zaraz po uruchomieniu (okno na nie nie czeka)
+        QTimer.singleShot(400, win.updates.start)
+        if args.updated:
+            QTimer.singleShot(700, lambda: win.toast.show_message(
+                win.theme, tr("Zaktualizowano do wersji {version}", version=__version__), "ok"))
+        elif update_note == "failed":
+            QTimer.singleShot(700, lambda: win.toast.show_message(
+                win.theme, tr("Nie udało się zainstalować aktualizacji"), "warn", timeout=8000))
 
     if args.screenshot or args.script:
         from .automation import run_script
