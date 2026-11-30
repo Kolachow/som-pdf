@@ -180,9 +180,9 @@ Type: files; Name: "{app}\{#AppExe}.old"
 Type: filesandordirs; Name: "{app}\_internal.old"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelID}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelID}"; Tasks: desktopicon
-Name: "{usersendto}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; Tasks: sendto
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelID}"; Check: CreatesShortcut('{autoprograms}')
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelID}"; Tasks: desktopicon; Check: CreatesDesktopIcon
+Name: "{usersendto}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; Tasks: sendto; Check: CreatesShortcut('{usersendto}')
 
 [Registry]
 ; Język programu = język wybrany w kreatorze (zasady w [Code]):
@@ -196,6 +196,10 @@ Name: "{usersendto}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppC
 Root: HKCU; Subkey: "{#SettingsKey}"; ValueType: string; ValueName: "language"; ValueData: "{language}"; Check: ShouldWriteUserLanguage
 Root: HKLM; Subkey: "Software\{#AppPublisher}"; Flags: uninsdeletekeyifempty; Check: IsAdminInstallMode
 Root: HKLM; Subkey: "{#SettingsKey}"; ValueType: string; ValueName: "language"; ValueData: "{language}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: ShouldWriteMachineLanguage
+#ifdef TestFailRegistry
+; próba instalacji przerwanej po utworzeniu skrótów (kopia testowa „tylko dla mnie” – brak uprawnień do HKLM)
+Root: HKLM; Subkey: "Software\{#AppPublisher}-Test"; ValueType: string; ValueName: "x"; ValueData: "x"
+#endif
 #ifndef TestBuild
 ; „Otwórz za pomocą” – bez przejmowania domyślnego programu do plików PDF
 Root: HKA; Subkey: "Software\Classes\{#ProgId}"; ValueType: string; ValueName: ""; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: openwith
@@ -229,11 +233,25 @@ Filename: "{sys}\reg.exe"; Parameters: "add ""HKCU\{#SettingsKey}"" /v relaunche
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#AppGuid}' + '}_is1';
+  CLSID_ShellLink = '{00021401-0000-0000-C000-000000000046}';
 #ifdef IssigKeys
   CheckTick = 40;              { odstęp sprawdzania odpowiedzi, ms }
   CheckLimit = 5000;           { najdłuższe sprawdzanie nowszej wersji, ms }
   MaxText = 2500;
 #endif
+
+type
+  { tylko potrzebne metody; wcześniejsze zajmują swoje miejsca w tabeli interfejsu }
+  IShellLinkW = interface(IUnknown)
+    '{000214F9-0000-0000-C000-000000000046}'
+    function GetPath(FileName: String; MaxPath: Integer; FindData: LongWord; Flags: DWORD): HResult;
+  end;
+  IPersistFile = interface(IUnknown)
+    '{0000010B-0000-0000-C000-000000000046}'
+    procedure GetClassID();
+    procedure IsDirty();
+    function Load(FileName: String; Mode: DWORD): HResult;
+  end;
 
 var
   OfferedLanguage: String;     { język zaproponowany w oknie wyboru języka }
@@ -297,6 +315,76 @@ begin
     Result := 'user';
 end;
 
+{ Skrót prowadzi do programu w folderze tej instalacji. }
+function PointsToProgram(const Shortcut: String): Boolean;
+var
+  Obj: IUnknown;
+  Target, Exe, Dir: String;
+begin
+  Result := False;
+  if not FileExists(Shortcut) then
+    Exit;
+  try
+    Obj := CreateComObject(StringToGUID(CLSID_ShellLink));
+    Target := StringOfChar(#0, 1024);
+    if (IPersistFile(Obj).Load(Shortcut, 0) <> 0) or (IShellLinkW(Obj).GetPath(Target, Length(Target), 0, 0) <> 0) then
+      Exit;
+    Target := Copy(Target, 1, Pos(#0, Target) - 1);
+    Exe := ExpandConstant('{app}\{#AppExe}');
+    Result := PathSame(Target, Exe);
+    { skrót zapisany ponownie przez Eksplorator (64 bity) instalator (32 bity) odczytuje z „Program Files (x86)” }
+    Dir := AddBackslash(ExpandConstant('{commonpf64}'));
+    if not Result and PathStartsWith(Exe, Dir, True) then
+      Result := PathSame(Target, AddBackslash(ExpandConstant('{commonpf32}')) + Copy(Exe, Length(Dir) + 1, Length(Exe)));
+  except
+    Log('Nie udało się odczytać skrótu: ' + GetExceptionMessage());
+  end;
+end;
+
+{ [Icons] Inno Setup kasuje istniejący skrót i tworzy nowy: Eksplorator ustawia wtedy ikonę na pierwszym wolnym miejscu
+  pulpitu, własne zmiany użytkownika (ikona, klawisze) przepadają, a nieudana instalacja zostawia komputer bez skrótu.
+  Dlatego aktualizacja z programu nie rusza skrótów, które do niego prowadzą. Uwaga: zmiana nazwy programu, pliku .exe
+  albo AppUserModelID wymagałaby przebudowania istniejących skrótów. }
+function CreatesShortcut(Location: String): Boolean;
+begin
+  Result := not (IsUpdate() and PointsToProgram(ExpandConstant(Location + '\{#AppName}.lnk')));
+end;
+
+{ Skrót na pulpicie: kreator też zostawia istniejący, a aktualizacja z programu nie tworzy go wcale (użytkownik mógł
+  go usunąć, przenieść albo nazwać inaczej). }
+function CreatesDesktopIcon(): Boolean;
+begin
+  Result := not (IsUpdate() or PointsToProgram(ExpandConstant('{autodesktop}\{#AppName}.lnk')));
+end;
+
+{ Deinstalator usuwa skróty zapisane przy ich tworzeniu (wpisy kolejnych wersji się sumują). Pozostawiony skrót może
+  nie być zapisany w tym miejscu, np. gdy pulpit przeniesiono do OneDrive – usuwany jest, jeśli prowadzi do programu. }
+procedure RemoveShortcut(const Location: String);
+var
+  Shortcut: String;
+begin
+  try
+    Shortcut := ExpandConstant(Location + '\{#AppName}.lnk');
+    if PointsToProgram(Shortcut) then begin
+      UnpinShellLink(Shortcut);
+      if DeleteFile(Shortcut) then
+        Log('Usunięty skrót: ' + Shortcut);
+    end;
+  except
+    { np. pulpit na niedostępnym dysku sieciowym – deinstalacja ma się zakończyć bez komunikatu }
+    Log(Location + ': ' + GetExceptionMessage());
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then begin
+    RemoveShortcut('{autoprograms}');
+    RemoveShortcut('{autodesktop}');
+    RemoveShortcut('{usersendto}');
+  end;
+end;
+
 { Odpowiednik wykrywania języka przez kreator (LanguageDetectionMethod=uilanguage). }
 function WindowsLanguageName(): String;
 begin
@@ -355,9 +443,11 @@ begin
     Result := not DowngradeRefused();
 end;
 
+{ Aktualizacja z programu o język nie pyta i go nie zmienia (wersja 1.3.0 podaje „en” zamiast języków o kodzie
+  innym niż dwie litery). }
 function LanguageChosenDeliberately(): Boolean;
 begin
-  Result := CompareText(ActiveLanguage(), OfferedLanguage) <> 0;
+  Result := not IsUpdate() and (CompareText(ActiveLanguage(), OfferedLanguage) <> 0);
 end;
 
 { Instalacja dla wszystkich: HKCU procesu instalatora należy do konta, które zatwierdziło UAC – język zapisuje
@@ -375,7 +465,7 @@ end;
 { [Registry] HKCU – tylko instalacja „tylko dla mnie” }
 function ShouldWriteUserLanguage(): Boolean;
 begin
-  if WritesAsOriginalUser() then
+  if WritesAsOriginalUser() or IsUpdate() then
     Result := False
   else
     Result := LanguageChosenDeliberately() or
@@ -385,7 +475,7 @@ end;
 { [Registry] HKLM – aktualizacja z programu nie zmienia języka domyślnego ustawionego przy instalacji }
 function ShouldWriteMachineLanguage(): Boolean;
 begin
-  Result := IsAdminInstallMode() and not (IsUpdate() and RegValueExists(HKLM, '{#SettingsKey}', 'language'));
+  Result := IsAdminInstallMode() and not IsUpdate();
 end;
 
 { Zapis przez reg.exe – może go zablokować zasada firmowa (DisableRegistryTools, AppLocker). Wtedy język

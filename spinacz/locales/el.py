@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Ελεύθερο λογισμικό με άδεια χρήσης {name}',
     'Kod źródłowy': 'Πηγαίος κώδικας',
     'Licencje składników': 'Άδειες χρήσης στοιχείων',
+    'Kontakt': 'Επικοινωνία',
     'Ostatnie sprawdzenie: {when}': 'Τελευταίος έλεγχος: {when}',
     # widgets.py
     'Proszę czekać…': 'Περιμένετε…',

@@ -556,6 +556,7 @@ MESSAGES: dict = {
     "O programie": "О программе",
     "Kod źródłowy": "Исходный код",
     "Licencje składników": "Лицензии компонентов",
+    "Kontakt": "Контакты",
     "Ostatnie sprawdzenie: {when}": "Последняя проверка: {when}",
     "Zaktualizowano do wersji {version}": "Обновлено до версии {version}",
     "Nie udało się zainstalować aktualizacji": "Не удалось установить обновление",

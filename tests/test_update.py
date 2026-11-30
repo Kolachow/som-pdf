@@ -3,6 +3,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -13,6 +14,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from spinacz.i18n import LANGUAGES  # noqa: E402
 from spinacz.update import authenticode, engine, issig, pending, release, trust, winapi, winhttp  # noqa: E402
 from spinacz.update.release import Release, Version  # noqa: E402
 from update_helpers import Server, Signer, fake_setup, redirect, slow  # noqa: E402
@@ -263,6 +265,25 @@ def test_mutex_matches_installer():
     assert "'{#AppId}-release 1'" in iss and release.HEADER == "SoMPDF-release 1"
 
 
+def test_update_does_not_write_language():
+    """Aktualizacja z programu nie zapisuje języka – 1.3.0 podaje instalatorowi „en” zamiast np. śląskiego."""
+    iss = open(os.path.join(os.path.dirname(DATA), "..", "..", "installer", "SoMPDF.iss"), encoding="utf-8-sig").read()
+    assert "Result := not IsUpdate() and (CompareText(ActiveLanguage(), OfferedLanguage) <> 0);" in iss
+    assert "if WritesAsOriginalUser() or IsUpdate() then\n    Result := False" in iss
+    assert "Result := IsAdminInstallMode() and not IsUpdate();" in iss
+
+
+def test_update_keeps_shortcuts(cfg):
+    """Inno Setup tworzy skróty od nowa (ikona zmienia wtedy miejsce na pulpicie) – każdy ma warunek Check."""
+    iss = open(os.path.join(os.path.dirname(DATA), "..", "..", "installer", "SoMPDF.iss"), encoding="utf-8-sig").read()
+    icons = [x for x in iss.split("[Icons]")[1].split("\n[")[0].splitlines() if x.startswith("Name:")]
+    checks = {re.search(r'Name: "\{(\w+)\}', x).group(1): x.partition("; Check: ")[2] for x in icons}
+    assert checks == {"autoprograms": "CreatesShortcut('{autoprograms}')", "autodesktop": "CreatesDesktopIcon",
+                      "usersendto": "CreatesShortcut('{usersendto}')"}
+    assert "Result := not (IsUpdate() or PointsToProgram(" in iss and "Result := not (IsUpdate() and PointsToProgram(" in iss
+    assert "Result := ParamOn('UPDATE');" in iss and "/UPDATE=1 " in engine.setup_params(cfg, "pl")
+
+
 def test_real_signature_is_recognised_but_not_trusted():
     """Podpis innego wydawcy (np. Pythona) jest ważny, ale nie uprawnia do aktualizacji."""
     exe = os.path.join(sys.base_prefix, "python.exe")
@@ -502,6 +523,8 @@ def test_setup_parameters(cfg):
         fh.write("[install]\nmode=admin\n")
     assert "/ALLUSERS /LANG=de " in engine.setup_params(cfg, "de")
     assert "/LANG=en " in engine.setup_params(cfg, "de /DIR=C:\\")
+    for code in LANGUAGES:
+        assert f" /LANG={code} " in engine.setup_params(cfg, code)
 
 
 def test_launch_refused(cfg, monkeypatch):

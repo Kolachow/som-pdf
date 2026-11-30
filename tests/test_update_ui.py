@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from spinacz import i18n, theme, update_ui  # noqa: E402
+from spinacz import CONTACT_EMAIL, i18n, theme, update_ui  # noqa: E402
 from spinacz.update import controller as uc  # noqa: E402
 from spinacz.update import engine, pending, winapi  # noqa: E402
 from spinacz.update.release import Version  # noqa: E402
@@ -422,6 +422,17 @@ def test_settings_dialog(app, available, settings):
     c._set(uc.OFF)
     assert not d.auto.isEnabled() and not d.check.isEnabled()
     assert d.status.text() == "Aktualizacje działają w podpisanej wersji programu"
+    d.close()
+
+
+def test_author_contact(app, available, monkeypatch):
+    """„O programie” pokazuje adres autora; kliknięcie otwiera program pocztowy."""
+    opened = []
+    monkeypatch.setattr(update_ui, "open_url", opened.append)
+    d = update_ui.SettingsDialog(available, theme.LIGHT)
+    assert d.contact.text() == d.contact.toolTip() == CONTACT_EMAIL == "m.kolasinski@avioair.pl"
+    d.contact.click()
+    assert opened == ["mailto:" + CONTACT_EMAIL]
     d.close()
 
 

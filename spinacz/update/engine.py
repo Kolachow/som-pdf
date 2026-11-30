@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .. import APP_ID, __version__
+from ..i18n import LANGUAGES
 from . import authenticode, issig, pending, release, trust, winapi, winhttp
 from .release import Release, Version
 
@@ -217,7 +218,7 @@ def verify(cfg: Config, version: "Version | str") -> winapi.LockedFile:
 
 def setup_params(cfg: Config, lang: str) -> str:
     mode = "/ALLUSERS" if install_mode(cfg) == "admin" else "/CURRENTUSER"
-    lang = lang if lang.isalpha() and len(lang) == 2 else "en"
+    lang = lang if lang in LANGUAGES else "en"
     return f"/SILENT /NOCANCEL /SP- /NORESTART {mode} /LANG={lang} /UPDATE=1 /RELAUNCH=1"
 
 

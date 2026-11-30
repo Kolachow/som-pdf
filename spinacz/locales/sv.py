@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Fri programvara under licensen {name}',
     'Kod źródłowy': 'Källkod',
     'Licencje składników': 'Komponentlicenser',
+    'Kontakt': 'Kontakt',
     'Ostatnie sprawdzenie: {when}': 'Senaste sökningen: {when}',
     # widgets.py
     'Proszę czekać…': 'Vänta…',

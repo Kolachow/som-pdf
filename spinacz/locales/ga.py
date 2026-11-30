@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Saorbhogearraí faoin gceadúnas {name}',
     'Kod źródłowy': 'Cód foinseach',
     'Licencje składników': 'Ceadúnais na gcomhpháirteanna',
+    'Kontakt': 'Teagmháil',
     'Ostatnie sprawdzenie: {when}': 'An tseiceáil is déanaí: {when}',
     # widgets.py
     'Proszę czekać…': 'Fan, le do thoil…',

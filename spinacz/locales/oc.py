@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Logicial liure jos licéncia {name}',
     'Kod źródłowy': 'Còdi font',
     'Licencje składników': 'Licéncias dels compausants',
+    'Kontakt': 'Contacte',
     'Ostatnie sprawdzenie: {when}': 'Darrièra verificacion\xa0: {when}',
     # widgets.py
     'Proszę czekać…': 'Esperatz…',

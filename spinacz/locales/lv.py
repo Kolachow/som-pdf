@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Brīvā programmatūra ar {name} licenci',
     'Kod źródłowy': 'Pirmkods',
     'Licencje składników': 'Komponentu licences',
+    'Kontakt': 'Saziņa',
     'Ostatnie sprawdzenie: {when}': 'Pēdējā pārbaude: {when}',
     # widgets.py
     'Proszę czekać…': 'Uzgaidiet…',

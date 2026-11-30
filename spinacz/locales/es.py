@@ -556,6 +556,7 @@ MESSAGES: dict = {
     "O programie": "Acerca del programa",
     "Kod źródłowy": "Código fuente",
     "Licencje składników": "Licencias de los componentes",
+    "Kontakt": "Contacto",
     "Ostatnie sprawdzenie: {when}": "Última comprobación: {when}",
     "Zaktualizowano do wersji {version}": "Actualizado a la versión {version}",
     "Nie udało się zainstalować aktualizacji": "No se pudo instalar la actualización",

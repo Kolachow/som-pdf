@@ -6,7 +6,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, __version__, i18n, icons, qtlang
+from . import APP_NAME, CONTACT_EMAIL, __version__, i18n, icons, qtlang
 from .i18n import N_, Retranslator, tr
 from .theme import Theme
 from .update import controller as uc
@@ -312,15 +312,17 @@ class SettingsDialog(QDialog):
         lay.addWidget(lic)
         row = QHBoxLayout()
         row.setSpacing(16)
-        for text, url in ((tr("Kod źródłowy"), REPO_URL),
-                          (tr("Licencje składników"), REPO_URL + "/blob/main/THIRD-PARTY-NOTICES.md")):
-            b = QPushButton(text)
-            b.setObjectName("LinkButton")
-            b.setCursor(Qt.PointingHandCursor)
-            b.setFocusPolicy(Qt.TabFocus)
-            b.setToolTip(url)
-            b.clicked.connect(lambda _=False, url=url: open_url(url))
-            row.addWidget(b)
+        row.addWidget(self._link(tr("Kod źródłowy"), REPO_URL))
+        row.addWidget(self._link(tr("Licencje składników"), REPO_URL + "/blob/main/THIRD-PARTY-NOTICES.md"))
+        row.addStretch(1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        contact = QLabel(tr("Kontakt"))
+        contact.setObjectName("Muted")
+        row.addWidget(contact)
+        self.contact = self._link(CONTACT_EMAIL, "mailto:" + CONTACT_EMAIL)
+        row.addWidget(self.contact)
         row.addStretch(1)
         lay.addLayout(row)
         lay.addSpacing(12)
@@ -336,6 +338,16 @@ class SettingsDialog(QDialog):
         self.setMinimumWidth(500)
         c.changed.connect(self.refresh)
         self.refresh()
+
+    @staticmethod
+    def _link(text: str, url: str) -> QPushButton:
+        b = QPushButton(text)
+        b.setObjectName("LinkButton")
+        b.setCursor(Qt.PointingHandCursor)
+        b.setFocusPolicy(Qt.TabFocus)
+        b.setToolTip(url.removeprefix("mailto:"))
+        b.clicked.connect(lambda _=False: open_url(url))
+        return b
 
     @staticmethod
     def _section(text: str) -> QLabel:

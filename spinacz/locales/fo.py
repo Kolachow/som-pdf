@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Frí ritbúnaður við loyvinum {name}',
     'Kod źródłowy': 'Keldukota',
     'Licencje składników': 'Loyvi hjá pørtum',
+    'Kontakt': 'Samband',
     'Ostatnie sprawdzenie: {when}': 'Seinast kannað: {when}',
     # widgets.py
     'Proszę czekać…': 'Bíða eina løtu…',

@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Laisvoji programinė įranga pagal licenciją {name}',
     'Kod źródłowy': 'Šaltinio kodas',
     'Licencje składników': 'Komponentų licencijos',
+    'Kontakt': 'Kontaktai',
     'Ostatnie sprawdzenie: {when}': 'Paskutinį kartą tikrinta: {when}',
     # widgets.py
     'Proszę czekać…': 'Palaukite…',

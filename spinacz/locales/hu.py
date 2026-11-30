@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Szabad szoftver, licenc: {name}',
     'Kod źródłowy': 'Forráskód',
     'Licencje składników': 'Összetevők licencei',
+    'Kontakt': 'Kapcsolat',
     'Ostatnie sprawdzenie: {when}': 'Utolsó ellenőrzés: {when}',
     # widgets.py
     'Proszę czekać…': 'Kérem, várjon…',

@@ -563,6 +563,7 @@ MESSAGES: dict = {
     "O programie": "Über das Programm",
     "Kod źródłowy": "Quellcode",
     "Licencje składników": "Lizenzen der Komponenten",
+    "Kontakt": "Kontakt",
     "Ostatnie sprawdzenie: {when}": "Letzte Prüfung: {when}",
     "Zaktualizowano do wersji {version}": "Auf Version {version} aktualisiert",
     "Nie udało się zainstalować aktualizacji": "Das Update konnte nicht installiert werden",

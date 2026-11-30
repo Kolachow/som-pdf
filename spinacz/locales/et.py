@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Vaba tarkvara litsentsiga {name}',
     'Kod źródłowy': 'Lähtekood',
     'Licencje składników': 'Komponentide litsentsid',
+    'Kontakt': 'Kontakt',
     'Ostatnie sprawdzenie: {when}': 'Viimati kontrollitud: {when}',
     # widgets.py
     'Proszę czekać…': 'Palun oodake…',

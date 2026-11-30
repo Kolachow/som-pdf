@@ -285,6 +285,7 @@ MESSAGES: dict = {
     'Wolne oprogramowanie na licencji {name}': 'Слободен софтвер под лиценцата {name}',
     'Kod źródłowy': 'Изворен код',
     'Licencje składników': 'Лиценци на компонентите',
+    'Kontakt': 'Контакт',
     'Ostatnie sprawdzenie: {when}': 'Последна проверка: {when}',
     # widgets.py
     'Proszę czekać…': 'Почекајте…',
