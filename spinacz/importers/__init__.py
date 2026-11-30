@@ -34,10 +34,12 @@ class ConvertError(Exception):
 @dataclass(frozen=True)
 class Converted:
     pdf: bytes
-    notes: tuple[str, ...] = ()           # uwagi dla użytkownika (kody, np. „16bit”)
+    notes: tuple[str, ...] = ()           # uwagi dla użytkownika: 16bit | animation | hdr | no_composite
 
 
 _BMP = re.compile(rb"BM.{4}\0\0\0\0", re.S)
+_PCX = re.compile(rb"\x0a[\0\2-\5][\0\1][\1\2\4\x08].{60}\0", re.S)
+_AVIF = re.compile(rb"....ftyp(avif|avis|.{4,60}avif)", re.S)
 
 FORMATS: tuple[Format, ...] = (
     Format("pdf", (".pdf",), lambda h: b"%PDF-" in h[:1024]),
@@ -46,6 +48,10 @@ FORMATS: tuple[Format, ...] = (
     Format("bmp", (".bmp",), lambda h: bool(_BMP.match(h)), "raster"),
     Format("gif", (".gif",), lambda h: h[:6] in (b"GIF87a", b"GIF89a"), "raster"),
     Format("tiff", (".tif", ".tiff"), lambda h: h[:4] in (b"II*\0", b"MM\0*", b"II+\0", b"MM\0+"), "raster"),
+    Format("webp", (".webp",), lambda h: h[:4] == b"RIFF" and h[8:12] == b"WEBP", "raster"),
+    Format("avif", (".avif",), lambda h: bool(_AVIF.match(h)), "raster"),
+    Format("psd", (".psd", ".psb"), lambda h: h[:6] in (b"8BPS\0\1", b"8BPS\0\2"), "raster"),
+    Format("pcx", (".pcx", ".dcx"), lambda h: h[:4] == b"\xb1\x68\xde\x3a" or bool(_PCX.match(h)), "raster"),
 )
 
 BY_ID = {f.id: f for f in FORMATS}

@@ -33,20 +33,39 @@ def _render_check(path: str) -> bool:
     return ok
 
 
-def _image_check(tmp: str) -> bool:
-    """Konwersja zdjęcia w procesie pomocniczym – tak jak przy dodawaniu zdjęć w programie."""
+def _image_check(tmp: str) -> "list[str]":
+    """Zamiana obrazów w procesie pomocniczym – tak jak przy dodawaniu w programie. Zwraca formaty, które zawiodły."""
+    import struct
+
+    import pymupdf as fitz
     from PIL import Image
 
     from . import importers
     from .importers.service import ConvertService
-    p = os.path.join(tmp, "zdjecie.jpg")
-    Image.new("RGB", (60, 40), "white").save(p)
+    color = (200, 30, 40)
+    im = Image.new("RGB", (60, 40), color)
+    for name, kw in (("a.png", {}), ("a.jpg", {"quality": 95}), ("a.bmp", {}), ("a.gif", {}), ("a.tif", {}),
+                     ("a.webp", {"lossless": True}), ("a.avif", {"quality": 95}), ("a.pcx", {})):
+        im.save(os.path.join(tmp, name), **kw)
+    with open(os.path.join(tmp, "a.psd"), "wb") as fh:
+        fh.write(struct.pack(">4sH6xHIIHHIIIH", b"8BPS", 1, 3, 40, 60, 8, 3, 0, 0, 0, 0)
+                 + b"".join(bytes([c]) * 2400 for c in color))
     service = ConvertService()
+    bad = []
     try:
-        done = service.convert(p, importers.detect(p))
-        return done is not None and done.pdf.startswith(b"%PDF")
+        for fmt in importers.FORMATS[1:]:
+            path = os.path.join(tmp, "a" + fmt.exts[0])
+            try:
+                done = service.convert(path, importers.detect(path))
+                with fitz.open("pdf", done.pdf) as doc:
+                    pixel = doc[0].get_pixmap().pixel(20, 20)
+                if any(abs(a - b) > 6 for a, b in zip(pixel, color)):
+                    bad.append(f"{fmt.id} {pixel}")
+            except Exception as exc:
+                bad.append(f"{fmt.id} {exc!r}")
     finally:
         service.kill()
+    return bad
 
 
 def _language_check() -> "list[str]":
@@ -106,11 +125,11 @@ def run_selftest() -> int:
         out.append(f"split: {'OK' if ok2 else 'BŁĄD'}")
         ok3 = _render_check(paths[0])
         out.append(f"render: {'OK' if ok3 else 'BŁĄD'}")
-        ok4 = _image_check(tmp)
-        out.append(f"image: {'OK' if ok4 else 'BŁĄD'}")
+        bad = _image_check(tmp)
+        out.append("image: " + (f"BŁĄD {bad}" if bad else "OK"))
         missing = _language_check()
         out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
-        result = 0 if ok and ok2 and ok3 and ok4 and not missing else 1
+        result = 0 if ok and ok2 and ok3 and not bad and not missing else 1
     except Exception as exc:  # pragma: no cover
         out.append(f"wyjątek: {exc!r}")
         result = 2

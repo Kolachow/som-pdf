@@ -5,11 +5,15 @@ from __future__ import annotations
 import io
 import sys
 
-from . import Converted, Format
+from . import Converted, ConvertError, Format
 
 # Największy dłuższy bok strony powstałej ze zdjęcia (w punktach, A4 = 842).
 PAGE_LONG_SIDE = 842.0
 PAGE_MIN_SIDE = 72.0
+MAX_BYTES = 1_000_000_000              # obraz po rozpakowaniu
+MAX_PAGES = 500
+DPI_DEFAULT = 96.0                     # jak MuPDF, gdy plik nie podaje rozdzielczości
+_PIL_FORMATS = {"pcx": ("PCX", "DCX"), "webp": ("WEBP",), "avif": ("AVIF",)}
 _JPEG_ROT = {3: 180, 6: 270, 8: 90}   # orientacja EXIF -> obrót przy wstawianiu (bez ponownej kompresji)
 
 
@@ -72,6 +76,15 @@ def _prepared(path: str) -> "tuple[bytes, str] | None":
         return None
 
 
+def _animated_gif(path: str) -> bool:
+    try:
+        from PIL import Image
+        with Image.open(path, formats=("GIF",)) as im:
+            return getattr(im, "n_frames", 1) > 1
+    except Exception:
+        return False
+
+
 def _jpeg_rotation(path: str) -> "int | None":
     try:
         from PIL import Image
@@ -83,11 +96,90 @@ def _jpeg_rotation(path: str) -> "int | None":
     return None
 
 
+def check_size(width: int, height: int, size: int) -> None:
+    if width > 65500 or height > 65500 or size > MAX_BYTES:
+        raise ConvertError("too_big", f"{width}×{height}")
+
+
+def _add_page(out, im, dpi: "float | None", alpha=None, icc: "bytes | None" = None, lossy: bool = False) -> None:
+    """Strona z obrazem Pillow. Bezstratnie; obraz, który był już skompresowany stratnie – JPEG (inaczej rósłby
+    kilkanaście razy)."""
+    from PIL import Image
+    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+        im = im.convert("RGBA")
+        alpha = im.getchannel("A")
+        im = im.convert("RGB")
+    if alpha is not None and alpha.getextrema() == (255, 255):
+        alpha = None
+    if im.mode not in ("1", "L", "P", "RGB", "CMYK"):
+        im = im.convert("RGB")
+    kw = {"icc_profile": icc} if icc else {}
+    buf = io.BytesIO()
+    if im.mode == "CMYK":
+        im.save(buf, "TIFF", compression="tiff_lzw", **kw)
+    elif lossy and im.mode in ("L", "RGB") and im.width * im.height > 250_000:
+        im.save(buf, "JPEG", quality=95, subsampling=0, **kw)
+    else:
+        im.save(buf, "PNG", **kw)
+    if not dpi or not 10 <= dpi <= 10000:
+        dpi = DPI_DEFAULT
+    w, h = page_size(im.width * 72 / dpi, im.height * 72 / dpi)
+    page = out.new_page(width=w, height=h)
+    mask = None
+    if alpha is not None:
+        m = io.BytesIO()
+        alpha.convert("L").save(m, "PNG")
+        mask = m.getvalue()
+    page.insert_image(page.rect, stream=buf.getvalue(), mask=mask)
+
+
+def _pillow(out, path: str, fmt: Format) -> list[str]:
+    from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = None                          # własny limit: check_size
+    notes: list[str] = []
+    with open(path, "rb") as fh:
+        head = fh.read(65536)
+    with Image.open(path, formats=_PIL_FORMATS[fmt.id]) as im:
+        frames = getattr(im, "n_frames", 1)
+        if fmt.id == "pcx":
+            if frames > MAX_PAGES:
+                raise ConvertError("too_many", str(frames))
+        elif frames > 1:
+            notes.append("animation")
+            frames = 1
+        if fmt.id == "avif":
+            i = head.find(b"colrnclx")
+            if i >= 0 and head[i + 10:i + 12] in (b"\0\x10", b"\0\x12"):            # PQ, HLG
+                notes.append("hdr")
+        for k in range(frames):
+            im.seek(k)
+            check_size(im.width, im.height, im.width * im.height * len(im.getbands()))
+            dpi = im.info.get("dpi")
+            x = dpi[0] if dpi else None
+            if fmt.id == "pcx" and x in (im.width, im.height):
+                x = None                                   # stare programy wpisywały tu rozmiar ekranu
+            icc = im.info.get("icc_profile")
+            page = im.copy() if fmt.id == "pcx" else ImageOps.exif_transpose(im)
+            lossy = fmt.id == "avif" or (fmt.id == "webp" and b"VP8L" not in head[:4096])
+            _add_page(out, page, x, icc=icc, lossy=lossy)
+    return notes
+
+
+def _psd(out, path: str) -> list[str]:
+    from . import psd
+    p = psd.read(path, check_size)
+    _add_page(out, p.image, p.dpi, p.alpha, p.icc)
+    return p.notes
+
+
 def convert(path: str, fmt: "Format | None" = None) -> Converted:
     """Zamienia obraz (także wielostronicowy TIFF) na PDF w pamięci."""
     import pymupdf as fitz
     out = fitz.open()
     try:
+        if fmt is not None and (fmt.id == "psd" or fmt.id in _PIL_FORMATS):
+            notes = _psd(out, path) if fmt.id == "psd" else _pillow(out, path, fmt)
+            return Converted(out.tobytes(garbage=3, deflate=True), tuple(notes))
         rot = _jpeg_rotation(path)
         if rot is not None:
             # zdjęcie z telefonu: oryginalne bajty JPEG + obrót w PDF (bez utraty jakości)
@@ -110,6 +202,6 @@ def convert(path: str, fmt: "Format | None" = None) -> Converted:
                         w, h = page_size(r.width, r.height)
                         page = out.new_page(width=w, height=h)
                         page.show_pdf_page(page.rect, src, i)
-        return Converted(out.tobytes(garbage=3, deflate=True))
+        return Converted(out.tobytes(garbage=3, deflate=True), ("animation",) if _animated_gif(path) else ())
     finally:
         out.close()

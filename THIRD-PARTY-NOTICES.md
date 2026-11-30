@@ -7,7 +7,8 @@ The Windows builds contain the components below, each under its own licence.
 |---|---|---|
 | PyMuPDF / MuPDF (PDF engine), © Artifex Software, Inc. | AGPL-3.0 | https://github.com/pymupdf/PyMuPDF, https://mupdf.com |
 | Qt 6 and Qt for Python (PySide6, shiboken6), © The Qt Company Ltd. and other contributors | LGPL-3.0 ([LGPL-3.0](licenses/LGPL-3.0.txt), [GPL-3.0](licenses/GPL-3.0.txt)) | https://code.qt.io, https://pypi.org/project/PySide6-Essentials/ |
-| Pillow (image import) and the libraries bundled with it | MIT-CMU and others ([Pillow](licenses/Pillow.txt)) | https://github.com/python-pillow/Pillow |
+| Pillow (image import) and the libraries bundled with it: libjpeg-turbo, libtiff, OpenJPEG, Little CMS, libwebp, libavif, dav1d and others | MIT-CMU and others ([Pillow](licenses/Pillow.txt)) | https://github.com/python-pillow/Pillow |
+| libaom (AV1 codec inside Pillow), © Alliance for Open Media | BSD-2-Clause and the [AOM Patent License 1.0](https://aomedia.org/license/patent-license/) ([AOM](licenses/AOM.txt)) | https://aomedia.googlesource.com/aom/ |
 | Python, © Python Software Foundation | PSF-2.0 ([Python](licenses/Python.txt)) | https://www.python.org |
 | Tcl/Tk (start-up picture of the portable version) | BSD-style (included in [Python](licenses/Python.txt)) | https://www.tcl-lang.org |
 | PyInstaller boot loader | GPL-2.0 with the boot loader exception | https://github.com/pyinstaller/pyinstaller |

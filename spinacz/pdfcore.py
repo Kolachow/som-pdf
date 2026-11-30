@@ -17,7 +17,7 @@ from typing import Callable, Iterable, Sequence
 
 from . import APP_ID, APP_NAME, i18n, importers
 from .i18n import N_, tr
-from .importers import IMAGE_EXTS, PDF_EXTS, ConvertError, Format
+from .importers import IMAGE_EXTS, PDF_EXTS, Converted, ConvertError, Format
 
 
 def load_pymupdf():
@@ -95,6 +95,8 @@ class SourceDoc:
     data: "bytes | None" = None        # zawartość PDF w pamięci (dla procesu renderującego)
     password: "str | None" = None
     mtime_ns: int = 0
+    fmt: str = "pdf"                   # format pliku (importers.FORMATS)
+    notes: tuple[str, ...] = ()        # uwagi z zamiany na PDF (klucze NOTE_TEXTS)
 
     @property
     def stem(self) -> str:
@@ -151,7 +153,22 @@ def expand_paths(paths: Iterable[str]) -> list[str]:
 _CONVERT_ERRORS = {
     "damaged": N_("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format."),
     "crashed": N_("Nie udało się przetworzyć obrazu „{name}”."),
+    "unsupported": N_("„{name}”: ta odmiana formatu nie jest obsługiwana."),
+    "too_big": N_("„{name}”: plik jest zbyt duży, żeby zamienić go na PDF."),
+    "timeout": N_("„{name}”: zamiana na PDF trwała zbyt długo i została przerwana."),
 }
+_CONVERT_ERRORS["too_many"] = _CONVERT_ERRORS["memory"] = _CONVERT_ERRORS["too_big"]
+
+NOTE_TEXTS = {
+    "16bit": N_("Obraz 16-bitowy zapisano z 8 bitami na kolor."),
+    "animation": N_("Dodano tylko pierwszą klatkę animacji."),
+    "hdr": N_("Obraz HDR – kolory mogą wyglądać inaczej."),
+    "no_composite": N_("Plik zapisano bez podglądu złożonych warstw – strona może być pusta."),
+}
+
+
+def note_text(code: str) -> str:
+    return tr(NOTE_TEXTS[code])
 
 
 def can_open(path: str) -> bool:
@@ -170,7 +187,7 @@ def convert_error(exc: ConvertError, name: str) -> PdfError:
 
 
 def open_source(path: str, color_index: int, password_cb: "PasswordCallback | None" = None,
-                prepared: "bytes | None" = None, fmt: "Format | None" = None) -> SourceDoc:
+                prepared: "Converted | None" = None, fmt: "Format | None" = None) -> SourceDoc:
     """Otwiera plik PDF lub plik zamieniany na PDF. Rzuca PdfError z komunikatem w bieżącym języku.
     `prepared` – wynik zamiany (ConvertService), żeby nie robić jej tutaj; `fmt` – rozpoznany już format."""
     path = os.path.abspath(path)
@@ -194,10 +211,12 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
     is_image = fmt is not None and fmt.id != "pdf"
     in_memory = True
     data: "bytes | None" = None
+    notes: tuple[str, ...] = ()
     with FITZ_LOCK:
         try:
             if is_image:
-                doc = fitz.open("pdf", prepared if prepared is not None else importers.convert(path, fmt).pdf)
+                converted = prepared or importers.convert(path, fmt)
+                doc, notes = fitz.open("pdf", converted.pdf), converted.notes
             elif size <= IN_MEMORY_LIMIT:
                 with open(path, "rb") as fh:
                     data = fh.read()
@@ -251,6 +270,7 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
         sid=next(_sid_counter), path=path, name=name, doc=doc, page_count=count,
         page_sizes=sizes, color_index=color_index, file_size=size, is_image=is_image,
         in_memory=in_memory, data=data, password=password, mtime_ns=mtime,
+        fmt=fmt.id if fmt else "pdf", notes=tuple(n for n in notes if n in NOTE_TEXTS),
     )
 
 

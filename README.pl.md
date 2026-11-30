@@ -10,7 +10,7 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 
 ## Co potrafi
 
-- **Dodawanie plików** – PDF oraz zdjęcia (JPG, PNG, TIFF, BMP, GIF): przycisk *Dodaj pliki*, `Ctrl+O`
+- **Dodawanie plików** – PDF oraz obrazy (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX): przycisk *Dodaj pliki*, `Ctrl+O`
   albo przeciągnięcie plików (lub całego folderu) na okno. Pliki zabezpieczone hasłem – program zapyta o hasło.
 - **Wybór stron z plików** – lewy panel pokazuje strony zaznaczonego pliku. Zaznacz je myszą (Ctrl/Shift, ramka)
   albo wpisz zakres, np. `1-3, 7`, i naciśnij Enter. Zielony znaczek ✓ oznacza strony, które już są w dokumencie.

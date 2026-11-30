@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGraphicsOpacityEffec
 from . import icons
 from .grid import MIME_SRC, supported_paths
 from .i18n import Lazy, N_, Retranslator, keys, ntr, tr, upper
-from .pdfcore import SourceDoc, human_size
+from .pdfcore import SourceDoc, human_size, note_text
 from .render import RenderService
 from .theme import Theme, source_color
 
@@ -431,7 +431,7 @@ class FileCard(QFrame):
         self.pill.setToolTip(tr("Stron tego pliku w nowym dokumencie: {n}", n=self.used))
         self._elide()
         self._update_buttons()
-        self.setToolTip(self.src.path)
+        self.setToolTip("\n".join([self.src.path, *(note_text(c) for c in self.src.notes)]))
 
     def _elide(self) -> None:
         reserve = 2 * 30 if self.hovered else (self.pill.sizeHint().width() + 6 if self.used else 0)

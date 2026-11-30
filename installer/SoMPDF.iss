@@ -219,6 +219,12 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command";
 #emit Ext("gif")
 #emit Ext("tif")
 #emit Ext("tiff")
+#emit Ext("webp")
+#emit Ext("avif")
+#emit Ext("psd")
+#emit Ext("psb")
+#emit Ext("pcx")
+#emit Ext("dcx")
 #endif
 
 [Run]

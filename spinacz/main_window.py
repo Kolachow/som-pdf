@@ -1024,7 +1024,8 @@ class MainWindow(QMainWindow):
         if self._busy:
             return
         start = self.settings.value("lastDir", os.path.join(os.path.expanduser("~"), "Documents"))
-        paths, _ = QFileDialog.getOpenFileNames(self, tr("Dodaj pliki"), start, _file_filter())
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Dodaj pliki"), start, _file_filter(),
+                                                options=QFileDialog.HideNameFilterDetails)
         if paths:
             self.settings.setValue("lastDir", os.path.dirname(paths[0]))
             self.add_files(paths)
@@ -1174,7 +1175,13 @@ class MainWindow(QMainWindow):
                           "Dodano {n} pliki ({pages}) – wybierz strony w panelu „{panel}”",
                           "Dodano {n} plików ({pages}) – wybierz strony w panelu „{panel}”",
                           pages=pages, panel=tr("Pliki"))
-            self._undo_toast(msg, "ok")
+            noted = [s for s in new_sources if s.notes]
+            if len(noted) == 1:
+                name = f"{noted[0].name}: " if len(new_sources) > 1 else ""
+                msg += "".join(f"\n{name}{pdfcore.note_text(c)}" for c in noted[0].notes)
+            elif noted:
+                msg += "\n" + tr("Uwagi do plików pokażą się po wskazaniu pliku na liście.")
+            self._undo_toast(msg, *(("warn", 10000) if noted else ("ok",)))
         elif new_pages:
             n = len(new_pages)
             self._undo_toast(ntr(n, "Dodano {n} stronę", "Dodano {n} strony", "Dodano {n} stron"), "ok")
@@ -1185,17 +1192,16 @@ class MainWindow(QMainWindow):
         elif self._cancel.is_set() and not errors:
             self.toast.show_message(self.theme, tr("Anulowano."), "info")
 
-    def _convert(self, path: str, fmt) -> "bytes | None":
+    def _convert(self, path: str, fmt):
         """Zamienia plik na PDF w osobnym procesie, pozwalając oknu się odświeżać i przerwać pracę.
         None = to PDF albo proces pomocniczy niedostępny (zamiana odbędzie się na miejscu)."""
         if fmt is None or fmt.id == "pdf" or not pdfcore.can_open(path):
             return None
         try:
-            done = self._converter.convert(path, fmt, lambda: QApplication.processEvents(QEventLoop.AllEvents, 30),
+            return self._converter.convert(path, fmt, lambda: QApplication.processEvents(QEventLoop.AllEvents, 30),
                                            self._cancel.is_set)
         except ConvertError as exc:
             raise pdfcore.convert_error(exc, os.path.basename(path))
-        return done.pdf if done is not None else None
 
     def _gc_sources(self) -> None:
         """Zamyka pliki, do których nie odwołuje się już ani dokument, ani historia cofania."""
@@ -1443,7 +1449,7 @@ class MainWindow(QMainWindow):
     def select_all_comp(self) -> None:
         self.comp_grid.selectAll()
 
-    def _undo_toast(self, text: str, kind: str = "info") -> None:
+    def _undo_toast(self, text: str, kind: str = "info", timeout: int = 5000) -> None:
         """Powiadomienie z przyciskiem „Cofnij”, który cofa dokładnie tę operację."""
         idx = self.ws.undo.index()
         self._toast_undo_index = idx
@@ -1452,7 +1458,7 @@ class MainWindow(QMainWindow):
             if self.ws.undo.index() == idx:
                 self.ws.undo.undo()
 
-        self.toast.show_message(self.theme, text, kind, tr("Cofnij"), undo)
+        self.toast.show_message(self.theme, text, kind, tr("Cofnij"), undo, timeout)
 
     def delete_selected(self) -> None:
         if self._busy:

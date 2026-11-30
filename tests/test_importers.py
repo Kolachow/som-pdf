@@ -232,3 +232,43 @@ def test_broken_and_missing_files_in_window(win, tmp_path):
     assert len(win.ws.order) == 1 and len(win.warnings) == 1
     for part in ("zly.png", "jest uszkodzonym obrazem", "jest pusty", "Nie znaleziono pliku"):
         assert part in win.warnings[0]
+
+
+def test_notes_in_window(win, tmp_path):
+    frames = [Image.new("RGB", (60, 40), c) for c in ((200, 30, 40), (0, 0, 255))]
+    frames[0].save(tmp_path / "a.gif", save_all=True, append_images=frames[1:])
+    frames[0].save(tmp_path / "b.webp", save_all=True, append_images=frames[1:])
+    win.add_files([str(tmp_path / "a.gif")])
+    assert "Dodano tylko pierwszą klatkę animacji." in win.toast.text.text() and win.toast._kind == "warn"
+    win.add_files([str(tmp_path / "b.webp"), image(tmp_path / "c.png")])
+    assert win.toast.text.text().endswith("\nb.webp: Dodano tylko pierwszą klatkę animacji.")
+    tips = [win.file_list.itemWidget(win.file_list.item(i)).toolTip() for i in range(win.file_list.count())]
+    assert ["klatkę" in t for t in tips] == [True, True, False]
+    frames[0].save(tmp_path / "e.webp", save_all=True, append_images=frames[1:])
+    frames[0].save(tmp_path / "f.gif", save_all=True, append_images=frames[1:])
+    win.add_files([str(tmp_path / "e.webp"), str(tmp_path / "f.gif")])
+    assert "Uwagi do plików" in win.toast.text.text() and "klatkę" not in win.toast.text.text()
+    win.add_files([image(tmp_path / "d.png")])
+    assert win.toast._kind == "ok" and "\n" not in win.toast.text.text()
+
+
+def test_every_error_and_note_has_text():
+    src = "".join(open(os.path.join(ROOT, "spinacz", "importers", n), encoding="utf-8").read()
+                  for n in os.listdir(os.path.join(ROOT, "spinacz", "importers")) if n.endswith(".py"))
+    import re
+    for code in re.findall(r'ConvertError\("(\w+)"', src):
+        assert pdfcore.convert_error(ConvertError(code), "a.psd").args[0]
+        assert code == "damaged" or code in pdfcore._CONVERT_ERRORS, code
+    for code in re.findall(r'notes\.append\("(\w+)"', src):
+        assert pdfcore.note_text(code)
+
+
+def test_file_dialog_filter(win, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    seen = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames",
+                        lambda *a, **k: (seen.append((a, k)), ([image(tmp_path / "a.pcx")], ""))[1])
+    win.open_files()
+    (a, k), = seen
+    assert all(p in a[3] for p in ("*.webp", "*.avif", "*.psd", "*.pcx")) and k["options"] == QFileDialog.HideNameFilterDetails
+    assert len(win.ws.order) == 1

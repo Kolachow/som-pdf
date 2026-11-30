@@ -57,8 +57,7 @@ EXCLUDES = [
     "ssl", "_ssl", "_hashlib",
     "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf", "PySide6.QtOpenGL",
     "PySide6.QtDBus", "PySide6.QtSql", "PySide6.QtTest",
-    "PIL.AvifImagePlugin", "PIL._avif", "PIL.WebPImagePlugin", "PIL._webp", "PIL.ImageTk", "PIL._imagingtk",
-    "PIL.ImageQt",
+    "PIL.ImageTk", "PIL._imagingtk", "PIL.ImageQt",
 ]
 DROP = ["opengl32sw.dll", "qt6network.dll", "qtuiotouchplugin.dll", "qdirect2d.dll", "qminimal.dll",
         "qmodernwindowsstyle.dll", "qwebp.dll", "qtiff.dll", "qicns.dll", "qtga.dll", "qwbmp.dll",
@@ -68,7 +67,7 @@ DROP = ["opengl32sw.dll", "qt6network.dll", "qtuiotouchplugin.dll", "qdirect2d.d
 QT_LANGS = [code for code in i18n.LANGUAGES if code != "en"]
 KEEP_QM = [f"{prefix}_{code}.qm" for prefix in ("qtbase", "qt") for code in QT_LANGS]
 # moduły ładowane dopiero w trakcie działania (PyInstaller nie widzi ich w imporcie z run.py)
-HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
+HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.importers.raster", "spinacz.importers.worker", "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
                   "spinacz.update_ui", "spinacz.update.controller", "spinacz.update.engine",
                   *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES
                     if code != i18n.SOURCE and code not in languages.TRANSLITERATED)]
