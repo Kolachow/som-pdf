@@ -878,6 +878,139 @@ def _copy_catalog_extras(out: fitz.Document, items: Sequence[PageItem], sources:
                 _log(f"embfile: {exc!r}")
 
 
+# klucze strony, których insert_pdf nie kopiuje: grupa przezroczystości (bez niej mieszanie kolorów – np. CMYK – wychodzi
+# inaczej), kolejność pól, przejście i czas pokazu, skale pomiarowe
+_PAGE_KEYS = ("Group", "Tabs", "Trans", "Dur", "VP")
+
+
+def _pdf(doc: fitz.Document):
+    return fitz.mupdf.pdf_document_from_fz_document(doc)
+
+
+def _copy_page_keys(out: fitz.Document, start: int, src: SourceDoc, pages: Sequence[int], graft) -> None:
+    """Dopisuje stronom wstawionym od numeru start to, co pominęło insert_pdf (ta sama mapa przeszczepów)."""
+    mu = fitz.mupdf
+    dst_pdf, src_pdf = _pdf(out), _pdf(src.doc)
+    for k, pno in enumerate(pages):
+        try:
+            old = mu.pdf_lookup_page_obj(src_pdf, pno)
+            for key in _PAGE_KEYS:
+                value = mu.pdf_dict_gets(old, key)
+                if not mu.pdf_is_null(value):
+                    new = mu.pdf_lookup_page_obj(dst_pdf, start + k)
+                    mu.pdf_dict_puts(new, key, mu.pdf_graft_mapped_object(graft, value))
+        except Exception as exc:
+            _log(f"page keys {src.name}: {exc!r}")
+
+
+class _Layers:
+    """Ustawienia warstw (OCProperties) wyniku. Bez nich warstwy ukryte w pliku źródłowym byłyby widoczne."""
+
+    def __init__(self, out: fitz.Document) -> None:
+        self.out = out
+        self.groups: list = []                   # warstwy w wyniku
+        self.off: list = []                      # … ukryte domyślnie
+        self.locked: list = []
+        self.order: list[tuple[str, list]] = []  # (nazwa pliku, drzewo)
+        self.radio: list[list] = []              # grupy wykluczające się
+        self.auto: list[tuple] = []              # (zdarzenie, kategorie, warstwy)
+
+    def collect(self, src: SourceDoc, graft) -> None:
+        """Warstwy użyte na skopiowanych stronach; wywołać, zanim zamknie się mapa przeszczepów."""
+        mu = fitz.mupdf
+        src_pdf, dst_pdf = _pdf(src.doc), _pdf(self.out)
+        props = mu.pdf_dict_getp(mu.pdf_trailer(src_pdf), "Root/OCProperties")
+        ocgs = mu.pdf_dict_gets(props, "OCGs")
+        used: dict[int, object] = {}
+        for i in range(mu.pdf_array_len(ocgs)):
+            old = mu.pdf_array_get(ocgs, i)
+            if not mu.pdf_is_indirect(old) or not mu.pdf_is_dict(old):
+                continue
+            size = mu.pdf_xref_len(dst_pdf)
+            new = mu.pdf_graft_mapped_object(graft, old)
+            if mu.pdf_to_num(new) < size:        # była już w wyniku = użyta na którejś ze stron
+                used[mu.pdf_to_num(old)] = new
+        if not used:
+            return
+        config = mu.pdf_dict_gets(props, "D")
+
+        def members(array) -> list:
+            found = (mu.pdf_array_get(array, i) for i in range(mu.pdf_array_len(array)))
+            return [used[mu.pdf_to_num(o)] for o in found if mu.pdf_to_num(o) in used]
+
+        def tree(array, depth: int = 0) -> list:
+            found: list = []
+            for i in range(mu.pdf_array_len(array) if depth < 32 else 0):
+                o = mu.pdf_array_get(array, i)
+                if mu.pdf_is_array(o):
+                    sub = tree(o, depth + 1)
+                    if any(not isinstance(x, str) for x in sub):
+                        found.append(sub)
+                elif mu.pdf_is_string(o):
+                    found.append(mu.pdf_to_text_string(o))
+                elif mu.pdf_to_num(o) in used:
+                    found.append(used[mu.pdf_to_num(o)])
+            return found
+
+        base = mu.pdf_to_name(mu.pdf_dict_gets(config, "BaseState"))
+        on = {mu.pdf_to_num(o) for o in members(mu.pdf_dict_gets(config, "ON"))}
+        off = {mu.pdf_to_num(o) for o in members(mu.pdf_dict_gets(config, "OFF"))}
+        for new in used.values():
+            num = mu.pdf_to_num(new)
+            self.groups.append(new)
+            if num in off or (base == "OFF" and num not in on):
+                self.off.append(new)
+        self.locked += members(mu.pdf_dict_gets(config, "Locked"))
+        self.order.append((src.name, tree(mu.pdf_dict_gets(config, "Order"))))
+        radio = mu.pdf_dict_gets(config, "RBGroups")
+        self.radio += filter(None, (members(mu.pdf_array_get(radio, i)) for i in range(mu.pdf_array_len(radio))))
+        auto = mu.pdf_dict_gets(config, "AS")
+        for i in range(mu.pdf_array_len(auto)):
+            entry = mu.pdf_array_get(auto, i)
+            names = mu.pdf_dict_gets(entry, "Category")
+            self.auto.append((mu.pdf_to_name(mu.pdf_dict_gets(entry, "Event")),
+                              [mu.pdf_to_name(mu.pdf_array_get(names, k)) for k in range(mu.pdf_array_len(names))],
+                              members(mu.pdf_dict_gets(entry, "OCGs"))))
+
+    def write(self) -> None:
+        if not self.groups:
+            return
+        mu = fitz.mupdf
+        pdf = _pdf(self.out)
+
+        def array(values: Sequence):
+            obj = mu.pdf_new_array(pdf, max(1, len(values)))
+            for o in values:
+                mu.pdf_array_push(obj, array(o) if isinstance(o, list)
+                                  else mu.pdf_new_text_string(o) if isinstance(o, str) else o)
+            return obj
+
+        off = {mu.pdf_to_num(o) for o in self.off}
+        trees = [(name, t) for name, t in self.order if t]
+        config = mu.pdf_new_dict(pdf, 6)
+        mu.pdf_dict_puts(config, "ON", array([o for o in self.groups if mu.pdf_to_num(o) not in off]))
+        mu.pdf_dict_puts(config, "OFF", array(self.off))
+        mu.pdf_dict_puts(config, "Order", array(trees[0][1] if len(trees) == 1 else [[n, *t] for n, t in trees]))
+        if self.locked:
+            mu.pdf_dict_puts(config, "Locked", array(self.locked))
+        if self.radio:
+            mu.pdf_dict_puts(config, "RBGroups", array(self.radio))
+        entries = []
+        for event, names, members in self.auto:
+            if members:
+                entry = mu.pdf_new_dict(pdf, 3)
+                mu.pdf_dict_puts(entry, "Event", mu.pdf_new_name(event))
+                mu.pdf_dict_puts(entry, "Category", array([mu.pdf_new_name(n) for n in names]))
+                mu.pdf_dict_puts(entry, "OCGs", array(members))
+                entries.append(entry)
+        if entries:
+            mu.pdf_dict_puts(config, "AS", array(entries))
+        props = mu.pdf_new_dict(pdf, 2)
+        mu.pdf_dict_puts(props, "OCGs", array(self.groups))
+        mu.pdf_dict_puts(props, "D", config)
+        mu.pdf_dict_puts(mu.pdf_dict_gets(mu.pdf_trailer(pdf), "Root"), "OCProperties", props)
+
+
 def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                    progress: "ProgressCallback | None" = None,
                    cancelled: "Callable[[], bool] | None" = None,
@@ -900,6 +1033,7 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
         next_same[i] = last_seen.get(sid)
         last_seen[sid] = i
     epoch_pages: dict[int, set[int]] = {}
+    layers = _Layers(out)
     own_cache: dict[tuple[int, int], bool] = {}
 
     def needs_own_copy(src: SourceDoc, pno: int) -> bool:
@@ -931,14 +1065,15 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                 if cancelled and cancelled():
                     raise Cancelled()
                 part = run[k:k + INSERT_CHUNK]
-                last_part = k + INSERT_CHUNK >= len(run)
                 start_count = out.page_count
                 try:
                     out.insert_pdf(src.doc, from_page=part[0].page, to_page=part[-1].page,
-                                   links=False, annots=True, final=1 if (final and last_part) else 0)
+                                   links=False, annots=True, final=0)
                 except RuntimeError as exc:
                     _log(f"insert_pdf {src.name}: {exc!r}")
                     raise PdfError(tr("Nie udało się skopiować stron z „{name}”.", name=src.name))
+                graft = out.Graftmaps[src.doc._graft_id].this
+                _copy_page_keys(out, start_count, src, [it.page for it in part], graft)
                 rot = run[0].rotation
                 if rot:
                     for pno in range(start_count, out.page_count):
@@ -947,8 +1082,18 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                 done += len(part)
                 if progress:
                     progress(done, total)
+            if final:
+                try:
+                    layers.collect(src, out.Graftmaps[src.doc._graft_id].this)
+                except Exception as exc:
+                    _log(f"layers {src.name}: {exc!r}")
+                out.Graftmaps[src.doc._graft_id] = None
         if cancelled and cancelled():
             raise Cancelled()
+        try:
+            layers.write()
+        except Exception as exc:
+            _log(f"layers: {exc!r}")
         _copy_links(out, items, sources)
         _copy_outline(out, items, sources)
         _copy_catalog_extras(out, items, sources, attach_sids)
