@@ -29,7 +29,8 @@ connection is the optional check for a new version (GitHub; version number and t
 | `SoMPDF-Setup-x.y.z.exe` | installer (starts in about half a second, Start menu, “Send to”, “Open with”) |
 | `SoMPDF-Portable-x.y.z.exe` | one file, no installation (starts in about 3 seconds) |
 
-Both files are digitally signed (“Open Source Developer Mariusz Kolasiński”).
+Both files are digitally signed (“Open Source Developer Mariusz Kolasiński”), and so is every library inside them – by
+its author or, where the author does not sign it (PyMuPDF, Pillow), by the publisher of SoM PDF.
 
 ## Updates
 

@@ -3,7 +3,8 @@
 Użycie:  .venv\\Scripts\\python.exe build_exe.py [--sign] [--no-installer | --installer-only | --test-installer [/D…]]
          (--sign: podpis cyfrowy programu, wersji przenośnej, deinstalatora i instalatora certyfikatem wydawcy
           z spinacz/update/trust.py – signtool z Windows SDK, certyfikat w magazynie użytkownika Windows,
-          np. Certum SimplySign Desktop po zalogowaniu; w kopii bez podpisu aktualizacje są wyłączone)
+          np. Certum SimplySign Desktop po zalogowaniu; w kopii bez podpisu aktualizacje są wyłączone;
+          podpis dostają też biblioteki, których autorzy nie podpisują – SIGN_PACKAGES – w obu wersjach)
          (--installer-only: tylko nowy instalator z gotowego dist\\SoMPDF – po zmianach w installer\\SoMPDF.iss;
           wersja programu w dist musi się zgadzać z __version__;
           --test-installer: kopia testowa dist\\SoMPDF-Setup-TEST.exe – jej instalator nie dotyka prawdziwej
@@ -28,7 +29,10 @@ Instalator buduje Inno Setup 6 (ISCC.exe) ze skryptu installer\\SoMPDF.iss.
 """
 from __future__ import annotations
 
+import base64
 import glob
+import hashlib
+import importlib.metadata
 import io
 import os
 import shutil
@@ -69,6 +73,11 @@ HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.main_window", "spinacz.splash",
                   *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES if code != i18n.SOURCE)]
 # licencje dołączane do programu (obie wersje)
 LICENSE_FILES = [("LICENSE", "."), ("THIRD-PARTY-NOTICES.md", "."), ("licenses/*", "licenses")]
+
+# Biblioteki bez podpisu autora: w wydaniu dostają podpis wydawcy (Smart App Control blokuje niepodpisane). Tylko te
+# pakiety – każda inna niepodpisana biblioteka zatrzymuje budowanie. Pozostałe mają podpisy swoich autorów.
+SIGN_PACKAGES = {"PIL": "Pillow", "pymupdf": "PyMuPDF"}          # folder -> nazwa pakietu
+LIBRARY_EXT = (".dll", ".pyd", ".exe")
 
 # Inno Setup 6 – zmienna ISCC, PATH albo typowe miejsca instalacji
 ISCC_CANDIDATES = [
@@ -245,7 +254,7 @@ def make_wizard_images(out_dir: str) -> dict[str, str]:
 # PyInstaller
 # --------------------------------------------------------------------------
 
-def make_spec(path: str, ico: str, ver: str, splash: str, onedir_splash: bool = False) -> None:
+def make_spec(path: str, ico: str, ver: str, splash: str, onedir_splash: bool = False, signed: bool = False) -> None:
     # (tylko do pomiarów: --onedir-splash dodaje ekran bootloadera także do wersji folderowej)
     od_splash, od_bins = ("splash, ", "splash.binaries, ") if onedir_splash else ("", "")
     spec = f'''# -*- mode: python ; coding: utf-8 -*-
@@ -280,6 +289,13 @@ def _keep(entry):
 
 a.binaries = [e for e in a.binaries if _keep(e)]
 a.datas = [e for e in a.datas if _keep(e)]
+
+if {signed!r}:
+    # podpis przed spakowaniem, żeby obie wersje zawierały te same podpisane pliki
+    import sys
+    sys.path.insert(0, {ROOT!r})
+    import build_exe
+    a.binaries = build_exe.sign_libraries(a.binaries, {os.path.join(ROOT, "build", "signed")!r})
 
 pyz = PYZ(a.pure)
 
@@ -364,6 +380,103 @@ def sign(*paths: str) -> None:
         raise SystemExit(f"signtool zakończył się błędem ({r.returncode}). Zaloguj się w SimplySign Desktop.")
     for p in paths:
         check_signed(p)
+
+
+def has_signature(path: str) -> bool:
+    """Czy plik PE ma osadzony podpis (tablica certyfikatów niepusta) – nie mówi, czy podpis jest ważny."""
+    with open(path, "rb") as fh:
+        head = fh.read(0x40)
+        if head[:2] != b"MZ":
+            raise ValueError(f"to nie jest plik PE: {path}")
+        fh.seek(struct.unpack_from("<I", head, 0x3C)[0])
+        pe = fh.read(24 + 112 + 5 * 8)
+    if pe[:4] != b"PE\0\0":
+        raise ValueError(f"to nie jest plik PE: {path}")
+    tables = 24 + (112 if struct.unpack_from("<H", pe, 24)[0] == 0x20B else 96)
+    return struct.unpack_from("<II", pe, tables + 4 * 8)[1] != 0           # IMAGE_DIRECTORY_ENTRY_SECURITY
+
+
+def signature_is_valid(path: str) -> bool:
+    """Ważny podpis dowolnego wydawcy (autora biblioteki)."""
+    from spinacz.update import authenticode, winapi
+    with winapi.LockedFile(path) as f:
+        return authenticode.signer(f) is not None
+
+
+def package_hash(package: str, path: str) -> str:
+    """SHA-256 pliku zapisany w pakiecie (RECORD); pusty, gdy plik do niego nie należy."""
+    for f in importlib.metadata.files(package) or ():
+        if f.hash is not None and f.hash.mode == "sha256" and os.path.samefile(f.locate(), path):
+            return f.hash.value
+    return ""
+
+
+def sign_libraries(binaries: list, out_dir: str) -> list:
+    """Z pliku .spec (--sign): biblioteki bez podpisu autora zastępuje ich podpisanymi kopiami (pliki w środowisku
+    zostają bez zmian). Podpisuje tylko pakiety z SIGN_PACKAGES i tylko pliki zgodne z zapisem pakietu."""
+    shutil.rmtree(out_dir, ignore_errors=True)
+    result, copies = [], []
+    for dest, src, kind in binaries:
+        if dest.lower().endswith(LIBRARY_EXT):
+            if has_signature(src):
+                if not signature_is_valid(src):
+                    raise SystemExit(f"Nieważny podpis autora biblioteki: {src}")
+            else:
+                folder = dest.replace("\\", "/").partition("/")[0]
+                if folder not in SIGN_PACKAGES:
+                    raise SystemExit(f"Niepodpisana biblioteka spoza listy SIGN_PACKAGES: {dest}")
+                copy = os.path.join(out_dir, dest)
+                os.makedirs(os.path.dirname(copy), exist_ok=True)
+                shutil.copy2(src, copy)
+                with open(copy, "rb") as fh:
+                    have = base64.urlsafe_b64encode(hashlib.file_digest(fh, "sha256").digest()).rstrip(b"=").decode()
+                if have != package_hash(SIGN_PACKAGES[folder], src):
+                    raise SystemExit(f"Plik różni się od zapisanego w pakiecie {SIGN_PACKAGES[folder]}: {src}")
+                src = copy
+                copies.append(copy)
+        result.append((dest, src, kind))
+    if copies:
+        print("Podpis wydawcy dla bibliotek: " + ", ".join(os.path.relpath(c, out_dir) for c in copies), flush=True)
+        sign(*copies)
+    return result
+
+
+def check_libraries(dist_dir: str, portable: str) -> int:
+    """Każda biblioteka obu wersji ma ważny podpis (autora albo wydawcy), a w wersji przenośnej są te same pliki.
+    Zwraca liczbę sprawdzonych bibliotek."""
+    import tempfile
+
+    from PyInstaller.archive.readers import CArchiveReader
+    inner = os.path.join(dist_dir, "_internal")
+    folder: dict[str, str] = {}
+    for path in glob.glob(os.path.join(dist_dir, "**", "*"), recursive=True):
+        if path.lower().endswith(LIBRARY_EXT):
+            if not signature_is_valid(path):
+                raise SystemExit(f"Biblioteka bez ważnego podpisu: {path}")
+            with open(path, "rb") as fh:
+                folder[os.path.relpath(path, inner).lower()] = hashlib.file_digest(fh, "sha256").hexdigest()
+    archive = CArchiveReader(portable)
+    packed: set[str] = set()
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in archive.toc:
+            if not name.lower().endswith(LIBRARY_EXT):
+                continue
+            data = archive.extract(name)
+            key = os.path.normpath(name).lower()
+            packed.add(key)
+            if key in folder:
+                if hashlib.sha256(data).hexdigest() != folder[key]:
+                    raise SystemExit(f"Inna biblioteka w wersji przenośnej niż w folderowej: {name}")
+                continue
+            path = os.path.join(tmp, f"{len(packed)}.dll")          # tylko w wersji przenośnej (ekran bootloadera)
+            with open(path, "wb") as fh:
+                fh.write(data)
+            if not signature_is_valid(path):
+                raise SystemExit(f"Biblioteka wersji przenośnej bez ważnego podpisu: {name}")
+    missing = {k for k in folder if not k.startswith("..")} - packed
+    if missing or not packed:
+        raise SystemExit(f"Brak bibliotek w wersji przenośnej: {sorted(missing)}")
+    return len(packed | set(folder))
 
 
 def read_public_key(path: str) -> trust.Key:
@@ -519,7 +632,7 @@ def main() -> int:
     make_version_file(ver)
     wizard = make_wizard_images(os.path.join(build, "installer")) if with_installer else {}
     spec = os.path.join(build, f"{APP_ID}.spec")
-    make_spec(spec, ico, ver, splash, onedir_splash="--onedir-splash" in sys.argv[1:])
+    make_spec(spec, ico, ver, splash, onedir_splash="--onedir-splash" in sys.argv[1:], signed=signed)
 
     dist = os.path.join(ROOT, "dist")
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
@@ -533,6 +646,7 @@ def main() -> int:
     portable = os.path.join(dist, f"{PORTABLE_NAME}.exe")
     if signed:
         sign(portable, os.path.join(dist, APP_ID, f"{APP_ID}.exe"))
+        print(f"Biblioteki z ważnym podpisem: {check_libraries(os.path.join(dist, APP_ID), portable)}", flush=True)
     target = os.path.join(ROOT, f"{APP_ID}.exe")
     shutil.copy2(portable, target)
     results = [(target, os.path.getsize(target))]

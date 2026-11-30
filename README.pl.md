@@ -82,7 +82,8 @@ wczytywany w tle dopiero po pokazaniu okna. Pomiar: `python tools/startup_timing
 ```
 
 `--sign` podpisuje program, wersję przenośną, deinstalator i instalator (signtool z Windows SDK; certyfikat wybierany po
-nazwie wydawcy z `spinacz/update/trust.py`). Pliki wydania (nazwy z numerem wersji, podpisy `.issig`, `latest.txt`)
+nazwie wydawcy z `spinacz/update/trust.py`), a także kopie bibliotek, których autorzy nie podpisują (PyMuPDF, Pillow –
+`SIGN_PACKAGES`); pozostałe mają podpisy autorów, a nieznana niepodpisana biblioteka zatrzymuje budowanie. Pliki wydania (nazwy z numerem wersji, podpisy `.issig`, `latest.txt`)
 przygotowuje `python tools/release.py` – klucz prywatny wskazuje zmienna `ISSIGTOOL_KEY_FILE` i nigdy nie leży
 w repozytorium. Kontrola aktualizacji w zbudowanym programie: `SoMPDF.exe --selftest-update`.
 

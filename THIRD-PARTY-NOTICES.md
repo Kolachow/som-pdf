@@ -18,5 +18,9 @@ The Windows builds contain the components below, each under its own licence.
 Qt is linked dynamically; its libraries can be replaced in the installed program's `_internal\PySide6` folder.
 The application icon and the illustration are original vector drawings based on concepts generated in Canva.
 
+In the signed releases the PyMuPDF and Pillow libraries carry the digital signature of the publisher of SoM PDF,
+because their authors do not sign them. The signature confirms where the files come from, not their authorship; apart
+from it the files are unchanged.
+
 Exact versions are pinned in [requirements.txt](requirements.txt) and [requirements-dev.txt](requirements-dev.txt).
 The complete source of every SoM PDF release is available at https://github.com/Kolachow/som-pdf.

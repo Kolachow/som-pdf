@@ -60,6 +60,8 @@ def main() -> int:
     portable_src = os.path.join(ROOT, f"{APP_ID}.exe")
     for p in (setup_src, portable_src):
         check_exe(p)
+    count = build_exe.check_libraries(os.path.join(ROOT, "dist", APP_ID), portable_src)
+    print(f"Biblioteki z ważnym podpisem: {count}")
 
     out = os.path.join(ROOT, "dist", "release", f"v{__version__}")
     shutil.rmtree(out, ignore_errors=True)
