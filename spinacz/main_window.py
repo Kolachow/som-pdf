@@ -1805,11 +1805,22 @@ class MainWindow(QMainWindow):
         keys = {os.path.normcase(os.path.abspath(p)) for p in paths}
         changed = False
         for s in self.ws.registry.values():
-            if os.path.normcase(os.path.abspath(s.path)) in keys and not getattr(s, "stale", False):
+            if (os.path.normcase(os.path.abspath(s.path)) in keys and not getattr(s, "stale", False)
+                    and pdfcore.file_changed(s)):
                 self._mark_stale(s)
                 changed = True
         if changed:
             self._refresh_files()
+
+    def _lost_text(self, groups, sources) -> str:
+        """Dopisek do powiadomienia o zapisie: utracona zgodność z PDF/A, PDF/X i podpisy."""
+        formats, signature = pdfcore.lost_claims(groups, sources)
+        text = ""
+        if formats:
+            text += "\n" + tr("Zapisany plik nie deklaruje już zgodności z {formats}.", formats=", ".join(formats))
+        if signature:
+            text += "\n" + tr("Podpis cyfrowy nie przeszedł do zapisanego pliku.")
+        return text
 
     def save_document(self, *, items=None, close_after: bool = False) -> None:
         if self._busy:
@@ -1832,6 +1843,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("saveDir", os.path.dirname(path))
         sources = dict(self.ws.registry)
         snapshot = tuple(self.ws.items)
+        lost = self._lost_text([items], sources)
 
         def job(progress, cancelled):
             return pdfcore.write_pdf(items, sources, path, progress, cancelled)
@@ -1845,8 +1857,8 @@ class MainWindow(QMainWindow):
             n = len(items)
             msg = ntr(n, "Zapisano „{name}” · {n} strona", "Zapisano „{name}” · {n} strony",
                       "Zapisano „{name}” · {n} stron", name=os.path.basename(path))
-            self.toast.show_message(self.theme, msg, "ok", tr("Pokaż w folderze"), lambda: self._reveal(path),
-                                    timeout=7000)
+            self.toast.show_message(self.theme, msg + lost, "warn" if lost else "ok", tr("Pokaż w folderze"),
+                                    lambda: self._reveal(path), timeout=12000 if lost else 7000)
             self._set_status(lambda: tr("Zapisano: {path}", path=path))
             if close_after:
                 QTimer.singleShot(0, self.close)
@@ -1913,6 +1925,7 @@ class MainWindow(QMainWindow):
             if not self._check_target(os.path.join(plan.folder, nm)):
                 return
         sources = dict(self.ws.registry)
+        lost = self._lost_text(plan.groups, sources)
 
         def job(progress, cancelled):
             return pdfcore.write_split(plan.groups, plan.names, plan.folder, sources, progress, cancelled)
@@ -1922,8 +1935,8 @@ class MainWindow(QMainWindow):
             self._mark_overwritten(paths)
             msg = ntr(n, "Zapisano {n} plik w „{folder}”", "Zapisano {n} pliki w „{folder}”",
                       "Zapisano {n} plików w „{folder}”", folder=plan.folder)
-            self.toast.show_message(self.theme, msg, "ok", tr("Otwórz folder"), lambda: self._open_folder(plan.folder),
-                                    timeout=8000)
+            self.toast.show_message(self.theme, msg + lost, "warn" if lost else "ok", tr("Otwórz folder"),
+                                    lambda: self._open_folder(plan.folder), timeout=12000 if lost else 8000)
             self._set_status(lambda: ntr(n, "Podzielono na {n} plik: {folder}", "Podzielono na {n} pliki: {folder}",
                                          "Podzielono na {n} plików: {folder}", folder=plan.folder))
 

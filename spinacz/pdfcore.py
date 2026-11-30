@@ -15,7 +15,7 @@ import threading
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable, Sequence
 
-from . import APP_ID, APP_NAME, i18n, importers
+from . import APP_ID, APP_NAME, conformance, i18n, importers
 from .i18n import N_, tr
 from .importers import IMAGE_EXTS, PDF_EXTS, Converted, ConvertError, Format
 
@@ -97,6 +97,8 @@ class SourceDoc:
     mtime_ns: int = 0
     fmt: str = "pdf"                   # format pliku (importers.FORMATS)
     notes: tuple[str, ...] = ()        # uwagi z zamiany na PDF (klucze NOTE_TEXTS)
+    declared: tuple[str, ...] = ()     # deklarowana zgodność, np. ("PDF/A-2b",)
+    signed: bool = False               # ma podpis cyfrowy
 
     @property
     def stem(self) -> str:
@@ -263,14 +265,19 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
                 sizes.append((max(r.width, 1.0), max(r.height, 1.0)))
             except Exception:
                 sizes.append((595.0, 842.0))
+        declared: tuple[str, ...] = ()
+        signed = False
         if is_image:
             data = doc.tobytes()
+        else:
+            declared, signed = conformance.declared(doc), conformance.signed(doc)
 
     return SourceDoc(
         sid=next(_sid_counter), path=path, name=name, doc=doc, page_count=count,
         page_sizes=sizes, color_index=color_index, file_size=size, is_image=is_image,
         in_memory=in_memory, data=data, password=password, mtime_ns=mtime,
         fmt=fmt.id if fmt else "pdf", notes=tuple(n for n in notes if n in NOTE_TEXTS),
+        declared=declared, signed=signed,
     )
 
 
@@ -1005,6 +1012,10 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
         _copy_links(out, items, sources)
         _copy_outline(out, items, sources)
         _copy_catalog_extras(out, items, sources, attach_sids)
+        try:
+            conformance.drop_signatures(out)
+        except Exception as exc:
+            _log(f"signatures: {exc!r}")
     except BaseException:
         out.close()
         raise
@@ -1055,6 +1066,19 @@ def check_writable(folder: str) -> "str | None":
 
 
 def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) -> None:
+    def write(tmp: str) -> None:
+        if meta:
+            try:
+                doc.set_metadata(meta)
+            except Exception:
+                pass
+        doc.save(tmp, garbage=2, deflate=True, use_objstms=1)
+
+    _write_atomic(out_path, write)
+
+
+def _write_atomic(out_path: str, write: "Callable[[str], None]") -> None:
+    """write(plik tymczasowy w folderze docelowym), potem zamiana w jednym kroku."""
     folder = os.path.dirname(os.path.abspath(out_path)) or "."
     base = os.path.basename(out_path)
     try:
@@ -1066,12 +1090,7 @@ def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) 
         raise PdfError(tr("Nie można użyć folderu „{folder}” – sprawdź, czy ścieżka jest poprawna.",
                           folder=folder))
     try:
-        if meta:
-            try:
-                doc.set_metadata(meta)
-            except Exception:
-                pass
-        doc.save(tmp, garbage=2, deflate=True, use_objstms=1)
+        write(tmp)
         try:
             os.replace(tmp, out_path)
         except PermissionError:
@@ -1080,7 +1099,7 @@ def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) 
         except OSError as exc:
             # opis błędu pochodzi z systemu (w języku systemu Windows)
             raise PdfError(tr("Nie można zapisać „{name}”: {reason}.", name=base, reason=exc.strerror or exc))
-    except PdfError:
+    except (PdfError, Cancelled):
         raise
     except PermissionError:
         raise PdfError(tr("Brak uprawnień do zapisu w folderze „{folder}”.", folder=folder))
@@ -1096,11 +1115,76 @@ def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) 
                 pass
 
 
+COPY_CHUNK = 4 * 1024 * 1024
+
+
+def whole_source(items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> "SourceDoc | None":
+    """Plik, którego strony to dokładnie cały wynik, bez żadnych zmian – można go skopiować co do bajtu (zgodność
+    z PDF/A i PDF/X, podpisy i cała reszta zostają). Pliki z hasłem lub uszkodzone składamy od nowa."""
+    src = sources.get(items[0].sid) if items else None
+    if src is None or src.is_image or src.password is not None or len(items) != src.page_count:
+        return None
+    if any(it.sid != src.sid or it.page != i or it.rotation % 360 for i, it in enumerate(items)):
+        return None
+    try:
+        if src.doc.is_repaired or src.doc.xref_get_key(-1, "Encrypt")[0] != "null":
+            return None
+    except Exception:
+        return None
+    return src if src.data is not None or not file_changed(src) else None
+
+
+def _copy_source(src: SourceDoc, out_path: str, progress, cancelled) -> None:
+    if not file_changed(src):
+        try:
+            if os.path.samefile(src.path, out_path):
+                return                     # ten sam, niezmieniony plik
+        except OSError:
+            pass
+
+    def write(tmp: str) -> None:
+        if src.data is not None:
+            with open(tmp, "wb") as fh:
+                fh.write(src.data)
+            return
+        done = 0
+        with open(src.path, "rb") as a, open(tmp, "wb") as b:
+            while chunk := a.read(COPY_CHUNK):
+                if cancelled and cancelled():
+                    raise Cancelled()
+                b.write(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(min(src.page_count, done * src.page_count // max(1, src.file_size)), src.page_count)
+
+    _write_atomic(out_path, write)
+
+
+def lost_claims(groups: Iterable[Sequence[PageItem]], sources: dict[int, SourceDoc]) -> "tuple[list[str], bool]":
+    """Co przepada przy zapisie: deklarowane zgodności plików źródłowych i (czy) podpisy cyfrowe."""
+    formats: list[str] = []
+    signature = False
+    for items in groups:
+        if not items or whole_source(items, sources) is not None:
+            continue
+        for sid in dict.fromkeys(it.sid for it in items):
+            src = sources.get(sid)
+            if src is not None:
+                formats += [x for x in src.declared if x not in formats]
+                signature |= src.signed
+    return formats, signature
+
+
 def write_pdf(items: Sequence[PageItem], sources: dict[int, SourceDoc], out_path: str,
               progress: "ProgressCallback | None" = None,
               cancelled: "Callable[[], bool] | None" = None) -> str:
     if not items:
         raise PdfError(tr("Dokument nie ma żadnych stron."))
+    with FITZ_LOCK:
+        whole = whole_source(items, sources)
+    if whole is not None:
+        _copy_source(whole, out_path, progress, cancelled)
+        return out_path
     with FITZ_LOCK:
         doc = build_document(items, sources, progress, cancelled)
         try:
@@ -1129,12 +1213,16 @@ def write_split(groups: Sequence[Sequence[PageItem]], names: Sequence[str], fold
         new_sids = {it.sid for it in g} - attached
         attached |= new_sids
         with FITZ_LOCK:
-            doc = build_document(g, sources, progress, cancelled, base_done=done, total=total,
-                                 attach_sids=new_sids)
-            try:
-                _save_atomic(doc, path, _metadata_for(g, sources, path))
-            finally:
-                doc.close()
+            whole = whole_source(g, sources)
+            if whole is None:
+                doc = build_document(g, sources, progress, cancelled, base_done=done, total=total,
+                                     attach_sids=new_sids)
+                try:
+                    _save_atomic(doc, path, _metadata_for(g, sources, path))
+                finally:
+                    doc.close()
+        if whole is not None:
+            _copy_source(whole, path, None, cancelled)
         done += len(g)
         written.append(path)
     return written

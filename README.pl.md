@@ -19,6 +19,8 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
   porządkowanie według plików. Wszystko można cofnąć (`Ctrl+Z`) i ponowić (`Ctrl+Y`).
 - **Podgląd z powiększeniem** – panel *Podgląd* po prawej; dwuklik albo spacja otwiera duży podgląd.
   `Ctrl + kółko` – powiększenie, przyciski: dopasuj do szerokości / cała strona, 10–600%.
+- **PDF/A, PDF/X i podpisy cyfrowe** – lista plików pokazuje, jaką zgodność deklaruje plik. Plik zapisany w całości i bez
+  zmian jest kopiowany co do bajtu; gdy nowy plik traci zgodność albo podpis, program o tym informuje.
 - **Łączenie** – *Zapisz PDF* (`Ctrl+S`) zapisuje ułożone strony jako jeden plik.
 - **Dzielenie** – *Podziel…* (`Ctrl+Shift+S`): według zakresów (`1-3, 4-6, 7-`, `+` łączy fragmenty),
   co N stron, na równe części, każda strona osobno, w miejscach cięć (`K` wstawia cięcie za stroną) albo

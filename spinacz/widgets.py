@@ -380,9 +380,20 @@ class FileCard(QFrame):
         self.meta.setObjectName("Muted")
         for lab in (self.name, self.meta):
             lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.badge = QLabel(" · ".join(src.declared), self)
+        self.badge.setObjectName("StdBadge")
+        self.badge.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.badge.setVisible(bool(src.declared))
+        line = QHBoxLayout()
+        line.setSpacing(6)
+        line.addWidget(self.meta, 0 if src.declared else 1)
+        if src.declared:
+            self.meta.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+            line.addWidget(self.badge, 0, Qt.AlignVCenter)
+            line.addStretch(1)
         texts.addStretch(1)
         texts.addWidget(self.name)
-        texts.addWidget(self.meta)
+        texts.addLayout(line)
         texts.addStretch(1)
         lay.addLayout(texts, 1)
         self.pill = QLabel()
@@ -426,12 +437,18 @@ class FileCard(QFrame):
     def _update_texts(self) -> None:
         pages = ntr(self.src.page_count, "{n} strona", "{n} strony", "{n} stron")
         # liczba stron i rozmiar to osobne, pełne informacje – łączy je tylko separator
+        self._meta_pages = pages
         self._meta_full = f"{pages} · {human_size(self.src.file_size)}" if self.src.file_size else pages
         self.pill.setText(f"✓ {self.used}" if self.used else "")
         self.pill.setToolTip(tr("Stron tego pliku w nowym dokumencie: {n}", n=self.used))
         self._elide()
         self._update_buttons()
-        self.setToolTip("\n".join([self.src.path, *(note_text(c) for c in self.src.notes)]))
+        lines = [self.src.path, *(note_text(c) for c in self.src.notes)]
+        if self.src.declared:
+            lines.append(tr("Plik deklaruje zgodność z {formats}.", formats=", ".join(self.src.declared)))
+        if self.src.signed:
+            lines.append(tr("Plik zawiera podpis cyfrowy."))
+        self.setToolTip("\n".join(lines))
 
     def _elide(self) -> None:
         reserve = 2 * 30 if self.hovered else (self.pill.sizeHint().width() + 6 if self.used else 0)
@@ -439,7 +456,12 @@ class FileCard(QFrame):
         fm = QFontMetrics(self.name.font())
         self.name.setText(fm.elidedText(self.src.name, Qt.ElideMiddle, w))
         fm2 = QFontMetrics(self.meta.font())
-        self.meta.setText(fm2.elidedText(getattr(self, "_meta_full", ""), Qt.ElideRight, w))
+        text = getattr(self, "_meta_full", "")
+        if self.src.declared:
+            w = max(24, w - self.badge.sizeHint().width() - 6)
+            if fm2.horizontalAdvance(text) > w:            # obok plakietki zostaje sama liczba stron
+                text = self._meta_pages
+        self.meta.setText(fm2.elidedText(text, Qt.ElideRight, w))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

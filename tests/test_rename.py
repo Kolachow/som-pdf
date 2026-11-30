@@ -78,7 +78,7 @@ def test_pdf_metadata_uses_new_name(tmp_path):
     d.close()
     src = pdfcore.open_source(p, 0)
     out = str(tmp_path / "out.pdf")
-    pdfcore.write_pdf([PageItem.make(src.sid, 0)], {src.sid: src}, out)
+    pdfcore.write_pdf([PageItem.make(src.sid, 0, 90)], {src.sid: src}, out)
     meta = fitz.open(out).metadata
     assert meta["creator"] == APP_NAME
     assert APP_NAME in meta["producer"]

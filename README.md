@@ -13,6 +13,8 @@ A Windows program for **merging and splitting PDF files** with page previews –
 - **Pick pages** – page thumbnails of every added file; select them with the mouse or type a range such as `1-3, 7`.
 - **Arrange the new document** – drag pages, rotate, duplicate, delete, reverse, sort by file. Unlimited undo/redo.
 - **Preview** with zoom up to 600 %.
+- **PDF/A, PDF/X and digital signatures** – the file list shows what a file declares; a file saved whole and unchanged is
+  copied byte for byte, and when a new file loses the conformance or the signature, the program says so.
 - **Merge** – saves the arranged pages as one PDF. **Split** – by ranges, every N pages, into equal parts, page by page
   or at the cut marks you place.
 - Light and dark theme. The program and its installer speak **61 European languages** (see [Languages](#languages)).

@@ -245,6 +245,15 @@ QLabel#UsePill {{
     font-size: 8.5pt;
     font-weight: 600;
 }}
+QLabel#StdBadge {{
+    background: transparent;
+    color: {t.muted};
+    border: 1px solid {t.border_strong};
+    border-radius: 7px;
+    padding: 0px 5px;
+    font-size: 7.5pt;
+    font-weight: 600;
+}}
 QFrame#Divider {{
     background: {t.border};
     max-height: 1px;
