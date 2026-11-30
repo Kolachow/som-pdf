@@ -1,0 +1,31 @@
+# środowisko i pliki tymczasowe
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.work/
+.claude/
+
+# wyniki budowania (pliki .exe są w GitHub Releases)
+build/
+dist/
+*.exe
+*.issig
+latest.txt
+!tests/data/**
+
+# klucze – nigdy w repozytorium
+*.isprivatekey
+*.pfx
+*.p12
+*.pem
+secrets/
+docs/private/
+
+# próbki generuje tests/make_samples.py; szkice robocze
+tests/samples/
+assets/src/
+
+# pliki podglądu Windows
+Thumbs.db
+desktop.ini

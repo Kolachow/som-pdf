@@ -1,0 +1,14 @@
+{
+ "screens": [
+  {
+   "name": "Offscreen",
+   "x": 0,
+   "y": 0,
+   "width": 1560,
+   "height": 1040,
+   "logicalDpi": 96,
+   "logicalBaseDpi": 96,
+   "dpr": 1
+  }
+ ]
+}

@@ -1,0 +1,1114 @@
+"""Operacje na dokumentach PDF – bez zależności od Qt.
+
+Wszystkie wywołania PyMuPDF (fitz) w procesie programu odbywają się pod blokadą FITZ_LOCK
+(MuPDF nie jest bezpieczny wielowątkowo). Miniatury i podglądy renderuje osobny proces
+(renderproc.py), więc ciężkie strony nie blokują interfejsu.
+"""
+from __future__ import annotations
+
+import io
+import itertools
+import os
+import re
+import secrets
+import sys
+import threading
+from dataclasses import dataclass, replace
+from typing import Callable, Iterable, Sequence
+
+from . import APP_ID, APP_NAME, i18n
+from .i18n import tr
+
+
+def load_pymupdf():
+    """Wczytuje PyMuPDF (jeśli jeszcze nie) i podmienia nim zastępnik `fitz` w tym module."""
+    global fitz
+    import pymupdf
+    fitz = pymupdf
+    return pymupdf
+
+
+class _LazyPyMuPDF:
+    """Zastępnik modułu PyMuPDF wczytujący go przy pierwszym użyciu. Import trwa ok. 0,1–0,2 s, więc
+    okno programu pojawia się szybciej; app.py wczytuje go w tle zaraz po pokazaniu okna (zanim
+    użytkownik zdąży dodać plik). Wiele wątków naraz – bezpieczne (blokada importu Pythona)."""
+
+    __slots__ = ()
+
+    def __getattr__(self, name):
+        return getattr(load_pymupdf(), name)
+
+
+fitz = _LazyPyMuPDF()
+
+FITZ_LOCK = threading.RLock()
+
+PDF_EXTS = {".pdf"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff"}
+SUPPORTED_EXTS = PDF_EXTS | IMAGE_EXTS
+
+# Pliki mniejsze od tego progu wczytujemy do pamięci – nie blokujemy ich wtedy
+# na dysku i można nadpisać plik źródłowy wynikiem.
+IN_MEMORY_LIMIT = 300 * 1024 * 1024
+
+# Największy dłuższy bok strony powstałej ze zdjęcia (w punktach, A4 = 842).
+IMAGE_PAGE_LONG_SIDE = 842.0
+IMAGE_PAGE_MIN_SIDE = 72.0
+
+# Ile stron wstawiać jednym wywołaniem insert_pdf (postęp i anulowanie między porcjami).
+INSERT_CHUNK = 40
+
+_uid_counter = itertools.count(1)
+_sid_counter = itertools.count(1)
+
+
+def new_uid() -> int:
+    return next(_uid_counter)
+
+
+def _log(msg: str) -> None:
+    try:
+        if sys.stderr:
+            sys.stderr.write(msg + "\n")
+    except Exception:
+        pass
+
+
+class PdfError(Exception):
+    """Błąd z komunikatem gotowym do pokazania użytkownikowi (w języku bieżącym w chwili zgłoszenia)."""
+
+
+class PasswordCancelled(PdfError):
+    pass
+
+
+# --------------------------------------------------------------------------
+# Model
+# --------------------------------------------------------------------------
+
+@dataclass(eq=False)
+class SourceDoc:
+    sid: int
+    path: str
+    name: str
+    doc: fitz.Document
+    page_count: int
+    page_sizes: list[tuple[float, float]]
+    color_index: int
+    file_size: int
+    is_image: bool = False
+    in_memory: bool = True
+    data: "bytes | None" = None        # zawartość PDF w pamięci (dla procesu renderującego)
+    password: "str | None" = None
+    mtime_ns: int = 0
+
+    @property
+    def stem(self) -> str:
+        return os.path.splitext(self.name)[0]
+
+    def close(self) -> None:
+        with FITZ_LOCK:
+            try:
+                self.doc.close()
+            except Exception:
+                pass
+        self.data = None
+
+
+@dataclass(frozen=True)
+class PageItem:
+    """Jedna strona w układanym dokumencie (odwołanie do strony pliku źródłowego)."""
+    uid: int
+    sid: int
+    page: int                 # indeks strony w pliku źródłowym (od 0)
+    rotation: int = 0         # dodatkowy obrót: 0/90/180/270
+    cut_after: bool = False   # znacznik podziału za tą stroną
+
+    @staticmethod
+    def make(sid: int, page: int, rotation: int = 0) -> "PageItem":
+        return PageItem(new_uid(), sid, page, rotation % 360)
+
+
+# --------------------------------------------------------------------------
+# Otwieranie plików
+# --------------------------------------------------------------------------
+
+PasswordCallback = Callable[[str, int], "str | None"]
+
+
+def expand_paths(paths: Iterable[str]) -> list[str]:
+    """Rozwija foldery do listy obsługiwanych plików (alfabetycznie)."""
+    out: list[str] = []
+    for p in paths:
+        p = os.path.abspath(p)
+        if os.path.isdir(p):
+            try:
+                names = sorted(os.listdir(p), key=str.lower)
+            except OSError:
+                names = []
+            out += [os.path.join(p, n) for n in names
+                    if os.path.splitext(n)[1].lower() in SUPPORTED_EXTS and os.path.isfile(os.path.join(p, n))]
+        else:
+            out.append(p)
+    return out
+
+
+def _page_size_for_image(w: float, h: float) -> tuple[float, float]:
+    long_side = max(w, h, 1e-3)
+    if long_side > 1.4 * IMAGE_PAGE_LONG_SIDE:
+        k = IMAGE_PAGE_LONG_SIDE / long_side
+    elif long_side < IMAGE_PAGE_MIN_SIDE:
+        k = IMAGE_PAGE_MIN_SIDE / long_side
+    else:
+        k = 1.0
+    return w * k, h * k
+
+
+def _prepared_image(path: str) -> "tuple[bytes, str] | None":
+    """Obraz po korekcie orientacji EXIF (z zachowaniem DPI i przezroczystości) albo pierwsza
+    klatka GIF-a. Zwraca (bajty, typ) lub None, gdy plik można wstawić bez zmian."""
+    try:
+        from PIL import Image, ImageOps
+    except Exception:
+        return None
+    try:
+        with Image.open(path) as im:
+            is_gif = (im.format or "").upper() == "GIF"
+            if not is_gif and getattr(im, "n_frames", 1) > 1:
+                return None          # wielostronicowy TIFF – obsługuje MuPDF
+            orientation = im.getexif().get(0x0112, 1) or 1
+            if orientation == 1 and not is_gif:
+                return None
+            dpi = im.info.get("dpi")
+            if is_gif:
+                im.seek(0)
+                fixed = im.convert("RGBA")
+            else:
+                fixed = ImageOps.exif_transpose(im)
+            if dpi and orientation in (5, 6, 7, 8):
+                dpi = (dpi[1], dpi[0])
+            kw = {"dpi": tuple(max(1, round(v)) for v in dpi)} if dpi else {}
+            buf = io.BytesIO()
+            has_alpha = fixed.mode in ("RGBA", "LA", "P", "PA") or "transparency" in fixed.info
+            if has_alpha or (im.format or "").upper() == "PNG":
+                if fixed.mode == "P":
+                    fixed = fixed.convert("RGBA")
+                fixed.save(buf, "PNG", **kw)
+                return buf.getvalue(), "png"
+            if fixed.mode not in ("RGB", "L", "CMYK"):
+                fixed = fixed.convert("RGB")
+            fixed.save(buf, "JPEG", quality=95, subsampling=0, **kw)
+            return buf.getvalue(), "jpg"
+    except Exception as exc:
+        _log(f"_prepared_image {path}: {exc!r}")
+        return None
+
+
+_JPEG_ROT = {3: 180, 6: 270, 8: 90}   # orientacja EXIF -> obrót przy wstawianiu (bez ponownej kompresji)
+_RASTER_FORMATS = ("image", "tiff", "bmp", "pnm", "jpx", "jbig2", "psd")
+
+
+def _jpeg_rotation(path: str) -> "int | None":
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            if (im.format or "").upper() == "JPEG":
+                return _JPEG_ROT.get(im.getexif().get(0x0112, 1) or 1)
+    except Exception:
+        pass
+    return None
+
+
+def _image_to_pdf(path: str) -> fitz.Document:
+    """Zamienia obraz (także wielostronicowy TIFF) na dokument PDF w pamięci."""
+    rot = _jpeg_rotation(path)
+    if rot is not None:
+        # zdjęcie z telefonu: oryginalne bajty JPEG + obrót w PDF (bez utraty jakości)
+        img = fitz.open(path)
+        r = img[0].rect            # MuPDF uwzględnia DPI i zamienia wymiary dla orientacji 5–8
+        img.close()
+        out = fitz.open()
+        w, h = _page_size_for_image(r.width, r.height)
+        out.new_page(width=w, height=h).insert_image(fitz.Rect(0, 0, w, h), filename=path, rotate=rot)
+        data = out.tobytes(garbage=3, deflate=True)
+        out.close()
+        return fitz.open("pdf", data)
+    prepared = _prepared_image(path)
+    img = fitz.open(*prepared[::-1]) if prepared else fitz.open(path)
+    try:
+        out = fitz.open()
+        if img.page_count == 1:
+            r = img[0].rect
+            w, h = _page_size_for_image(r.width, r.height)
+            page = out.new_page(width=w, height=h)
+            if prepared:
+                page.insert_image(page.rect, stream=prepared[0])
+            else:
+                page.insert_image(page.rect, filename=path)
+        else:
+            src = fitz.open("pdf", img.convert_to_pdf())
+            for i in range(src.page_count):
+                r = src[i].rect
+                w, h = _page_size_for_image(r.width, r.height)
+                page = out.new_page(width=w, height=h)
+                page.show_pdf_page(page.rect, src, i)
+            src.close()
+        data = out.tobytes(garbage=3, deflate=True)
+        out.close()
+        return fitz.open("pdf", data)
+    finally:
+        img.close()
+
+
+def image_to_pdf_bytes(path: str) -> bytes:
+    """Konwersja obrazu do PDF (do wywołania w osobnym procesie – nie blokuje interfejsu)."""
+    doc = _image_to_pdf(path)
+    try:
+        return doc.tobytes(garbage=2, deflate=True)
+    finally:
+        doc.close()
+
+
+def open_source(path: str, color_index: int, password_cb: "PasswordCallback | None" = None,
+                prepared: "bytes | None" = None) -> SourceDoc:
+    """Otwiera plik PDF lub obraz. Rzuca PdfError z komunikatem w bieżącym języku.
+    `prepared` – gotowy PDF z obrazu (image_to_pdf_bytes), żeby nie konwertować ponownie."""
+    path = os.path.abspath(path)
+    name = os.path.basename(path)
+    ext = os.path.splitext(path)[1].lower()
+    if os.path.isdir(path):
+        raise PdfError(tr("„{path}” jest folderem.", path=path))
+    if not os.path.isfile(path):
+        raise PdfError(tr("Nie znaleziono pliku „{path}”.", path=path))
+    if ext not in SUPPORTED_EXTS:
+        raise PdfError(tr("„{name}” nie jest plikiem PDF ani obrazem.", name=name))
+    try:
+        st = os.stat(path)
+        size, mtime = st.st_size, st.st_mtime_ns
+    except OSError:
+        size, mtime = 0, 0
+    if size == 0:
+        raise PdfError(tr("Plik „{name}” jest pusty (0 B).", name=name))
+
+    is_image = ext in IMAGE_EXTS
+    in_memory = True
+    data: "bytes | None" = None
+    with FITZ_LOCK:
+        try:
+            if prepared is not None:
+                doc = fitz.open("pdf", prepared)
+                is_image = True
+            elif is_image:
+                doc = _image_to_pdf(path)
+            elif size <= IN_MEMORY_LIMIT:
+                with open(path, "rb") as fh:
+                    data = fh.read()
+                doc = fitz.open(stream=data, filetype="pdf")
+            else:
+                doc = fitz.open(path, filetype="pdf")
+                in_memory = False
+        except PermissionError:
+            raise PdfError(tr("Brak dostępu do pliku „{name}”. Może jest otwarty w innym programie?",
+                              name=name))
+        except Exception as exc:
+            _log(f"open_source {path}: {exc!r}")
+            if is_image:
+                raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
+                                  "lub ma nieobsługiwany format.", name=name))
+            raise PdfError(tr("Nie udało się otworzyć „{name}”: plik jest uszkodzony lub to nie jest PDF.",
+                              name=name))
+
+        if not doc.is_pdf:
+            # np. zdjęcie zapisane z rozszerzeniem .pdf – MuPDF rozpoznaje treść
+            fmt = ((doc.metadata or {}).get("format") or "").lower()
+            doc.close()
+            if fmt.startswith(_RASTER_FORMATS):
+                try:
+                    doc = _image_to_pdf(path)
+                except Exception:
+                    raise PdfError(tr("„{name}” ma rozszerzenie .pdf, ale jest uszkodzonym obrazem.", name=name))
+                is_image, data, in_memory = True, None, True
+            else:
+                raise PdfError(tr("„{name}” ma rozszerzenie .pdf, ale nie jest dokumentem PDF.", name=name))
+
+        password = None
+        if doc.needs_pass:
+            attempt = 0
+            while True:
+                pw = password_cb(name, attempt) if password_cb else None
+                if pw is None:
+                    doc.close()
+                    raise PasswordCancelled(tr("Pominięto zabezpieczony plik „{name}”.", name=name))
+                if doc.authenticate(pw):
+                    password = pw
+                    break
+                attempt += 1
+
+        count = doc.page_count
+        if count == 0:
+            doc.close()
+            raise PdfError(tr("Plik „{name}” nie zawiera żadnych stron.", name=name))
+
+        sizes: list[tuple[float, float]] = []
+        for i in range(count):
+            try:
+                r = doc.load_page(i).rect
+                sizes.append((max(r.width, 1.0), max(r.height, 1.0)))
+            except Exception:
+                sizes.append((595.0, 842.0))
+        if is_image:
+            data = doc.tobytes()
+
+    return SourceDoc(
+        sid=next(_sid_counter), path=path, name=name, doc=doc, page_count=count,
+        page_sizes=sizes, color_index=color_index, file_size=size, is_image=is_image,
+        in_memory=in_memory, data=data, password=password, mtime_ns=mtime,
+    )
+
+
+def file_changed(src: SourceDoc) -> bool:
+    """Czy plik na dysku zmienił się od czasu wczytania."""
+    try:
+        st = os.stat(src.path)
+    except OSError:
+        return False
+    return (st.st_mtime_ns, st.st_size) != (src.mtime_ns, src.file_size)
+
+
+# --------------------------------------------------------------------------
+# Renderowanie (używane przez proces renderujący i testy)
+# --------------------------------------------------------------------------
+
+MAX_RENDER_PIXELS = 48_000_000
+
+
+def render_page(doc: fitz.Document, pno: int, zoom: float, clip=None) -> fitz.Pixmap:
+    """Renderuje stronę w skali `zoom` (1.0 = 72 dpi), opcjonalnie tylko wycinek `clip`."""
+    page = doc.load_page(pno)
+    r = page.rect if clip is None else (fitz.Rect(clip) & page.rect)
+    px = r.width * r.height * zoom * zoom
+    if px > MAX_RENDER_PIXELS:
+        zoom *= (MAX_RENDER_PIXELS / px) ** 0.5
+    kw = {"clip": r} if clip is not None else {}
+    return page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=True, **kw)
+
+
+def render_page_fit(doc: fitz.Document, pno: int, long_side_px: int) -> fitz.Pixmap:
+    page = doc.load_page(pno)
+    r = page.rect
+    zoom = long_side_px / max(r.width, r.height, 1.0)
+    return page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=True)
+
+
+def max_scale_for(w_pt: float, h_pt: float) -> float:
+    """Największa skala (piksele na punkt), z jaką render_page wyrenderuje całą stronę."""
+    return (MAX_RENDER_PIXELS / max(w_pt * h_pt, 1.0)) ** 0.5
+
+
+# --------------------------------------------------------------------------
+# Operacje na liście stron (czyste funkcje – łatwe do cofania i testowania)
+# --------------------------------------------------------------------------
+
+def move_items(items: Sequence[PageItem], uids: Iterable[int], target: int) -> list[PageItem]:
+    """Przenosi strony o podanych uid tak, by stanęły przed pozycją `target`
+    (liczoną w liście PRZED przeniesieniem, 0..len)."""
+    uid_set = set(uids)
+    target = max(0, min(target, len(items)))
+    moving = [it for it in items if it.uid in uid_set]
+    if not moving:
+        return list(items)
+    before = sum(1 for it in items[:target] if it.uid in uid_set)
+    rest = [it for it in items if it.uid not in uid_set]
+    pos = target - before
+    return rest[:pos] + moving + rest[pos:]
+
+
+def step_items(items: Sequence[PageItem], uids: Iterable[int], delta: int) -> list[PageItem]:
+    """Przesuwa każdą zaznaczoną stronę o jedno miejsce (bez sklejania zaznaczenia w blok)."""
+    out = list(items)
+    sel = {i for i, it in enumerate(out) if it.uid in set(uids)}
+    order = sorted(sel) if delta < 0 else sorted(sel, reverse=True)
+    for r in order:
+        j = r + (1 if delta > 0 else -1)
+        if 0 <= j < len(out) and j not in sel:
+            out[r], out[j] = out[j], out[r]
+            sel.discard(r)
+            sel.add(j)
+    return out
+
+
+def insert_items(items: Sequence[PageItem], new: Sequence[PageItem], target: int) -> list[PageItem]:
+    target = max(0, min(target, len(items)))
+    return list(items[:target]) + list(new) + list(items[target:])
+
+
+def remove_items(items: Sequence[PageItem], uids: Iterable[int]) -> list[PageItem]:
+    uid_set = set(uids)
+    return [it for it in items if it.uid not in uid_set]
+
+
+def rotate_items(items: Sequence[PageItem], uids: Iterable[int], delta: int) -> list[PageItem]:
+    uid_set = set(uids)
+    return [replace(it, rotation=(it.rotation + delta) % 360) if it.uid in uid_set else it for it in items]
+
+
+def duplicate_items(items: Sequence[PageItem], uids: Iterable[int]) -> tuple[list[PageItem], list[int]]:
+    """Wstawia kopię każdej zaznaczonej strony tuż za oryginałem. Zwraca (lista, uid kopii).
+    Cięcie za stroną przechodzi na kopię, żeby podział pozostał w tym samym miejscu."""
+    uid_set = set(uids)
+    out: list[PageItem] = []
+    copies: list[int] = []
+    for it in items:
+        if it.uid in uid_set:
+            out.append(replace(it, cut_after=False))
+            c = replace(it, uid=new_uid())
+            out.append(c)
+            copies.append(c.uid)
+        else:
+            out.append(it)
+    return out, copies
+
+
+def reverse_items(items: Sequence[PageItem], uids: "Iterable[int] | None" = None) -> list[PageItem]:
+    """Odwraca kolejność wszystkich stron albo tylko zaznaczonych (na ich miejscach)."""
+    if uids is None:
+        return list(reversed(items))
+    uid_set = set(uids)
+    positions = [i for i, it in enumerate(items) if it.uid in uid_set]
+    if len(positions) < 2:
+        return list(items)
+    out = list(items)
+    picked = [items[i] for i in positions][::-1]
+    for i, it in zip(positions, picked):
+        out[i] = it
+    return out
+
+
+def toggle_cuts(items: Sequence[PageItem], uids: Iterable[int]) -> list[PageItem]:
+    uid_set = set(uids)
+    if items:
+        uid_set.discard(items[-1].uid)   # za ostatnią stroną cięcie nie ma sensu
+    sel = [it for it in items if it.uid in uid_set]
+    # jeśli wszystkie zaznaczone mają cięcie – zdejmij, w przeciwnym razie ustaw
+    value = not all(it.cut_after for it in sel) if sel else False
+    return [replace(it, cut_after=value) if it.uid in uid_set else it for it in items]
+
+
+def clear_cuts(items: Sequence[PageItem]) -> list[PageItem]:
+    return [replace(it, cut_after=False) if it.cut_after else it for it in items]
+
+
+def count_cuts(items: Sequence[PageItem]) -> int:
+    return sum(1 for it in items[:-1] if it.cut_after)
+
+
+def sort_by_source(items: Sequence[PageItem], source_order: Sequence[int]) -> list[PageItem]:
+    rank = {sid: i for i, sid in enumerate(source_order)}
+    return sorted(items, key=lambda it: (rank.get(it.sid, 1 << 30), it.page))
+
+
+# --------------------------------------------------------------------------
+# Zakresy stron i plany podziału
+# --------------------------------------------------------------------------
+
+class RangeError(PdfError):
+    pass
+
+
+_DASHES = re.compile(r"[‒–—−]")
+# „do końca” w każdym języku (np. „5-koniec”, „5-end”, „5-Ende”, „5-конец”); \b we wzorcach str
+# obejmuje litery Unicode, więc działa też cyrylica. Dłuższe słowa najpierw („fine” przed „fin”).
+_END_WORD = re.compile(
+    r"\b(" + "|".join(re.escape(w) for w in sorted(i18n.END_WORDS, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE)
+
+
+def _parse_part(part: str, n: int) -> list[int]:
+    p = part.strip().lower()
+    if not p:
+        return []
+    p = _END_WORD.sub(str(n), p)
+    m = re.fullmatch(r"(\d{0,9})\s*-\s*(\d{0,9})", p)
+    if m:
+        a = int(m.group(1)) if m.group(1) else 1
+        b = int(m.group(2)) if m.group(2) else n
+        if a < 1 or b < 1 or a > n or b > n:
+            raise RangeError(tr("Zakres „{part}” wykracza poza strony 1–{n}.", part=part.strip(), n=n))
+        step = 1 if b >= a else -1
+        return list(range(a - 1, b - 1 + step, step))
+    if re.fullmatch(r"\d{1,9}", p):
+        v = int(p)
+        if v < 1 or v > n:
+            raise RangeError(tr("Strona {page} nie istnieje (dostępne 1–{n}).", page=v, n=n))
+        return [v - 1]
+    raise RangeError(tr("Nie rozumiem fragmentu „{part}”. Przykład: 1-3, 5, 8-", part=part.strip()[:30]))
+
+
+def parse_groups(text: str, n: int) -> list[list[int]]:
+    """'1-3, 4+7, 9-' → [[0,1,2],[3,6],[8..n-1]] (indeksy od 0).
+    Grupy oddziela przecinek, średnik lub nowa linia; '+' łączy fragmenty w jedną grupę."""
+    text = _DASHES.sub("-", text or "")
+    groups: list[list[int]] = []
+    for chunk in re.split(r"[,;\n]+", text):
+        if not chunk.strip():
+            continue
+        g: list[int] = []
+        for part in chunk.split("+"):
+            g.extend(_parse_part(part, n))
+        if g:
+            groups.append(g)
+    if not groups:
+        raise RangeError(tr("Wpisz zakresy stron, np. 1-3, 4-6, 7-"))
+    return groups
+
+
+def parse_pages(text: str, n: int) -> list[int]:
+    """Spłaszczona lista stron (bez powtórzeń, w kolejności wpisania)."""
+    seen: set[int] = set()
+    out: list[int] = []
+    for g in parse_groups(text.replace(";", ",").replace("+", ","), n):
+        for i in g:
+            if i not in seen:
+                seen.add(i)
+                out.append(i)
+    return out
+
+
+def plan_each_page(n: int) -> list[list[int]]:
+    return [[i] for i in range(n)]
+
+
+def plan_every_n(n: int, k: int) -> list[list[int]]:
+    k = max(1, int(k))
+    return [list(range(i, min(i + k, n))) for i in range(0, n, k)]
+
+
+def plan_equal_parts(n: int, parts: int) -> list[list[int]]:
+    parts = max(1, min(int(parts), n))
+    base, extra = divmod(n, parts)
+    out, start = [], 0
+    for i in range(parts):
+        size = base + (1 if i < extra else 0)
+        out.append(list(range(start, start + size)))
+        start += size
+    return out
+
+
+def plan_cuts(items: Sequence[PageItem]) -> list[list[int]]:
+    out: list[list[int]] = []
+    cur: list[int] = []
+    for i, it in enumerate(items):
+        cur.append(i)
+        if it.cut_after and i != len(items) - 1:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def describe_group(g: Sequence[int]) -> str:
+    """[0,1,2,5] → '1–3, 6'"""
+    if not g:
+        return ""
+    parts = []
+    start = prev = g[0]
+    for v in list(g[1:]) + [None]:
+        if v is not None and v == prev + 1:
+            prev = v
+            continue
+        parts.append(f"{start + 1}" if start == prev else f"{start + 1}–{prev + 1}")
+        if v is not None:
+            start = prev = v
+    return ", ".join(parts)
+
+
+# --------------------------------------------------------------------------
+# Nazwy plików
+# --------------------------------------------------------------------------
+
+_INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def sanitize_filename(name: str) -> str:
+    name = _INVALID.sub("_", name).strip().rstrip(".")
+    return name or tr("dokument", ctx="domyślna nazwa pliku")
+
+
+# pole w nawiasach z atrybutem, indeksem, konwersją albo formatem ({nazwa.upper}, {nr!r}, {od:03}) – odrzucamy
+_PATTERN_SPEC = re.compile(r"\{[^}]*[.\[!:]")
+# pola pokazywane użytkownikowi: po polsku tylko w wersji polskiej (działają zawsze oba zestawy,
+# zob. i18n.PATTERN_FIELDS)
+_PATTERN_SHOWN_PL = ("nazwa", "nr", "od", "do")  # i18n: ignore – nazwy pól (składnia), nie tekst
+_PATTERN_SHOWN_OTHER = ("name", "nr", "from", "to")
+
+
+def pattern_field_tokens(lang: "str | None" = None) -> tuple[str, str, str, str]:
+    """Pola wzorca nazw części w danym języku: ('{nazwa}', '{nr}', '{od}', '{do}') po polsku,
+    w pozostałych językach ('{name}', '{nr}', '{from}', '{to}')."""
+    shown = _PATTERN_SHOWN_PL if (lang or i18n.language()) == i18n.SOURCE else _PATTERN_SHOWN_OTHER
+    name, nr, first, last = ("{" + f + "}" for f in shown)
+    return name, nr, first, last
+
+
+def _pattern_hint_kw() -> dict[str, str]:
+    name, nr, first, last = pattern_field_tokens()
+    return {"name_field": name, "nr_field": nr, "from_field": first, "to_field": last}
+
+
+def _pattern_values(base: str, i: int, width: int, first: int, last: int) -> dict:
+    """Wartości wszystkich aliasów pól wzorca (polskie i angielskie oraz dawne {n})."""
+    canon = {"name": base, "nr": str(i).zfill(width), "n": i, "from": first, "to": last}
+    values = {alias: canon[field] for alias, field in i18n.PATTERN_FIELDS.items() if field in canon}
+    values.setdefault("n", i)
+    return values
+
+
+def split_names(pattern: str, base: str, groups: Sequence[Sequence[int]]) -> list[str]:
+    """Nazwy plików części wg wzorca z polami {nazwa}/{name}, {nr}, {od}/{from}, {do}/{to}
+    (oraz dawnym {n} – numer bez zer). Pusty wzorzec = domyślny w bieżącym języku. Rzuca RangeError."""
+    pattern = (pattern or "").strip() or i18n.default_pattern()
+    if _PATTERN_SPEC.search(pattern):
+        raise RangeError(tr("Wzorzec nazwy może zawierać tylko pola {name_field}, {nr_field}, {from_field} "
+                            "i {to_field}.", **_pattern_hint_kw()))
+    width = max(2, len(str(len(groups))))
+    names = []
+    for i, g in enumerate(groups, 1):
+        first = g[0] + 1 if g else 0
+        last = g[-1] + 1 if g else 0
+        try:
+            stem = pattern.format(**_pattern_values(base, i, width, first, last))
+        except Exception:
+            raise RangeError(tr("Niepoprawny wzorzec nazwy – sprawdź nawiasy {braces} i nazwy pól "
+                                "({name_field}, {nr_field}, {from_field}, {to_field}).",
+                                braces="{ }", **_pattern_hint_kw()))
+        stem = re.sub(r"\.pdf$", "", stem.strip(), flags=re.I)
+        names.append(sanitize_filename(stem) + ".pdf")
+    # zapobiegaj zduplikowanym nazwom (np. wzorzec bez {nr})
+    seen: dict[str, int] = {}
+    out = []
+    for nm in names:
+        key = nm.lower()
+        if key in seen:
+            seen[key] += 1
+            stem, ext = os.path.splitext(nm)
+            nm = f"{stem}_{seen[key]}{ext}"
+        else:
+            seen[key] = 1
+        out.append(nm)
+    return out
+
+
+# --------------------------------------------------------------------------
+# Zapis
+# --------------------------------------------------------------------------
+
+ProgressCallback = Callable[[int, int], None]
+
+
+class Cancelled(Exception):
+    pass
+
+
+def _runs(items: Sequence[PageItem]) -> list[list[PageItem]]:
+    """Grupuje kolejne strony z tego samego pliku (rosnąco, ten sam obrót)."""
+    runs: list[list[PageItem]] = []
+    run: list[PageItem] = []
+    for it in items:
+        if run and it.sid == run[-1].sid and it.page == run[-1].page + 1 and it.rotation == run[-1].rotation:
+            run.append(it)
+        else:
+            if run:
+                runs.append(run)
+            run = [it]
+    if run:
+        runs.append(run)
+    return runs
+
+
+def _to_pdf_space(page) -> "fitz.Matrix":
+    """Przestrzeń get_links()/get_toc() strony -> surowe współrzędne PDF (obrót, CropBox, MediaBox)."""
+    cb, mb = page.cropbox, page.mediabox
+    return page.derotation_matrix * fitz.Matrix(1, 0, 0, -1, cb.x0, mb.y1 - cb.y0)
+
+
+def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> None:
+    """Odtwarza linki (także wewnętrzne, z przeliczonymi numerami stron)."""
+    first_pos: dict[tuple[int, int], int] = {}
+    for k, it in enumerate(items):
+        first_pos.setdefault((it.sid, it.page), k)
+    for k, it in enumerate(items):
+        src = sources.get(it.sid)
+        if src is None:
+            continue
+        try:
+            spg = src.doc[it.page]
+            links = spg.get_links()
+        except Exception:
+            continue
+        for lnk in links:
+            try:
+                lnk = {key: v for key, v in lnk.items() if key not in ("xref", "id")}
+                kind = lnk.get("kind")
+                named = False
+                if kind == fitz.LINK_NAMED and lnk.get("page", -1) is not None and lnk.get("page", -1) >= 0:
+                    kind = lnk["kind"] = fitz.LINK_GOTO
+                    named = True              # cel nazwany: „to” jest już w surowych współrzędnych PDF
+                if kind == fitz.LINK_GOTO:
+                    tgt = first_pos.get((it.sid, lnk.get("page", -1)))
+                    if tgt is None:
+                        continue
+                    if lnk.get("to") is not None:
+                        p = fitz.Point(lnk["to"])
+                        raw = p if named else p * _to_pdf_space(src.doc[lnk["page"]])
+                        lnk["to"] = raw * out[tgt].transformation_matrix
+                    lnk["page"] = tgt
+                    lnk.pop("nameddest", None)
+                elif kind not in (fitz.LINK_URI, fitz.LINK_LAUNCH, fitz.LINK_GOTOR):
+                    continue
+                # insert_link odwraca transformation_matrix strony wynikowej
+                lnk["from"] = fitz.Rect(lnk["from"]) * _to_pdf_space(spg) * out[k].transformation_matrix
+                out[k].insert_link(lnk)
+            except Exception as exc:
+                _log(f"link: {exc!r}")
+
+
+def _copy_outline(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> None:
+    first_pos: dict[tuple[int, int], int] = {}
+    for k, it in enumerate(items):
+        first_pos.setdefault((it.sid, it.page), k)
+    toc, seen = [], set()
+    for it in items:
+        if it.sid in seen:
+            continue
+        seen.add(it.sid)
+        src = sources.get(it.sid)
+        if src is None:
+            continue
+        try:
+            entries = src.doc.get_toc(simple=False)
+        except Exception:
+            continue
+        stack: list[int] = []        # poziomy zachowanych przodków
+        for entry in entries:
+            lvl, title, pno = entry[0], entry[1], entry[2]
+            dest = entry[3] if len(entry) > 3 else None
+            while stack and stack[-1] >= lvl:
+                stack.pop()
+            tgt = first_pos.get((it.sid, pno - 1))
+            if tgt is None:
+                continue
+            row = [len(stack) + 1, title, tgt + 1]
+            stack.append(lvl)
+            to = dest.get("to") if isinstance(dest, dict) else None
+            kind = dest.get("kind") if isinstance(dest, dict) else None
+            if to is not None and kind in (fitz.LINK_GOTO, fitz.LINK_NAMED):
+                try:
+                    # cel nazwany: współrzędne są już surowe (PDF)
+                    raw = (fitz.Point(to) if kind == fitz.LINK_NAMED
+                           else fitz.Point(to) * _to_pdf_space(src.doc[pno - 1]))
+                    opg = out[tgt]
+                    q = raw * ~opg.rotation_matrix          # set_toc mnoży przez tę macierz ponownie
+                    row.append({"kind": fitz.LINK_GOTO, "zoom": dest.get("zoom") or 0,
+                                "to": fitz.Point(q.x, opg.cropbox.height - q.y)})
+                except Exception:
+                    pass
+            toc.append(row)
+    if toc:
+        try:
+            out.set_toc(toc)
+        except Exception as exc:
+            _log(f"toc: {exc!r}")
+
+
+def _unmojibake(s: str) -> str:
+    """PyMuPDF 1.28 zwraca nazwy załączników jako UTF-8 odczytane jako Latin-1."""
+    try:
+        return s.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return s
+
+
+def _copy_catalog_extras(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc],
+                         attach_sids: "set[int] | None" = None) -> None:
+    sids = []
+    for it in items:
+        if it.sid not in sids:
+            sids.append(it.sid)
+    if len(sids) == 1:
+        src = sources.get(sids[0])
+        if src is not None:
+            whole = [it.page for it in items] == list(range(src.page_count))
+            try:
+                if whole:
+                    labels = src.doc.get_page_labels()
+                    if labels:
+                        out.set_page_labels(labels)
+            except Exception as exc:
+                _log(f"labels: {exc!r}")
+            try:
+                lang = src.doc.language
+                if lang:
+                    out.set_language(lang)
+            except Exception:
+                pass
+    used_names: set[str] = set()
+    for sid in sids:
+        src = sources.get(sid)
+        if src is None or (attach_sids is not None and sid not in attach_sids):
+            continue
+        try:
+            names = src.doc.embfile_names()
+        except Exception:
+            continue
+        for nm in names:
+            try:
+                info = src.doc.embfile_info(nm)
+                nice = _unmojibake(nm)
+                new, k = nice, 2
+                while new in used_names:
+                    new = f"{nice} ({k})"
+                    k += 1
+                used_names.add(new)
+                out.embfile_add(new, src.doc.embfile_get(nm),
+                                filename=_unmojibake(info.get("filename") or nm),
+                                ufilename=_unmojibake(info.get("ufilename") or nm),
+                                desc=_unmojibake(info.get("description") or info.get("desc") or ""))
+            except Exception as exc:
+                _log(f"embfile: {exc!r}")
+
+
+def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
+                   progress: "ProgressCallback | None" = None,
+                   cancelled: "Callable[[], bool] | None" = None,
+                   base_done: int = 0, total: "int | None" = None,
+                   attach_sids: "set[int] | None" = None) -> fitz.Document:
+    """Składa nowy dokument z listy stron. Wywołujący trzyma FITZ_LOCK."""
+    total = total if total is not None else len(items)
+    out = fitz.open()
+    done = base_done
+    runs = _runs(items)
+
+    # Mapa przeszczepów (graft map) PyMuPDF dzieli wspólne zasoby (czcionki, obrazy) między
+    # kolejnymi wstawieniami z tego samego pliku. Zamykamy ją („final”) dopiero przy ostatnim
+    # fragmencie danego pliku albo gdy ta sama strona ma trafić do wyniku ponownie – wtedy
+    # kopia musi dostać własne obiekty (adnotacje, pola formularzy).
+    next_same: dict[int, "int | None"] = {}
+    last_seen: dict[int, int] = {}
+    for i in range(len(runs) - 1, -1, -1):
+        sid = runs[i][0].sid
+        next_same[i] = last_seen.get(sid)
+        last_seen[sid] = i
+    epoch_pages: dict[int, set[int]] = {}
+    own_cache: dict[tuple[int, int], bool] = {}
+
+    def needs_own_copy(src: SourceDoc, pno: int) -> bool:
+        """Strona z adnotacjami lub polami formularza musi mieć własne obiekty przy powtórzeniu.
+        Pozostałe strony mogą dzielić treść i zasoby (linki odtwarzamy osobno)."""
+        key = (src.sid, pno)
+        if key not in own_cache:
+            try:
+                pg = src.doc[pno]
+                own_cache[key] = pg.first_widget is not None or any(
+                    a.type[0] != fitz.PDF_ANNOT_LINK for a in pg.annots())
+            except Exception:
+                own_cache[key] = True
+        return own_cache[key]
+
+    try:
+        for i, run in enumerate(runs):
+            sid = run[0].sid
+            src = sources.get(sid)
+            if src is None:
+                raise PdfError(tr("Brakuje pliku źródłowego dla części stron."))
+            pages = epoch_pages.setdefault(sid, set())
+            pages.update(it.page for it in run if needs_own_copy(src, it.page))
+            j = next_same[i]
+            final = j is None or any(it.page in pages for it in runs[j])
+            if final:
+                epoch_pages[sid] = set()
+            for k in range(0, len(run), INSERT_CHUNK):
+                if cancelled and cancelled():
+                    raise Cancelled()
+                part = run[k:k + INSERT_CHUNK]
+                last_part = k + INSERT_CHUNK >= len(run)
+                start_count = out.page_count
+                try:
+                    out.insert_pdf(src.doc, from_page=part[0].page, to_page=part[-1].page,
+                                   links=False, annots=True, final=1 if (final and last_part) else 0)
+                except RuntimeError as exc:
+                    _log(f"insert_pdf {src.name}: {exc!r}")
+                    raise PdfError(tr("Nie udało się skopiować stron z „{name}”.", name=src.name))
+                rot = run[0].rotation
+                if rot:
+                    for pno in range(start_count, out.page_count):
+                        pg = out[pno]
+                        pg.set_rotation((pg.rotation + rot) % 360)
+                done += len(part)
+                if progress:
+                    progress(done, total)
+        if cancelled and cancelled():
+            raise Cancelled()
+        _copy_links(out, items, sources)
+        _copy_outline(out, items, sources)
+        _copy_catalog_extras(out, items, sources, attach_sids)
+    except BaseException:
+        out.close()
+        raise
+    return out
+
+
+def _metadata_for(items: Sequence[PageItem], sources: dict[int, SourceDoc], out_path: str) -> dict:
+    meta: dict = {}
+    sids = {it.sid for it in items}
+    if len(sids) == 1:
+        src = sources.get(next(iter(sids)))
+        if src is not None:
+            try:
+                meta = {k: v for k, v in (src.doc.metadata or {}).items()
+                        if k in ("author", "subject", "keywords") and v}
+            except Exception:
+                meta = {}
+    meta.update({"title": os.path.splitext(os.path.basename(out_path))[0],
+                 "producer": f"{APP_NAME} (PyMuPDF)", "creator": APP_NAME})
+    return meta
+
+
+def _create_temp(folder: str) -> str:
+    """Tworzy pusty plik tymczasowy w folderze docelowym; brak uprawnień -> PermissionError od razu."""
+    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOINHERIT", 0)
+    for _ in range(50):
+        tmp = os.path.join(folder, f"~{APP_ID.lower()}_{secrets.token_hex(6)}.pdf")
+        try:
+            os.close(os.open(tmp, flags, 0o600))
+            return tmp
+        except FileExistsError:
+            continue
+    raise PermissionError(folder)
+
+
+def check_writable(folder: str) -> "str | None":
+    """Zwraca komunikat błędu, jeśli do folderu nie da się zapisać (None = w porządku)."""
+    if not os.path.isdir(folder):
+        return None if os.path.isabs(folder) else tr("Podaj pełną ścieżkę folderu.")
+    try:
+        tmp = _create_temp(folder)
+        os.remove(tmp)
+        return None
+    except PermissionError:
+        return tr("Brak uprawnień do zapisu w folderze „{folder}”. Wybierz inny folder.", folder=folder)
+    except OSError:
+        return tr("Nie można użyć folderu „{folder}”.", folder=folder)
+
+
+def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) -> None:
+    folder = os.path.dirname(os.path.abspath(out_path)) or "."
+    base = os.path.basename(out_path)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        tmp = _create_temp(folder)
+    except PermissionError:
+        raise PdfError(tr("Brak uprawnień do zapisu w folderze „{folder}”. Wybierz inny folder.", folder=folder))
+    except OSError:
+        raise PdfError(tr("Nie można użyć folderu „{folder}” – sprawdź, czy ścieżka jest poprawna.",
+                          folder=folder))
+    try:
+        if meta:
+            try:
+                doc.set_metadata(meta)
+            except Exception:
+                pass
+        doc.save(tmp, garbage=2, deflate=True, use_objstms=1)
+        try:
+            os.replace(tmp, out_path)
+        except PermissionError:
+            raise PdfError(tr("Nie można zapisać „{name}” – plik jest otwarty w innym programie "
+                              "albo brak uprawnień do folderu.", name=base))
+        except OSError as exc:
+            # opis błędu pochodzi z systemu (w języku systemu Windows)
+            raise PdfError(tr("Nie można zapisać „{name}”: {reason}.", name=base, reason=exc.strerror or exc))
+    except PdfError:
+        raise
+    except PermissionError:
+        raise PdfError(tr("Brak uprawnień do zapisu w folderze „{folder}”.", folder=folder))
+    except Exception as exc:
+        _log(f"save {out_path}: {exc!r}")
+        raise PdfError(tr("Zapis „{name}” nie powiódł się. Sprawdź, czy na dysku jest wolne miejsce.",
+                          name=base))
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def write_pdf(items: Sequence[PageItem], sources: dict[int, SourceDoc], out_path: str,
+              progress: "ProgressCallback | None" = None,
+              cancelled: "Callable[[], bool] | None" = None) -> str:
+    if not items:
+        raise PdfError(tr("Dokument nie ma żadnych stron."))
+    with FITZ_LOCK:
+        doc = build_document(items, sources, progress, cancelled)
+        try:
+            if cancelled and cancelled():
+                raise Cancelled()
+            _save_atomic(doc, out_path, _metadata_for(items, sources, out_path))
+        finally:
+            doc.close()
+    return out_path
+
+
+def write_split(groups: Sequence[Sequence[PageItem]], names: Sequence[str], folder: str,
+                sources: dict[int, SourceDoc],
+                progress: "ProgressCallback | None" = None,
+                cancelled: "Callable[[], bool] | None" = None) -> list[str]:
+    total = sum(len(g) for g in groups)
+    done = 0
+    written: list[str] = []
+    attached: set[int] = set()
+    for g, nm in zip(groups, names):
+        if not g:
+            continue
+        if cancelled and cancelled():
+            raise Cancelled()
+        path = os.path.join(folder, nm)
+        new_sids = {it.sid for it in g} - attached
+        attached |= new_sids
+        with FITZ_LOCK:
+            doc = build_document(g, sources, progress, cancelled, base_done=done, total=total,
+                                 attach_sids=new_sids)
+            try:
+                _save_atomic(doc, path, _metadata_for(g, sources, path))
+            finally:
+                doc.close()
+        done += len(g)
+        written.append(path)
+    return written
+
+
+# --------------------------------------------------------------------------
+# Rozmiary plików
+# --------------------------------------------------------------------------
+
+# języki z kropką dziesiętną (pozostałe obsługiwane – pl, de, es, it, uk, ru – używają przecinka)
+_DECIMAL_POINT_LANGS = {"en"}
+
+
+def _decimal(v: float) -> str:
+    s = f"{v:.1f}"
+    return s if i18n.language() in _DECIMAL_POINT_LANGS else s.replace(".", ",")
+
+
+def human_size(n: int) -> str:
+    """Rozmiar pliku w bieżącym języku: „1,5 MB” / „1.5 MB” / „1,5 МБ”."""
+    v = float(n)
+    if v < 1024:
+        return tr("{size} B", ctx="rozmiar pliku", size=int(v))
+    v /= 1024
+    if v < 1024:
+        return tr("{size} KB", ctx="rozmiar pliku", size=_decimal(v))
+    v /= 1024
+    if v < 1024:
+        return tr("{size} MB", ctx="rozmiar pliku", size=_decimal(v))
+    return tr("{size} GB", ctx="rozmiar pliku", size=_decimal(v / 1024))

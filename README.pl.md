@@ -1,0 +1,119 @@
+# SoM PDF (Split or Merge PDF)
+
+*English description: [README.md](README.md)*
+
+![SoM PDF](docs/okno.png)
+
+Program dla Windows do **łączenia i dzielenia plików PDF** z podglądem stron (dawniej „Spinacz PDF”).
+Interfejs w 7 językach: polski, angielski, niemiecki, hiszpański, włoski, ukraiński, rosyjski (przełącznik w nagłówku).
+
+## Co potrafi
+
+- **Dodawanie plików** – PDF oraz zdjęcia (JPG, PNG, TIFF, BMP, GIF): przycisk *Dodaj pliki*, `Ctrl+O`
+  albo przeciągnięcie plików (lub całego folderu) na okno. Pliki zabezpieczone hasłem – program zapyta o hasło.
+- **Wybór stron z plików** – lewy panel pokazuje strony zaznaczonego pliku. Zaznacz je myszą (Ctrl/Shift, ramka)
+  albo wpisz zakres, np. `1-3, 7`, i naciśnij Enter. Zielony znaczek ✓ oznacza strony, które już są w dokumencie.
+- **Układanie nowego dokumentu** – przeciąganie stron (również między panelami), obrót (`R` / `Shift+R`),
+  duplikowanie (`Ctrl+D`), usuwanie (`Delete`), przesuwanie (`Ctrl+←/→`, `Ctrl+Home/End`), odwracanie kolejności,
+  porządkowanie według plików. Wszystko można cofnąć (`Ctrl+Z`) i ponowić (`Ctrl+Y`).
+- **Podgląd z powiększeniem** – panel *Podgląd* po prawej; dwuklik albo spacja otwiera duży podgląd.
+  `Ctrl + kółko` – powiększenie, przyciski: dopasuj do szerokości / cała strona, 10–600%.
+- **Łączenie** – *Zapisz PDF* (`Ctrl+S`) zapisuje ułożone strony jako jeden plik.
+- **Dzielenie** – *Podziel…* (`Ctrl+Shift+S`): według zakresów (`1-3, 4-6, 7-`, `+` łączy fragmenty),
+  co N stron, na równe części, każda strona osobno, w miejscach cięć (`K` wstawia cięcie za stroną) albo
+  tylko zaznaczone strony. Nazwy plików według wzorca `{nazwa}_{nr}` (także `{od}`, `{do}`).
+- Motyw jasny i ciemny, skróty klawiszowe pod `F1`.
+
+Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą).
+
+## Uruchamianie ze źródeł
+
+```bash
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe run.py
+```
+
+## Dwie wersje: instalacyjna i przenośna
+
+| | `SoMPDF-Setup.exe` – instalator | `SoMPDF.exe` – wersja przenośna |
+|---|---|---|
+| Uruchamianie | ok. 0,5–0,6 s do okna programu | ok. 3 s (za każdym razem rozpakowuje się do `%LOCALAPPDATA%\SoMPDF\runtime`) |
+| Instalacja | tak – domyślnie tylko dla bieżącego użytkownika, bez uprawnień administratora (`%LOCALAPPDATA%\Programs\SoM PDF`); można wybrać instalację dla wszystkich | nie – jeden plik, np. na pendrive |
+| Dodatki | skrót w menu Start, opcjonalnie: skrót na pulpicie, „Wyślij do” (kilka plików naraz), „Otwórz za pomocą” dla PDF i obrazów; deinstalator w Ustawieniach Windows | – |
+
+Obie wersje mają te same funkcje i wspólne ustawienia. Kolejne wersje programu wydawane są zawsze w obu postaciach.
+Instalator nowej wersji aktualizuje poprzednią (zamyka uruchomiony program, usuwa stare biblioteki).
+
+**Język instalatora i programu.** Na początku instalator zawsze pokazuje okno wyboru języka (7 języków).
+Zaproponowany jest język poprzedniej instalacji, a przy pierwszej – język Windows (inny niż 7 obsługiwanych → angielski).
+- Pierwsza instalacja: wybrany język staje się językiem programu.
+- Aktualizacja: wybranie **innego** języka niż zaproponowany zmienia język programu; zatwierdzenie zaproponowanego
+  zostawia język ustawiony w programie przełącznikiem.
+- Instalacja dla wszystkich użytkowników zapisuje dodatkowo język domyślny w `HKLM\Software\SoM\SoMPDF`
+  (dla kont, które nie wybrały języka; usuwany przy deinstalacji). Świadomie zmieniony język trafia do ustawień
+  osoby, która uruchomiła instalator – także wtedy, gdy UAC zatwierdził administrator z innego konta (nie dotyczy
+  „Uruchom jako administrator”: wtedy do ustawień konta administratora). Gdy zasady firmowe blokują narzędzia
+  rejestru (`reg.exe`), instalator pokazuje wskazówkę, żeby zmienić język przełącznikiem w programie.
+- `SoMPDF-Setup.exe /LANG=it` pomija okno wyboru (instalacja z wiersza poleceń).
+
+Wersja instalowana startuje szybciej, bo program leży w folderze (nic nie trzeba rozpakowywać), a ekran ładowania
+pokazuje się tylko przy wyjątkowo wolnym starcie (np. pierwszym po włączeniu komputera). Silnik PDF (PyMuPDF) jest
+wczytywany w tle dopiero po pokazaniu okna. Pomiar: `python tools/startup_timing.py ŚCIEŻKA\SoMPDF.exe --runs 5`.
+
+## Budowanie
+
+```bash
+.venv\Scripts\python.exe build_exe.py
+```
+
+Powstają w katalogu projektu: `SoMPDF.exe` (przenośna, ok. 45 MB) i `SoMPDF-Setup.exe` (instalator, ok. 33 MB;
+po instalacji ok. 100 MB). Instalator buduje Inno Setup 6 (`ISCC.exe` – szukany w PATH, zmiennej `ISCC`,
+`D:\PROGRAMY\Inno Setup 6` i typowych folderach) ze skryptu `installer\SoMPDF.iss`; bez niego powstaje tylko
+wersja przenośna (`--no-installer` – świadomie). `--installer-only` przebudowuje sam instalator z gotowego
+`dist\SoMPDF` (po zmianach tylko w `installer\SoMPDF.iss`; sprawdza, że wersja w exe zgadza się z `__version__`).
+Wersja programu: `spinacz/__init__.py` (`__version__`).
+Szybki test silnika: `SoMPDF.exe --selftest` (wynik w `%TEMP%\spinacz_selftest.txt`); przejście kreatora instalacji
+ze zrzutami – na kopii testowej, która nie dotyka zainstalowanego programu ani jego ustawień (inny identyfikator,
+nazwa „SoM PDF TEST”, język w kluczu `SoMPDF-Test`, bez „Otwórz za pomocą”):
+
+```bash
+.venv\Scripts\python.exe build_exe.py --test-installer
+.venv\Scripts\python.exe tools/installer_check.py dist\SoMPDF-Setup-TEST.exe ZRZUTY FOLDER_TESTOWY --lang "" --choose Italiano
+```
+
+Kopia testowa sprawdza to, co zapisuje **instalator**. Zainstalowanego programu „SoM PDF TEST” nie należy
+uruchamiać – to ten sam `SoMPDF.exe`, który czyta i zapisuje zwykłe ustawienia programu; język wybrany w kreatorze
+sprawdza się w rejestrze: `reg query HKCU\Software\SoM\SoMPDF-Test /v language`. Stan przed i po teście:
+`powershell -File tools\install_state.ps1 > przed.txt` (skróty z sumami kontrolnymi, przypięcia, klucze).
+`--test-installer /DTestOriginalUser` – kopia, która także „tylko dla mnie” zapisuje język tak jak instalacja dla
+wszystkich (jako użytkownik, który uruchomił instalator); dodatkowo `/DRegExe={sys}\brak.exe` – komunikat o nieudanym
+zapisie. W Git Bash z `MSYS_NO_PATHCONV=1`, inaczej `/D…` zamienia się w ścieżkę. Deinstalacja kopii:
+`unins000.exe /VERYSILENT` w jej folderze, potem usunąć `HKCU\Software\SoM\SoMPDF-Test`.
+
+Program można też uruchomić z plikami lub folderami jako argumentami (np. przeciągając je na ikonę `SoMPDF.exe`).
+
+## Jak to działa
+
+- `spinacz/pdfcore.py` – silnik PDF bez Qt: otwieranie (PDF, obrazy, pliki chronione hasłem), składanie nowego dokumentu
+  (wspólne czcionki i obrazy nie są kopiowane wielokrotnie, linki i zakładki są przeliczane na nowe numery stron),
+  zapis atomowy, plany podziału i nazwy plików.
+- `spinacz/renderproc.py` + `spinacz/render.py` – miniatury i podglądy renderuje osobny proces, więc nawet ciężkie strony
+  nie blokują okna; kolejka najpierw obsługuje strony widoczne na ekranie.
+- `spinacz/preview.py` – podgląd z powiększeniem do 600%: cała strona w umiarkowanej rozdzielczości plus ostry wycinek
+  widocznego fragmentu.
+- Ustawienia: rejestr `HKCU\Software\SoM\SoMPDF` (przy pierwszym starcie kopiowane z dawnego `Spinacz\SpinaczPDF`);
+  dziennik błędów: `%LOCALAPPDATA%\SoMPDF\bledy.log`.
+- `spinacz/i18n.py`, `spinacz/locales/` – tłumaczenia (teksty źródłowe po polsku); `tools/i18n_tool.py check` sprawdza katalogi.
+
+## Testy
+
+```bash
+.venv\Scripts\python.exe -m pytest -q tests
+```
+
+## Licencja
+
+SoM PDF to wolne oprogramowanie: © 2026 Mariusz Kolasiński (Kolachow), [GNU AGPL-3.0 lub nowsza](LICENSE).
+Program korzysta z PyMuPDF (AGPL-3.0), Qt for Python (LGPL-3.0) i innych składników wymienionych
+w [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

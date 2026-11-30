@@ -1,0 +1,22 @@
+# Third-party components
+
+SoM PDF itself is licensed under the GNU Affero General Public License v3.0 or later (see [LICENSE](LICENSE)).
+The Windows builds contain the components below, each under its own licence.
+
+| Component | Licence | Source |
+|---|---|---|
+| PyMuPDF / MuPDF (PDF engine), © Artifex Software, Inc. | AGPL-3.0 | https://github.com/pymupdf/PyMuPDF, https://mupdf.com |
+| Qt 6 and Qt for Python (PySide6, shiboken6), © The Qt Company Ltd. and other contributors | LGPL-3.0 ([LGPL-3.0](licenses/LGPL-3.0.txt), [GPL-3.0](licenses/GPL-3.0.txt)) | https://code.qt.io, https://pypi.org/project/PySide6-Essentials/ |
+| Pillow (image import) and the libraries bundled with it | MIT-CMU and others ([Pillow](licenses/Pillow.txt)) | https://github.com/python-pillow/Pillow |
+| Python, © Python Software Foundation | PSF-2.0 ([Python](licenses/Python.txt)) | https://www.python.org |
+| Tcl/Tk (start-up picture of the portable version) | BSD-style (included in [Python](licenses/Python.txt)) | https://www.tcl-lang.org |
+| PyInstaller boot loader | GPL-2.0 with the boot loader exception | https://github.com/pyinstaller/pyinstaller |
+| Lucide icons | ISC ([Lucide](licenses/Lucide.txt)) | https://lucide.dev |
+| Inno Setup (installer) | Inno Setup License | https://jrsoftware.org/isinfo.php |
+| Microsoft Visual C++ runtime | Microsoft redistributable terms | https://visualstudio.microsoft.com |
+
+Qt is linked dynamically; its libraries can be replaced in the installed program's `_internal\PySide6` folder.
+The application icon and the illustration are original vector drawings based on concepts generated in Canva.
+
+Exact versions are pinned in [requirements.txt](requirements.txt) and [requirements-dev.txt](requirements-dev.txt).
+The complete source of every SoM PDF release is available at https://github.com/Kolachow/som-pdf.
