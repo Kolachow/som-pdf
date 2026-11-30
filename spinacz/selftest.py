@@ -50,6 +50,9 @@ def _image_check(tmp: str) -> "list[str]":
     with open(os.path.join(tmp, "a.psd"), "wb") as fh:
         fh.write(struct.pack(">4sH6xHIIHHIIIH", b"8BPS", 1, 3, 40, 60, 8, 3, 0, 0, 0, 0)
                  + b"".join(bytes([c]) * 2400 for c in color))
+    with open(os.path.join(tmp, "a.svg"), "w", encoding="utf-8") as fh:        # tekst wymaga Qt i czcionek w procesie pomocniczym
+        fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#c81e28"/>'
+                 '<text x="300" y="350" font-family="Arial" font-size="40">SoM PDF – żółć</text></svg>')
     service = ConvertService()
     bad = []
     try:
@@ -59,6 +62,8 @@ def _image_check(tmp: str) -> "list[str]":
                 done = service.convert(path, importers.detect(path))
                 with fitz.open("pdf", done.pdf) as doc:
                     pixel = doc[0].get_pixmap().pixel(20, 20)
+                    if fmt.id == "svg" and "żółć" not in doc[0].get_text():
+                        bad.append("svg: brak tekstu")
                 if any(abs(a - b) > 6 for a, b in zip(pixel, color)):
                     bad.append(f"{fmt.id} {pixel}")
             except Exception as exc:

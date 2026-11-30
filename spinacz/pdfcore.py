@@ -165,6 +165,8 @@ NOTE_TEXTS = {
     "16bit": N_("Obraz 16-bitowy zapisano z 8 bitami na kolor."),
     "animation": N_("Dodano tylko pierwszą klatkę animacji."),
     "hdr": N_("Obraz HDR – kolory mogą wyglądać inaczej."),
+    "svg_external": N_("Pominięto elementy wczytywane z innych plików."),
+    "svg_partial": N_("Pominięto część efektów, których program nie obsługuje."),
     "no_composite": N_("Plik zapisano bez podglądu złożonych warstw – strona może być pusta."),
 }
 

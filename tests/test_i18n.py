@@ -289,7 +289,7 @@ def collect(win, with_toast: bool = True) -> list[tuple[str, str, str]]:
 
 
 def _data_tokens() -> list[str]:
-    toks = [APP_NAME, *i18n.LANGUAGES.values(), *i18n.BADGES.values()]
+    toks = [APP_NAME, "SVG", *i18n.LANGUAGES.values(), *i18n.BADGES.values()]
     for f in SAMPLE_FILES:
         toks += [os.path.join(SAMPLES, f), f, os.path.splitext(f)[0]]
     toks += [SAMPLES, SAMPLES.replace("\\", "/")]
@@ -298,7 +298,7 @@ def _data_tokens() -> list[str]:
 
 _SHORTCUT = re.compile(r"(?:\b(?:Ctrl|Shift|Alt)\s*\+\s*)+[^\s)]+")
 _KEYS = re.compile(r"\b(Ctrl|Shift|Alt|Del|Delete|Esc|Enter|Space|Home|End|Backspace|F\d{1,2})\b")
-_FORMATS = re.compile(r"\b(PDF|JPG|PNG|TIFF)\b")
+_FORMATS = re.compile(r"\b(PDF|JPG|PNG|TIFF|PSD|SVG)\b")
 
 
 def _letters_outside_pseudo(text: str) -> str:

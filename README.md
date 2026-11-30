@@ -8,8 +8,8 @@ A Windows program for **merging and splitting PDF files** with page previews –
 
 ## Features
 
-- **Add files** – PDFs and pictures (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX), by button, `Ctrl+O` or drag and drop (files or a whole
-  folder). Password-protected PDFs are supported: the program asks for the password.
+- **Add files** – PDFs, pictures (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX) and SVG drawings, by button, `Ctrl+O` or
+  drag and drop (files or a whole folder). An SVG stays a vector drawing with real text. Password-protected PDFs are supported: the program asks for the password.
 - **Pick pages** – page thumbnails of every added file; select them with the mouse or type a range such as `1-3, 7`.
 - **Arrange the new document** – drag pages, rotate, duplicate, delete, reverse, sort by file. Unlimited undo/redo.
 - **Preview** with zoom up to 600 %.
