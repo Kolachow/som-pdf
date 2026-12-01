@@ -76,6 +76,12 @@ def name(raw: bytes) -> Name:
     return Name(raw.decode("utf-8", "surrogateescape"))
 
 
+def named(value: str) -> bytes:
+    """Nazwa w zapisie PDF."""
+    return b"/" + b"".join(bytes((b,)) if 33 <= b <= 126 and b not in b"#/()<>[]{}%" else b"#%02X" % b
+                           for b in value.encode("utf-8", "surrogateescape"))
+
+
 def number(raw: bytes) -> float:
     v = float(raw) if b"." in raw or len(raw) > 18 else int(raw)
     return max(-MAX_NUMBER, min(MAX_NUMBER, v))

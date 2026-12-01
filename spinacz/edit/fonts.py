@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import re
-from typing import NamedTuple
+from typing import Iterable, NamedTuple
 
 from pymupdf import mupdf
 
@@ -15,6 +15,14 @@ from .resources import present
 
 _RANGES = re.compile(rb"begincodespacerange(.*?)endcodespacerange", re.S)
 _HEX = re.compile(rb"<([0-9A-Fa-f\s]*)>")
+_BFCHAR = re.compile(rb"beginbfchar(.*?)endbfchar", re.S)
+_BFRANGE = re.compile(rb"beginbfrange(.*?)endbfrange", re.S)
+_PAIR = re.compile(rb"<([0-9A-Fa-f\s]*)>\s*<([0-9A-Fa-f\s]*)>")
+_RANGE = re.compile(rb"<([0-9A-Fa-f\s]*)>\s*<([0-9A-Fa-f\s]*)>\s*(?:<([0-9A-Fa-f\s]*)>|\[([^\]]*)\])")
+_SUBSET = re.compile(r"[A-Z]{6}\+")
+_SERIFS = ("times", "serif", "roman", "georgia", "garamond", "cambria", "minion", "palatino", "bookman", "century")
+_IDENTITY = mupdf.FzMatrix()                                # musi żyć tak długo, jak jej internal()
+_SAME = {" ": " \xa0", "\xa0": "\xa0 ", "-": "-\xad\u2010", "\u2010": "\u2010-"}      # znaki wyglądające tak samo
 
 
 class Glyph(NamedTuple):
@@ -70,6 +78,61 @@ def codespace(data: bytes) -> "list[int] | None":
     return lengths
 
 
+def _code(h: bytes) -> int:
+    return int(re.sub(rb"\s", b"", h) or b"0", 16)
+
+
+def several(data: bytes) -> "dict[int, str]":
+    """Kody, które w ToUnicode znaczą kilka znaków naraz (połączenia liter) – MuPDF podaje tylko pojedyncze."""
+    out: "dict[int, str]" = {}
+
+    def text(h: bytes) -> str:
+        raw = re.sub(rb"\s", b"", h)
+        return bytes.fromhex(raw[:len(raw) // 4 * 4].decode("ascii")).decode("utf-16-be", "replace") if len(raw) > 4 else ""
+
+    for block in _BFCHAR.findall(data):
+        for a, b in _PAIR.findall(block):
+            s = text(b)
+            if s:
+                out[_code(a)] = s
+    for block in _BFRANGE.findall(data):
+        for a, b, one, many in _RANGE.findall(block):
+            first = _code(a)
+            if one:
+                s = text(one)
+                for k in range(min(_code(b) - first + 1, 256)) if s else ():
+                    out[first + k] = s[:-1] + _chr(ord(s[-1]) + k)
+            else:
+                for k, h in enumerate(_HEX.findall(many)):
+                    s = text(h)
+                    if s:
+                        out[first + k] = s
+    return out
+
+
+def mapped(data: bytes) -> "set[int] | None":
+    """Kody, których znaczenie podaje ToUnicode (None: nie wszystkie są w tym strumieniu)."""
+    if b"usecmap" in data:
+        return None
+    out: "set[int]" = set()
+    for block in _BFCHAR.findall(data):
+        out.update(_code(a) for a, _ in _PAIR.findall(block))
+    total = 0
+    for block in _BFRANGE.findall(data):
+        for a, b, *_ in _RANGE.findall(block):
+            row = range(_code(a), min(_code(b), 0xFFFF) + 1)
+            total += len(row)
+            if total > 300_000:
+                return None
+            out.update(row)
+    return {c for c in out if c <= 0xFFFF} or None
+
+
+def family(name: str) -> str:
+    """Nazwa czcionki bez oznaczenia podzbioru, małymi literami i bez znaków rozdzielających."""
+    return re.sub(r"[\s,_-]", "", _SUBSET.sub("", name, count=1)).lower()
+
+
 class PdfFont:
     """Jedna czcionka z zasobów strony. Uszkodzona dostaje zamiennik, tak jak przy rysowaniu."""
 
@@ -87,7 +150,17 @@ class PdfFont:
         self.composite = self.subtype == "Type0" or not known and not procs and descendants
         self._glyphs: dict[int, Glyph] = {}
         self._lengths: "list[int] | None" = None
+        self._codes: "dict[str, list[bytes]] | None" = None
+        self._known: "dict[str, bytes | None]" = {}
+        self._shapes: "dict[int, tuple[int, bool]]" = {}
+        self._several: "dict[int, str]" = {}
         self._fd = None
+        tu = mupdf.pdf_dict_gets(obj, "ToUnicode")
+        if mupdf.pdf_is_stream(tu):
+            try:
+                self._several = several(mupdf.pdf_load_stream(tu).fz_buffer_extract())
+            except Exception:
+                pass
         if self.type3:                                     # MuPDF bez stosu zasobów wyłącza przy nich proces
             self._load_type3(pdf)
             return
@@ -120,6 +193,7 @@ class PdfFont:
         self.obj, self.subtype, self.name = None, "", ""
         self.composite = self.type3 = False
         self._glyphs, self._lengths, self._to_unicode = {}, None, None
+        self._codes, self._known, self._shapes, self._several = None, {}, {}, {}
         self._fd = mupdf.ll_pdf_load_hail_mary_font(pdf.m_internal)
         if self._fd is None:
             raise ValueError("font")
@@ -184,6 +258,8 @@ class PdfFont:
         return Glyph(cid, mupdf.ll_pdf_lookup_hmtx(fd, cid).w / 1000.0)
 
     def unicode(self, code: int) -> str:
+        if code in self._several:
+            return self._several[code]
         if self._to_unicode is not None:
             u = mupdf.ll_pdf_lookup_cmap(self._to_unicode, code)
             if u > 0:
@@ -196,6 +272,87 @@ class PdfFont:
                 if u:
                     return _chr(u)
         return _chr(code) if not self.composite and 32 <= code < 127 else "�"
+
+    # ---- pisanie ----------------------------------------------------------------------------
+
+    def _meant(self) -> "Iterable[int]":
+        """Kody dwubajtowe, które mogą coś znaczyć (przegląd wszystkich 65536 trwa)."""
+        if self._fd is not None and self._fd.cid_to_ucs is None:
+            tu = mupdf.pdf_dict_gets(self.obj, "ToUnicode")
+            try:
+                if mupdf.pdf_is_stream(tu) and not present(mupdf.pdf_dict_gets(tu, "UseCMap")):
+                    found = mapped(mupdf.pdf_load_stream(tu).fz_buffer_extract())
+                    if found is not None:
+                        return sorted(found)
+            except Exception:
+                pass
+        return range(65536)
+
+    def _reverse(self) -> "dict[str, list[bytes]]":
+        if self._codes is None:
+            self._codes = {}
+            sizes = [(1, range(256))] if not self.composite else \
+                [(2, self._meant())] if self._lengths is None else \
+                [(1, [b for b in range(256) if self._lengths[b] == 1]),
+                 (2, [b << 8 | k for b in range(256) if self._lengths[b] == 2 for k in range(256)])]
+            for n, codes in sizes:
+                for code in codes:
+                    s = self.unicode(code)
+                    if s and s != "\ufffd":
+                        self._codes.setdefault(s, []).append(code.to_bytes(n, "big"))
+        return self._codes
+
+    @property
+    def style(self) -> "tuple[bool, bool, bool, bool]":
+        """Jaki to krój: (stała szerokość, szeryfy, pogrubiony, pochyły) – według nazwy i opisu w pliku."""
+        name = _SUBSET.sub("", self.name, count=1).lower()
+        flags, weight = 0, 0.0
+        if self.obj is not None:
+            for d in (self.obj, mupdf.pdf_array_get(mupdf.pdf_dict_gets(self.obj, "DescendantFonts"), 0)):
+                fd = mupdf.pdf_dict_gets(d, "FontDescriptor") if present(d) else None
+                if fd is not None and present(fd):
+                    flags = mupdf.pdf_to_int(mupdf.pdf_dict_gets(fd, "Flags"))
+                    weight = mupdf.pdf_to_real(mupdf.pdf_dict_gets(fd, "FontWeight"))
+        bold = any(k in name for k in ("bold", "black", "heavy", "semibd", "demi")) or bool(flags & 0x40000) or weight >= 600
+        italic = any(k in name for k in ("italic", "oblique")) or bool(flags & 64)
+        fixed = bool(flags & 1) or any(k in name for k in ("courier", "mono", "consolas", "typewriter"))
+        serif = "sans" not in name and (bool(flags & 2) or any(k in name for k in _SERIFS))
+        return fixed, serif, bold, italic
+
+    def encode(self, ch: str) -> "bytes | None":
+        """Kod znaku, który da się tą czcionką napisać: jest w niej jego kształt. (Type3: tylko już użyte znaki – poza tym modułem.)"""
+        if self.type3 or self._fd is None:
+            return None
+        if ch not in self._known:
+            self._known[ch] = next((c for s in _SAME.get(ch, ch) for c in self._reverse().get(s, ()) if self.drawn(c, ch)), None)
+        return self._known[ch]
+
+    def drawn(self, data: bytes, ch: str) -> bool:
+        """Czy ten kod naprawdę coś rysuje (spacja: czy ma szerokość)."""
+        code = int.from_bytes(data, "big")
+        g = self.glyph(code)
+        if g.cid < 0 or g.width <= 0.0 and not self.wmode:
+            return False
+        gid, empty = self._shape(code)
+        if ch.isspace():
+            return empty and g.width > 0.02
+        return not empty and gid > 0
+
+    def _shape(self, code: int) -> "tuple[int, bool]":
+        """(numer glifu, czy jest pusty)"""
+        if code not in self._shapes:
+            try:
+                gid = mupdf.ll_pdf_font_cid_to_gid(self._fd, self.glyph(code).cid)
+                there = 0 <= gid < self._fd.font.glyph_count
+                r = mupdf.ll_fz_bound_glyph(self._fd.font, gid, _IDENTITY.internal()) if there else None
+                self._shapes[code] = gid, r is None or r.x1 - r.x0 < 1e-5 or r.y1 - r.y0 < 1e-5      # MuPDF: 1e-7
+            except Exception:
+                self._shapes[code] = -1, False
+        return self._shapes[code]
+
+    def blank(self, code: int) -> bool:
+        """Czy kod, którego znaczenia plik nie podaje, jest zwykłym odstępem."""
+        return self._fd is not None and self.glyph(code).cid >= 0 and 0.1 <= self.glyph(code).width <= 1.2 and self._shape(code)[1]
 
     def text(self, data: bytes) -> str:
         return "".join(self.unicode(c) for c, _ in self.codes(data))

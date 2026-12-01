@@ -10,7 +10,7 @@ from . import lexer
 from .dom import (BLACK_FILL, BLACK_STROKE, EVERYTHING, GROUP, IDENTITY, IMAGE, PATH, SHADING, TEXT, Anchor, Box, Matrix,
                   NativeColor, Node, PageDom, Scope, TextState, apply, mul)
 from .fonts import PdfFont
-from .resources import identity, lookup, own, page_resources
+from .resources import identity, lookup, own, page_resources, present
 
 MAX_FORMS = 12
 MAX_STACK = 512
@@ -18,6 +18,7 @@ MAX_OPS = 3_000_000
 _CONSTRUCT = frozenset(("m", "l", "c", "v", "y", "h", "re"))
 _PAINT = frozenset(("S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "n"))
 _STROKES = frozenset(("S", "s", "B", "B*", "b", "b*"))
+_SPOKEN = ("ActualText", "Alt", "E")
 _DEVICE = {"g": b"/DeviceGray cs", "rg": b"/DeviceRGB cs", "k": b"/DeviceCMYK cs",
            "G": b"/DeviceGray CS", "RG": b"/DeviceRGB CS", "K": b"/DeviceCMYK CS"}
 _DEVICE_SPACES = frozenset(_DEVICE.values())
@@ -128,12 +129,14 @@ class _Interpreter:
                     alpha=st.stroke_ca if kw.get("paint") in ("S", "s") else st.ca, **kw)
         node.cut = kind == SHADING or any(abs(a - b) > 0.5 for a, b in zip(node.bbox, bbox))
         node.held = st.mask or st.odd
-        for layer, mcid in reversed(marks):
+        for layer, mcid, spoken in reversed(marks):
             if layer:
                 node.layer = node.layer or layer
                 node.layers += (layer,)
             if mcid is not None and node.mcid is None:
                 node.mcid = mcid
+            if spoken is not None:
+                node.spoken += (spoken,)
         self.nodes.append(node)
         for f in frames:
             f.nodes.append(node)
@@ -144,7 +147,7 @@ class _Interpreter:
         self.res = res
         stack: list[_State] = []
         frames: list[_Frame] = []
-        marks: list = []                                   # (warstwa, MCID)
+        marks: list = []                                   # (warstwa, MCID, tekst zastępczy)
         tm = tlm = IDENTITY
         points: list = []
         names: set = set()                                 # operatory bieżącej ścieżki
@@ -360,7 +363,7 @@ class _Interpreter:
                     box = Box(x, y, x, y)
                 self.add(TEXT, path, op.start, op.end, st, box, frames, marks, string="".join(text), glyphs=glyphs,
                          text=TextState(name, st.font, st.font_name, st.size, st.tc, st.tw, st.th, st.tl, st.rise, st.render,
-                                        at, tlm, advance, wrapped))
+                                        at, tlm, advance, wrapped, (st.ca, st.stroke_ca)))
                 if st.render >= 4:
                     st.odd = True                           # napis przycina to, co za nim
             # ---- obrazy, formularze, cieniowanie ----------------------------------------------
@@ -372,23 +375,35 @@ class _Interpreter:
                 self.xobject(str(args[-1]), op, res, st, path, depth, frames, marks)
             # ---- oznaczenia -----------------------------------------------------------------
             elif name in ("BMC", "BDC"):
-                marks.append(self.mark(args, res) if name == "BDC" else ("", None))
+                marks.append(self.mark(op, res) if name == "BDC" else ("", None, None))
             elif name == "EMC":
                 if marks:
                     marks.pop()
 
-    def mark(self, args: list, res: tuple) -> "tuple[str, int | None]":
+    def mark(self, op: lexer.Op, res: tuple) -> tuple:
+        args = op.args
         if len(args) < 2:
-            return "", None
+            return "", None, None
         tag, props = str(args[-2]), args[-1]
         if isinstance(props, dict):
-            mcid = props.get("MCID")
-            return "", mcid if isinstance(mcid, int) else None
+            mcid, words = props.get("MCID"), any(k in props for k in _SPOKEN)
+            mcid = mcid if isinstance(mcid, int) else None
+            return "", mcid, self.silent(op, tag, mcid) if words else None
         d = lookup(res, "Properties", str(props))
         if tag == "OC":
-            return str(props), None
-        mcid = mupdf.pdf_dict_gets(d, "MCID") if d is not None and mupdf.pdf_is_dict(d) else None
-        return "", mupdf.pdf_to_int(mcid) if mcid is not None and mupdf.pdf_is_int(mcid) else None
+            return str(props), None, None
+        if d is None or not mupdf.pdf_is_dict(d):
+            return "", None, None
+        mcid = mupdf.pdf_dict_gets(d, "MCID")
+        mcid = mupdf.pdf_to_int(mcid) if mupdf.pdf_is_int(mcid) else None
+        words = any(present(mupdf.pdf_dict_gets(d, k)) for k in _SPOKEN)
+        return "", mcid, self.silent(op, tag, mcid) if words else None
+
+    @staticmethod
+    def silent(op: lexer.Op, tag: str, mcid: "int | None") -> "tuple[int, int, bytes]":
+        """To samo oznaczenie bez tekstu zastępczego (po zmianie napisu byłby nieprawdziwy)."""
+        code = lexer.named(tag) + (b" <</MCID %d>> BDC" % mcid if mcid is not None else b" BMC")
+        return op.start, op.end, b" " + code + b" "
 
     @staticmethod
     def own_layer(node: Node, obj) -> None:

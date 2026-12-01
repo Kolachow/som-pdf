@@ -24,12 +24,18 @@ def subtree(dom: PageDom, ids) -> "set[int]":
     return out
 
 
-def _blank(dom: PageDom, node: Node) -> Edit:
+def _blank(dom: PageDom, node: Node, texts: "set[tuple]") -> Edit:
+    """Obiekt, który znika; texts – strumienie, w których zostają jakieś napisy."""
     path, start, end = node.anchor
     code = b" "
     if node.kind == TEXT:
         if node.text.render >= 4:                           # napis jest też przycięciem tego, co za nim
             return Edit(path, start, start, b" ")
+        if path in texts:                                   # następne zostają na swoich miejscach
+            try:
+                code = b" " + PatchSet.deleted_text(node, dom.streams[path][start:end]) + b" "
+            except CannotEdit:
+                pass
     elif node.kind == PATH:
         raw = dom.streams[path][start:end]
         state = b""
@@ -60,6 +66,7 @@ class Scratch:
         dom = self.dom
         keep = subtree(dom, ids) - subtree(dom, hidden)
         paths = {dom.nodes[i].anchor.path[:k] for i in keep for k in range(1, len(dom.nodes[i].anchor.path) + 1)}
+        texts = {dom.nodes[i].anchor.path for i in keep if dom.nodes[i].kind == TEXT}
         gone: "set[tuple]" = set()
         edits = []
         for n in dom.nodes:
@@ -71,7 +78,7 @@ class Scratch:
                 if where in paths:
                     continue                                # w środku jest to, co zostaje
                 gone.add(where)
-            edits.append(_blank(dom, n))
+            edits.append(_blank(dom, n, texts))
         made = changes.delta()
         edits += made.edits
         return apply_delta(self.doc, 0, Delta(self.identity, (), tuple(edits), True, made.resources, made.groups))

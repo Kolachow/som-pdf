@@ -95,6 +95,7 @@ class TextState(NamedTuple):
     tlm: Matrix
     advance: float                                          # przesunięcie całego napisu w jednostkach tekstu
     offset: float                                           # położenie końca napisu względem początku wiersza (tlm)
+    alphas: "tuple[float, float]" = (1.0, 1.0)              # krycie wypełnienia i linii
 
 
 class Glyphs(NamedTuple):
@@ -121,6 +122,7 @@ class Node:
     layer: str = ""
     layers: "tuple[str, ...]" = ()                          # wszystkie warstwy, w których leży; „#n” – warstwa samego obrazu albo formularza
     mcid: "int | None" = None
+    spoken: "tuple[tuple[int, int, bytes], ...]" = ()       # oznaczenia z tekstem zastępczym: (start, koniec, to samo bez tekstu)
     name: str = ""                                          # zasób: obraz, formularz, cieniowanie
     xref: int = 0
     text: "TextState | None" = None
