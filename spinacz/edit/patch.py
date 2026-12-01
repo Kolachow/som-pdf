@@ -32,6 +32,11 @@ class Seg(NamedTuple):
     stroke: "NativeColor | None" = None
 
 
+class Rise(NamedTuple):
+    """Od tego miejsca znaki o tyle (em) wyżej niż reszta napisu."""
+    em: float
+
+
 @dataclass
 class _Change:
     delete: bool = False
@@ -113,8 +118,8 @@ class PatchSet:
         self._change(node).shape = tuple(shape)
 
     def set_text(self, node: Node, items) -> None:
-        """Nowy napis: kody, odstępy, nazwy czcionek (dodanych przez add() albo takich, które zna już ta treść) i kolory.
-        To, co za nim, zostaje na miejscu; kolor przywraca ten, kto go zmienił. Albo same kawałki (Seg)."""
+        """Nowy napis: kody, odstępy, nazwy czcionek (dodanych przez add() albo takich, które zna już ta treść), kolory i wysokości.
+        To, co za nim, zostaje na miejscu; kolor i wysokość przywraca ten, kto je zmienił. Albo same kawałki (Seg)."""
         if node.kind != TEXT:
             raise CannotEdit("rodzaj")
         self._change(node).text = tuple(items)
@@ -313,7 +318,7 @@ class PatchSet:
 
 
 def _typed(node: Node, items: tuple) -> bytes:
-    """Nowy napis: tablice TJ, między nimi zmiany czcionki i koloru."""
+    """Nowy napis: tablice TJ, między nimi zmiany czcionki, koloru i wysokości."""
     t = node.text
     out, part = [], []
 
@@ -331,6 +336,9 @@ def _typed(node: Node, items: tuple) -> bytes:
                 raise CannotEdit("kolor")
             flush()
             out.append(x.code)
+        elif isinstance(x, Rise):
+            flush()
+            out.append(number(t.rise + x.em * t.size) + b" Ts")
         elif not isinstance(x, str):
             part.append(b" " + number(x) + b" ")
         elif x != cur:

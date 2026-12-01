@@ -10,6 +10,7 @@ from functools import lru_cache
 _PAIRS = {"(": ")", "[": "]", "{": "}", "<": ">", "«": "»", "‹": "›", "⁅": "⁆", "⟨": "⟩", "⟦": "⟧", "〈": "〉", "《": "》",
           "≤": "≥", "≪": "≫", "﴾": "﴿"}
 _MIRROR = {**_PAIRS, **{b: a for a, b in _PAIRS.items()}}
+OPENING = frozenset(_PAIRS)
 _BRACKETS = {a: b for a, b in _PAIRS.items() if a in "([{⁅⟨⟦〈"}
 _CLOSING = {b: a for a, b in _BRACKETS.items()}
 _NEUTRAL = frozenset(("B", "S", "WS", "ON", "BN", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"))
@@ -41,8 +42,18 @@ def direction(text: str) -> str:
     return "R" if right >= left else "L"
 
 
-def levels(text: str, rtl: bool) -> "list[int]":
-    """Poziom każdego znaku (tekst w kolejności czytania, jeden wiersz)."""
+def levels(text: str, rtl: bool, before: str = "", after: str = "") -> "list[int]":
+    """Poziom każdego znaku wiersza (tekst w kolejności czytania); before, after – co w akapicie przed nim i po nim."""
+    out = _resolved(before + text + after, rtl)[len(before):len(before) + len(text)]
+    i = len(text)                                           # L1
+    while i and kind(text[i - 1]) in ("WS", "BN", "B", "S"):
+        i -= 1
+        out[i] = int(rtl)
+    return out
+
+
+def _resolved(text: str, rtl: bool) -> "list[int]":
+    """Poziomy znaków akapitu."""
     base = 1 if rtl else 0
     e = "R" if rtl else "L"
     t = [kind(c) for c in text]
@@ -97,12 +108,7 @@ def levels(text: str, rtl: bool) -> "list[int]":
             i = j
         else:
             i += 1
-    out = [base + (x != "L" if rtl is False and x == "R" else 0 if x == e else 2 if not rtl else 1) for x in t]
-    i = n                                                   # L1
-    while i and kind(text[i - 1]) in ("WS", "BN", "B", "S"):
-        i -= 1
-        out[i] = base
-    return out
+    return [base + (x != "L" if rtl is False and x == "R" else 0 if x == e else 2 if not rtl else 1) for x in t]
 
 
 def _brackets(text: str, t: "list[str]", e: str) -> None:
@@ -151,30 +157,35 @@ def reorder(found: "list[int]") -> "list[int]":
     return order
 
 
-def visual(texts: "list[str]", rtl: bool) -> "list[int]":
-    """Kolejność na papierze kawałków (znaków, połączeń liter) podanych w kolejności czytania."""
-    whole = "".join(texts)
-    if not rtl and not right_to_left(whole):
-        return list(range(len(texts)))
-    return reorder(_levels(texts, rtl))
-
-
-def _levels(texts: "list[str]", rtl: bool) -> "list[int]":
-    found, at, out = levels("".join(texts), rtl), 0, []
+def levels_of(texts: "list[str]", rtl: bool, before: str = "", after: str = "") -> "list[int]":
+    """Poziomy kawałków (znaków, połączeń liter) podanych w kolejności czytania."""
+    found, at, out = levels("".join(texts), rtl, before, after), 0, []
     for s in texts:
         out.append(found[at] if at < len(found) else int(rtl))
         at += len(s)
     return out
 
 
-def logical(texts: "list[str]", rtl: bool) -> "list[int] | None":
-    """Kolejność czytania kawałków podanych tak, jak leżą na papierze; None – nie da się jej odgadnąć."""
+def logical(texts: "list[str]", rtl: bool, before: str = "", after: str = "") -> "list[int] | None":
+    """Kolejność czytania kawałków wiersza podanych tak, jak leżą na papierze; None – nie da się jej odgadnąć."""
     n = len(texts)
     if not rtl and not right_to_left("".join(texts)):
         return list(range(n))
-    for order in (_guess(texts, rtl, True), _guess(texts, rtl, False), list(range(n))[::-1], list(range(n))):
+    full = [k for k, s in enumerate(texts) if s]
+    if len(full) < n:                                       # puste o niczym nie świadczą: idą za sąsiadem
+        order = logical([texts[k] for k in full], rtl, before, after)
+        if order is None:
+            return None
+        out = []
+        for k in (full[i] for i in order):
+            out.append(k)
+            while out[-1] + 1 < n and not texts[out[-1] + 1]:
+                out.append(out[-1] + 1)
+        return [*range(full[0] if full else n), *out]
+    for order in (_guess(texts, rtl, True, True), _guess(texts, rtl, True, False), _guess(texts, rtl, False, True),
+                  list(range(n))[::-1], list(range(n))):
         for _ in range(6):                                  # poziomy z próby → kolejność → poziomy …
-            found = _levels([texts[k] for k in order], rtl)
+            found = levels_of([texts[k] for k in order], rtl, before, after)
             if [order[i] for i in reorder(found)] == list(range(n)):
                 return order
             mine = [0] * n
@@ -184,7 +195,7 @@ def logical(texts: "list[str]", rtl: bool) -> "list[int] | None":
     return None
 
 
-def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool) -> "list[int]":
+def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool, brackets: bool) -> "list[int]":
     kinds = [next((kind(c) for c in s if kind(c) not in _NEUTRAL), "ON") for s in texts]
     n = len(texts)
 
@@ -204,11 +215,23 @@ def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool) -> "list[int]":
             i = end + 1
         return out
 
+    def whole(a: int, b: int) -> "tuple[int, int]":
+        """Odcinek razem z nawiasami, których druga połowa jest w środku."""
+        def lacks(k: int) -> bool:
+            inside = texts[a:b]
+            return brackets and 0 <= k < n and texts[k] in (_CLOSING if k >= b else _BRACKETS) and inside.count(mirrored(texts[k])) > inside.count(texts[k])
+        while lacks(a - 1):
+            a -= 1
+        while lacks(b):
+            b += 1
+        return a, b
+
     neutral = {"ON", "WS", "CS", "ES", "ET", "NSM", "B", "S"}
     numbers = {"EN", "AN"}
     if rtl:
         order = list(range(n))[::-1]
         for a, b in runs({"L"}, neutral | numbers):         # łacińskie wstawki, razem z liczbami w środku
+            a, b = whole(a, b)
             order[n - b:n - a] = range(a, b)
         for a, b in runs(numbers, {"CS", "ES", "ET"} if joined_numbers else set()):
             while a and kinds[a - 1] == "ET":
@@ -219,6 +242,7 @@ def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool) -> "list[int]":
         return order
     order = list(range(n))
     for a, b in runs({"R", "AL"}, neutral | numbers):
+        a, b = whole(a, b)
         mine = list(range(a, b))[::-1]
         for c, d in runs(numbers, {"CS", "ES", "ET"} if joined_numbers else set()):
             if a <= c and d <= b:
@@ -248,9 +272,19 @@ def _forms() -> "tuple[dict[str, set[int]], dict[tuple[str, int], str]]":
     return have, code
 
 
+# znaki stawiane nad literami, które w plikach bywają zapisane jako osobne (z odstępem)
+_SPACED = {c: s[1:] for c in map(chr, (*range(0xFC5E, 0xFC64), *range(0xFE70, 0xFE80)))
+           if (s := unicodedata.normalize("NFKC", c)) != c and s[0] == " "}
+
+
 def mark(ch: str) -> bool:
     """Znak stawiany nad literą albo pod nią."""
     return unicodedata.category(ch) in ("Mn", "Me")
+
+
+def above(text: str) -> bool:
+    """Same znaki stawiane nad literami (albo pod nimi) pisma od prawej."""
+    return bool(text) and all(mark(c) and ("\u0591" <= c <= "\u08ff" or c == "\ufb1e") or c in _SPACED for c in text)
 
 
 def _right(ch: str) -> bool:
@@ -284,22 +318,37 @@ def shapes(word: str) -> "list[int]":
     return out
 
 
+def form(found: "list[int]", text: str, start: int, end: int) -> int:
+    """Kształt połączenia liter [start, end) w wyrazie, którego litery mają kształty found."""
+    bare = [i for i in range(start, end) if not mark(text[i])] or [start]
+    before, after = found[bare[0]] in (FINAL, MEDIAL), found[bare[-1]] in (INITIAL, MEDIAL)
+    return MEDIAL if before and after else FINAL if before else INITIAL if after else ISOLATED
+
+
+def ready(ch: str, shape: int) -> str:
+    """Znak, który zapisuje gotowy kształt litery; pusty – takiego nie ma."""
+    return _forms()[1].get((ch, shape), "")
+
+
 def plain(text: str) -> "tuple[str, int | None]":
     """Znaczenie znaku zapisanego gotowym kształtem i ten kształt."""
+    if text in _SPACED:
+        return _SPACED[text], None
     if len(text) == 1 and ("יִ" <= text <= "﷿" or "ﹰ" <= text <= "ﻼ"):
         tag = unicodedata.decomposition(text).partition(" ")[0]
         return unicodedata.normalize("NFKC", text), _TAGS.get(tag)
     return text, None
 
 
-def readable(texts: "list[str]", rtl: bool) -> "list[str]":
-    """Znaczenie kawałków podanych w kolejności czytania: zwykłe litery zamiast gotowych kształtów, nawiasy w swoją stronę."""
+def readable(texts: "list[str]", rtl: bool, drawn=lambda k: True, before: str = "", after: str = "") -> "list[str]":
+    """Znaczenie kawałków podanych w kolejności czytania: zwykłe litery zamiast gotowych kształtów, nawiasy w swoją stronę
+    (drawn(k) – czy plik podaje kawałek k tak, jak jest narysowany)."""
     out = [plain(s)[0] if len(s) == 1 else s for s in texts]
     if not rtl and not right_to_left("".join(out)):
         return out
-    found, at = levels("".join(out), rtl), 0
+    found, at = levels("".join(out), rtl, before, after), 0
     for k, s in enumerate(out):
-        if len(s) == 1 and found[at] % 2:
+        if len(s) == 1 and found[at] % 2 and mirrored(s) != s and drawn(k):
             out[k] = mirrored(s)
         at += len(s)
     return out

@@ -15,7 +15,7 @@ from typing import Callable, NamedTuple
 import pymupdf as fitz
 from pymupdf import mupdf
 
-from . import lexer
+from . import bidi, lexer
 from .dom import PATH, TEXT, Box, Node, PageDom, apply, mul
 from .fonts import PdfFont, family
 from .resources import keys, lookup
@@ -180,7 +180,9 @@ def _sides(dom: PageDom, n: Node) -> "list[Box]":
 
 class _Grouping:
     def __init__(self, dom: PageDom, runs: "list[_Run]", thin: "list[Box]") -> None:
-        self.dom, self.runs = dom, runs
+        self.dom = dom
+        marks = {r.id for r in runs if bidi.above(dom.nodes[r.id].string.strip())}
+        self.runs, self.marks = [r for r in runs if r.id not in marks], [r for r in runs if r.id in marks]
         self.walls: "list[tuple[float, float, float]]" = []
         if thin and len(runs) > 1:
             u = runs[0].u
@@ -202,6 +204,12 @@ class _Grouping:
                 line = Line([], r.u, r.up, r.a0, r.a1, r.b, r.lo, r.hi, r.em, [r])
                 found.append(line)
         found = self._merged(found)
+        for r in self.marks:                                # należą do wiersza, w którym jest ich litera
+            near = [x for x in found if abs(r.b - x.b) <= x.em and x.a0 - 0.2 * x.em <= (r.a0 + r.a1) / 2 <= x.a1 + 0.2 * x.em]
+            if near:
+                min(near, key=lambda x: abs(r.b - x.b)).runs.append(r)
+            else:
+                found.append(Line([], r.u, r.up, r.a0, r.a1, r.b, r.lo, r.hi, r.em, [r]))
         for x in found:
             x.runs.sort(key=lambda r: (r.a0, r.id))
             x.ids = [r.id for r in x.runs]
@@ -369,6 +377,8 @@ def cells(dom: PageDom, node: Node) -> "list[Cell]":
                 continue
             if s == UNKNOWN and t.font.blank(code):
                 s = " "
+            if s == " " and raw and raw[-1][1] == " " and _shift(node, before) < -0.6 * raw[-1][2] and bidi.right_to_left(node.string):
+                raw[-1] = (raw[-1][0], "", *raw[-1][2:])    # Word: odstęp na końcu wiersza, który następny przykrywa
             raw.append((data, s, _advance(node, t.font, data, g.width), before))
             before = []
     gaps = [-sum(x for x in b if isinstance(x, float)) / 1000.0 / _measure(t.font) for *_, b in raw[1:]]
@@ -377,7 +387,8 @@ def cells(dom: PageDom, node: Node) -> "list[Cell]":
         limit = statistics.median(gaps) + 0.15
     out: "list[Cell]" = []
     for k, (data, s, adv, b) in enumerate(raw):
-        if k and gaps[k - 1] >= limit and not out[-1].text.endswith(" ") and not s.startswith(" "):
+        if k and gaps[k - 1] >= limit and out[-1].text and not out[-1].text.endswith(" ") and not s.startswith(" ") \
+                and not bidi.above(s) and not bidi.above(out[-1].text):
             out.append(Cell(node.id, b"", " ", _shift(node, b), tuple(b)))
             b = []
         out.append(Cell(node.id, data, s, adv, tuple(b)))
@@ -405,6 +416,7 @@ class Wording(NamedTuple):
     owner: "list[int]"                                      # znak wpisu → numer w cells
     first: "list[int]"                                      # numer w cells → pierwszy znak wpisu
     echoes: "dict[int, int]"                                # napis powtórzony → ten, który się czyta
+    pens: "tuple[float, ...]" = ()                          # gdzie stoi każdy znak (cells) wzdłuż wiersza
 
 
 class Ink(NamedTuple):
@@ -423,6 +435,18 @@ class Typed(NamedTuple):
 
 # (czcionka strony, znak) → (nazwa zastępczej do pokazania, [(zasób, kod, szerokość w em, liczba TJ przed glifem)]) albo None
 Substitute = Callable[[PdfFont, str], "tuple[str, list[tuple[str, bytes, float, float]]] | None"]
+
+
+class Cluster(NamedTuple):
+    """Znaki wyrazu, które czcionka rysuje razem."""
+    start: int
+    end: int
+    width: float                                            # em
+    glyphs: tuple                                           # (zasób, kod, szerokość w em, liczba TJ przed glifem, o ile wyżej – em)
+
+
+# (czcionka strony, wyraz pisma łączonego) → (nazwa zastępczej, kawałki w kolejności czytania) albo None
+Shaper = Callable[[PdfFont, str], "tuple[str, list[Cluster]] | None"]
 
 
 def _width(font: PdfFont, data: bytes) -> float:
@@ -462,8 +486,10 @@ class Typist:
                     echoes[q.id] = p.id
                     break
         out: "list[Cell]" = []
+        pens: "list[float]" = []
         last = None
-        for r in line.runs:
+        plain = [r for r in line.runs if not bidi.above(self.dom.nodes[r.id].string.strip())]
+        for r in plain or line.runs:
             node = self.dom.nodes[r.id]
             mine = cells(self.dom, node) if r.id not in echoes else []
             if not mine:
@@ -472,36 +498,72 @@ class Typist:
             start = r.pen + _shift(node, mine[0].before) * k
             if last is not None:
                 gap = start - end
-                wide = gap >= 0.15 * min(r.em, last.em) and not out[-1].text.endswith(" ") and not mine[0].text.startswith(" ")
+                reach = start                                       # znak nad literą może zaczynać się dalej niż ona
+                for n, c in enumerate(mine):
+                    reach += _shift(node, c.before) * k if n and c.data else 0.0
+                    if not bidi.above(c.text):
+                        break
+                    reach += c.adv * k
+                wide = reach - end >= 0.15 * min(r.em, last.em) and not out[-1].text.endswith(" ") and not mine[0].text.startswith(" ")
                 out.append(Cell(-1, b"", " " if wide else "", gap))
-            end = r.pen + _length(node, mine) * k
-            out += mine
+                pens.append(end)
+            end = r.pen
+            for c in mine:
+                end += _shift(node, c.before) * k if c.data else 0.0
+                out.append(c)
+                pens.append(end)
+                end += c.adv * k
             last = r
+        for r in sorted((r for r in line.runs if plain and r not in plain and r.id not in echoes), key=lambda r: r.id):
+            self._above(out, pens, r)
         owner, first, text = [], [], []
         for k, c in enumerate(out):
             first.append(len(owner))
             owner += [k] * len(c.text)
             text.append(c.text)
-        return Wording("".join(text), out, owner, first, echoes)
+        return Wording("".join(text), out, owner, first, echoes, tuple(pens))
+
+    def _above(self, out: "list[Cell]", pens: "list[float]", r: _Run) -> None:
+        """Wstawia znaki z osobnego napisu przed literę, nad którą albo pod którą stoją (tak leżą w piśmie od prawej)."""
+        mid, node = (r.a0 + r.a1) / 2, self.dom.nodes[r.id]
+
+        def width(i: int) -> float:
+            return out[i].adv * (_along(self.dom.nodes[out[i].node]) if out[i].node >= 0 else 1.0)
+
+        def off(i: int) -> float:
+            return max(pens[i] - mid, mid - pens[i] - width(i), 0.0)
+        new: "list[Cell]" = []
+        places: "list[float]" = []
+        pen = r.pen
+        for c in cells(self.dom, node):
+            pen += _shift(node, c.before) * _along(node) if c.data else 0.0
+            new.append(c)
+            places.append(pen)
+            pen += c.adv * _along(node)
+        letters = [i for i, c in enumerate(out) if c.node >= 0 and c.text.strip() and not bidi.above(c.text)]
+        if not letters or not new:
+            return
+        at = min(letters, key=off)
+        follows = min((i for i in letters if out[i].node > r.id), key=lambda i: (out[i].node, i), default=at)
+        if off(follows) <= 0.35 * r.em:                     # litera bywa zapisana zaraz za swoim znakiem
+            at = follows
+        text = ""
+        if at and out[at - 1].node < 0:                     # przerwa, która tu była, dzieli się na dwie
+            at -= 1
+            text = out.pop(at).text
+            pens.pop(at)
+        if at:
+            end = pens[at - 1] + width(at - 1)
+            new.insert(0, Cell(-1, b"", text, places[0] - end))
+            places.insert(0, end)
+        out[at:at] = [*new, Cell(-1, b"", "", pens[at] - pen)]
+        pens[at:at] = [*places, pen]
 
     def visible(self, line: Line) -> "list[tuple[str, float, float]]":
-        """Widoczne znaki wiersza w kolejności na papierze: (znak, od, do)."""
-        out: "list[tuple[str, float, float]]" = []
-        pen, first = 0.0, True
-        runs = {r.id: r for r in line.runs}
-        for c in self.wording(line).cells:
-            if c.node < 0:
-                first = True                                # za przerwą stoi następny napis
-                continue
-            node = self.dom.nodes[c.node]
-            if first:
-                pen = runs[c.node].pen
-            pen += _shift(node, c.before) * _along(node) if c.data else 0.0
-            wide, first = c.adv * _along(node), False
-            if c.text.strip():
-                out.append((c.text, pen, pen + wide))
-            pen += wide
-        return out
+        """Widoczne znaki wiersza w kolejności na papierze, bez stawianych nad literami: (znak, od, do)."""
+        w = self.wording(line)
+        return [(c.text, pen, pen + c.adv * _along(self.dom.nodes[c.node])) for c, pen in zip(w.cells, w.pens)
+                if c.node >= 0 and c.text.strip() and not bidi.above(c.text)]
 
     def typable(self, line: Line) -> bool:
         """Czy wpis można poprawić w samym wierszu: jeden kierunek, pismo, w którym znaki są od siebie niezależne."""
@@ -520,11 +582,22 @@ class Typist:
             return False
         reach = -math.inf
         for r in line.runs:                                 # napisy jeden na drugim
-            if r.id not in w.echoes:
+            if r.id not in w.echoes and not bidi.above(self.dom.nodes[r.id].string.strip()):
                 if r.a0 < reach - 0.5 * r.em:
                     return False
                 reach = max(reach, r.a1)
-        return True
+        return not bidi.right_to_left(w.string) or not self._backwards(w)
+
+    def _backwards(self, w: Wording) -> bool:
+        """Czy znaki jednego napisu idą po papierze wstecz."""
+        prev = None
+        for c in w.cells:
+            if c.node < 0 or bidi.above(c.text):
+                continue
+            if prev is not None and prev.node == c.node and c.data and _shift(self.dom.nodes[c.node], c.before) < -(prev.adv + 0.5 * c.adv):
+                return True
+            prev = c
+        return False
 
     # ---- kody -------------------------------------------------------------------------------
 
@@ -543,6 +616,10 @@ class Typist:
                 if n.text.font_name and n.res is node.res:
                     return n.text.font_name, data, _width(n.text.font, data)
         return None
+
+    def drawing(self, font: PdfFont, ch: str) -> "bytes | None":
+        """Kod, którym ta czcionka rysuje znak."""
+        return self._of(font, ch)
 
     def _of(self, font: PdfFont, ch: str) -> "bytes | None":
         return self._used(font).get(ch) if font.type3 else font.encode(ch)

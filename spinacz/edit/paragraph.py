@@ -10,12 +10,15 @@ import math
 import re
 import statistics
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from . import bidi
 from .dom import Box
-from .textline import UNKNOWN, Cell, Ink, Line, Substitute, Typist, Wording, _advance, _along, _shift, _unit, _width, joined, rules
+from .patch import Rise
+from .textline import (_SHAPED, UNKNOWN, Cell, Ink, Line, Shaper, Substitute, Typist, Wording, _advance, _along, _measure, _shift, _unit, _width,
+                       joined, rules)
 
 NEAR = 0.3                                                  # em – tak blisko to ta sama krawędź
 LEAD = (0.8, 2.3)                                           # em – odległość wierszy jednego akapitu
@@ -28,6 +31,11 @@ SHRINK = 0.35                                               # o tyle najwyżej w
 SOFT = "\xad"                                               # dzielenie wyrazu: widać je tylko na końcu wiersza
 MAX_LINES = 400
 SIDES = ("start", "center", "end")
+
+ALEFS = "اأإآٱ"                                             # z literą ل przed sobą rysują się razem
+JOINERS = "\u200c\u200d"
+# te same kształty na początku i w środku wyrazu
+_ALIKE = {"ي": "ی", "ی": "ي", "ه": "ھہ", "ھ": "هہ", "ہ": "هھ", "ك": "ک", "ک": "ك"}
 
 _BULLET = re.compile(r"^\s*(?:[•‣▪▫◦·●○■□➢➤✓–—*§\-]|\(?(?:\d{1,3}|[A-Za-z]|[ivxIVX]{1,5})[.)])\s")
 _HYPHENS = ("-", "‐")
@@ -64,6 +72,7 @@ class Flow:
     shrink: float = 0.0                                     # o jaką część dokument ścieśnia odstępy
     cut: bool = False                                       # ostatni wiersz też był wyjustowany (dalszy ciąg jest gdzie indziej)
     spans: "list[tuple[int, int]]" = field(default_factory=list)     # znaki każdego wiersza (numery cells)
+    flows: "Flows | None" = field(default=None, compare=False, repr=False)
 
     @property
     def single(self) -> bool:
@@ -130,6 +139,9 @@ class Flows:
         self._marked: "set[int]" = set()                    # wiersze, obok których stoi znak wyliczenia
         self._rules: "list[Box] | None" = None
         self._words: "set[str] | None" = None
+        self._orders: "dict[tuple, list[int] | None]" = {}
+        self._drawn: "dict[int, bool] | None" = None        # czcionka → czy nawiasy są takie, jakie widać
+        self._shapes: "dict[tuple, bytes] | None" = None    # (czcionka, litery, kształt) → kod
         groups: "dict[tuple, list[Line]]" = {}
         self._lines: "dict[int, Line]" = {}                 # pierwszy napis → wiersz bez odstępów na końcach
         for x in lines:
@@ -201,6 +213,8 @@ class Flows:
     def _groups(self, column: "list[Line]") -> "list[tuple]":
         texts = [self.typist.wording(x).string for x in column]
         rtl = bidi.direction(" ".join(texts)) == "R"
+        if rtl:
+            texts = [self._reading(x, rtl) for x in column]
         out: "list[tuple]" = []
         cur, options, start = [column[0]], set(SIDES), _start(column[0], rtl)
         for i in range(1, len(column)):
@@ -215,6 +229,40 @@ class Flows:
         out.append((cur, rtl, options, start, column))
         return out
 
+    def _order(self, line: Line, rtl: bool, before: str = "", after: str = "") -> "list[int] | None":
+        """Kolejność czytania znaków wiersza; None – nie da się jej odgadnąć. before, after – sąsiednie wiersze akapitu."""
+        key = line.ids[0], rtl, before, after
+        if key not in self._orders:
+            self._orders[key] = bidi.logical([c.text for c in self.typist.wording(line).cells], rtl, before, after)
+        return self._orders[key]
+
+    def _meant(self, line: Line, rtl: bool, before: str = "", after: str = "") -> "list[str]":
+        """Znaczenie znaków wiersza w kolejności czytania."""
+        own = [self.typist.wording(line).cells[k] for k in self._order(line, rtl, before, after)]
+        return bidi.readable([c.text for c in own], rtl, lambda k: own[k].node < 0 or self.drawn(self.dom.nodes[own[k].node].text.font),
+                             before, after)
+
+    def _reading(self, line: Line, rtl: bool) -> str:
+        return self.typist.wording(line).string if self._order(line, rtl) is None else "".join(self._meant(line, rtl))
+
+    def drawn(self, font) -> bool:
+        """Czy nawiasy pisane tą czcionką od prawej są w pliku takie, jakie widać (a nie takie, jakie się wpisuje)."""
+        if self._drawn is None:
+            score: "dict[int, list[int]]" = {}
+            for x in self._lines.values():
+                w = self.typist.wording(x)
+                if not bidi.right_to_left(w.string) or not any(bidi.mirrored(c) != c for c in w.string):
+                    continue
+                rtl = bidi.direction(w.string) == "R"
+                own = [w.cells[k] for k in self._order(x, rtl) or ()]
+                fonts = [id(self.dom.nodes[c.node].text.font) if c.node >= 0 and bidi.mirrored(c.text) != c.text else 0 for c in own]
+                for f in set(fonts) - {0}:
+                    for k in (0, 1):
+                        meant = bidi.readable([c.text for c in own], rtl, lambda _: bool(k))
+                        score.setdefault(f, [0, 0])[k] += _facing(meant, [g == f for g in fonts])
+            self._drawn = {f: s[1] >= s[0] for f, s in score.items()}
+        return self._drawn.get(id(font), True)
+
     def _joined(self, cur: "list[Line]", options: "set[str]", start: float, q: Line, before: str, text: str, rtl: bool,
                 column: "list[Line]") -> "tuple[set[str], float] | None":
         """Czy wiersz q jest dalszym ciągiem akapitu: (możliwe wyrównania, początek wierszy)."""
@@ -223,7 +271,7 @@ class Flows:
         if len(cur) >= MAX_LINES or q.ids[0] in self._marked or _BULLET.match(text) or not before.strip() or not text.strip() \
                 or self._tabbed(p, before) or self._tabbed(q, text) or self._ruled(p, q):
             return None
-        if len(cur) > 1 and abs(abs(q.b - p.b) - abs(cur[1].b - cur[0].b)) > EVEN * em:
+        if len(cur) > 1 and abs(abs(q.b - p.b) - abs(cur[1].b - cur[0].b)) > EVEN * em or abs(q.b - p.b) > 1.35 * self._tight(column):
             return None
         left, s = set(options), _start(q, rtl)
         if len(cur) > 1:
@@ -241,7 +289,7 @@ class Flows:
         if any(abs(_end(x, rtl) + _start(x, rtl) - e - s) > 2 * near for x in cur):
             left.discard("center")
         far, wide = max(_end(x, rtl) for x in column), max(x.a1 - x.a0 for x in column)
-        need = 0.3 * em + _first_word(q, text)
+        need = 0.3 * em + self._first_word(q, rtl)
         if need <= far - _end(p, rtl):                      # następny wyraz by się zmieścił: wiersz skończono celowo
             left.discard("start")
         if need <= wide - (p.a1 - p.a0):
@@ -252,13 +300,60 @@ class Flows:
         first = next((c for c in opening if c.isalpha()), "A")
         if before.rstrip()[-1:] in _HYPHENS or first.islower() and not opening[0].isdigit() and wide >= SHORT * em:
             return left, start
-        if not first.isupper() and (bidi.right_to_left(opening[:8]) or any(map(_cjk, opening[:4]))):     # pismo bez wielkich liter
+        if rtl or not first.isupper() and any(map(_cjk, opening[:4])):      # pismo bez wielkich liter
             return left, start
         if "start" in left and wide >= SHORT * em and abs(_end(p, rtl) - far) <= near \
                 and any(x is not p and abs(_end(x, rtl) - far) <= near for x in column):
             return left, start                              # wyjustowane
         if wide >= NARROW * em and any(x is not p and _end(x, rtl) >= far - 5 * em for x in column):
             return left, start
+        return None
+
+    def _first_word(self, line: Line, rtl: bool) -> float:
+        """Szerokość pierwszego wyrazu wiersza."""
+        w = self.typist.wording(line)
+        lo, hi = math.inf, -math.inf
+        for k in self._order(line, rtl) or range(len(w.cells)):
+            c = w.cells[k]
+            if c.node >= 0 and c.text.strip():
+                lo, hi = min(lo, w.pens[k]), max(hi, w.pens[k] + c.adv * _along(self.dom.nodes[c.node]))
+            elif c.text and hi > lo:
+                break
+        return max(0.0, hi - lo)
+
+    @staticmethod
+    def _tight(column: "list[Line]") -> float:
+        """Zwykła odległość wierszy w kolumnie: najmniejsza, która się powtarza."""
+        found = sorted(abs(a.b - b.b) / a.em for a, b in zip(column, column[1:]))
+        return next((b * column[0].em for a, b in zip(found, found[1:]) if b - a <= 0.02), math.inf)
+
+    def shape(self, font, text: str, form: int) -> "bytes | None":
+        """Kod, którym ta czcionka rysuje literę (albo ich połączenie) w tym kształcie – znany ze słów tej strony."""
+        if self._shapes is None:
+            found: "dict[tuple, Counter]" = {}
+            for x in self._lines.values():
+                w = self.typist.wording(x)
+                rtl = bidi.direction(w.string) == "R"
+                if not bidi.right_to_left(w.string) or self._order(x, rtl) is None:
+                    continue
+                meant = self._meant(x, rtl)
+                whole, at = "".join(meant), 0
+                shapes = bidi.shapes(whole)
+                for k, s in zip(self._order(x, rtl), meant):
+                    c = w.cells[k]
+                    if c.node >= 0 and c.data and any(map(bidi.cursive, s)):
+                        ready = bidi.plain(c.text)[1]
+                        mine = bidi.form(shapes, whole, at, at + len(s)) if ready is None else ready
+                        found.setdefault((id(self.dom.nodes[c.node].text.font), s, mine), Counter())[c.data] += 1
+                    at += len(s)
+            self._shapes = {key: n.most_common(1)[0][0] for key, n in found.items()}
+        alike = _ALIKE.get(text, "") if form in (bidi.INITIAL, bidi.MEDIAL) else ""
+        for s in (text, *alike):
+            data = self._shapes.get((id(font), s, form))
+            if data is None and len(s) == 1 and bidi.ready(s, form):
+                data = self.typist.drawing(font, bidi.ready(s, form))
+            if data is not None:
+                return data
         return None
 
     def _tabbed(self, x: Line, text: str) -> bool:
@@ -296,8 +391,9 @@ class Flows:
         elif "start" in options:
             full = sum(abs(_end(x, rtl) - end) <= near for x in column)
             most = sum(abs(_end(x, rtl) - end) <= 2 * near for x in column)
-            even = all(abs(x - end) <= near for x in ends[:-1]) and full >= 2 \
+            even = all(abs(x - end) <= near for x in ends[:-1]) and full >= (2 if n > 3 else max(2.0, 0.25 * len(column))) \
                 or n > 2 and all(abs(x - end) <= 2 * near for x in ends[:-1]) and most >= 4 and most >= 0.5 * len(column)
+            even = even and not self._alike(lines)
             align = "justify" if even else "start"
             if not even:                                    # szpalta bywa szersza niż najdłuższy wiersz tego akapitu
                 end = max(_end(x, rtl) for x in column if abs(_start(x, rtl) - start) <= near or x in lines)
@@ -312,8 +408,14 @@ class Flows:
             first = start
         side = {"start": "right" if rtl else "left", "end": "left" if rtl else "right"}.get(align, align)
         lead = statistics.median(abs(a.b - b.b) for a, b in zip(lines, lines[1:])) if n > 1 else 1.2 * lines[0].em
-        flow = Flow(list(lines), rtl, side, first, start, end, lead)
+        flow = Flow(list(lines), rtl, side, first, start, end, lead, flows=self)
         return flow if self._read(flow) else None
+
+    def _alike(self, lines: "list[Line]") -> bool:
+        """Czy odstępy są we wszystkich wierszach takie same: równe końce wierszy to wtedy przypadek, a nie justowanie."""
+        found = [[w / k for w, k in self._blanks(x) if w / k < 0.6] for x in lines]
+        widths = [statistics.median(x) for x in found if x]
+        return len(widths) > 1 and max(widths) - min(widths) <= 0.005
 
     def _usable(self, lines: "list[Line]") -> bool:
         nodes = [self.dom.nodes[r.id] for x in lines for r in x.runs]
@@ -326,10 +428,15 @@ class Flows:
         cells: "list[_FCell]" = []
         spaces: "list[list[float]]" = []
         texts = []
+        mixed = len(flow.lines) > 1 and any(bidi.right_to_left(self.typist.wording(x).string) for x in flow.lines)
+        read = [self._reading(x, flow.rtl).strip() if mixed else "" for x in flow.lines]
         for n, line in enumerate(flow.lines):
             w = self.typist.wording(line)
             own = [c.text for c in w.cells]
-            order = bidi.logical(own, flow.rtl)
+            around = (read[n - 1] + " " if n else "", " " + read[n + 1] if n + 1 < len(read) else "") if mixed else ()
+            if self._order(line, flow.rtl, *around) is None:
+                around = ()
+            order = self._order(line, flow.rtl, *around)
             if order is None:
                 return False
             home = next(c.node for c in w.cells if c.node >= 0)
@@ -338,8 +445,8 @@ class Flows:
                 kind = "glyph" if c.node >= 0 else "gap"
                 home = c.node if c.node >= 0 else home
                 mine.append(_FCell(n, k, c if c.node >= 0 else c._replace(node=home), kind))
-            mine = [mine[k]._replace(cell=mine[k].cell._replace(text=t))
-                    for k, t in zip(order, bidi.readable([own[k] for k in order], flow.rtl))]
+            mine = [mine[k]._replace(cell=mine[k].cell._replace(text=t)) for k, t in zip(order, self._meant(line, flow.rtl, *around))]
+            read[n] = "".join(c.cell.text for c in mine).strip()
             spaces.append([w / k for w, k in self._blanks(line)])
             if n:                                           # początek następnego wiersza mówi, jak skończył się poprzedni
                 cells.append(self._joint(flow, n - 1, cells, mine))
@@ -370,6 +477,8 @@ class Flows:
         out, spaces, begun = [], 0, False
         for c in self.typist.wording(line).cells:
             if c.node >= 0 and c.text.strip():
+                if bidi.above(c.text):
+                    continue
                 if begun:
                     p, q = next(shown)
                     if spaces:
@@ -412,13 +521,27 @@ def _end(x: Line, rtl: bool) -> float:
     return -x.a0 if rtl else x.a1
 
 
-def _first_word(line: Line, text: str) -> float:
-    """Szerokość pierwszego wyrazu wiersza."""
-    word = text.lstrip().split(" ", 1)[0]
-    return (line.a1 - line.a0) * len(word) / max(1, len(text.strip()))
+def _facing(texts: "list[str]", counted: "list[bool]") -> int:
+    """Ile nawiasów (counted) stoi swoją stroną do wyrazu, przy którym jest."""
+    found = 0
+    for k, s in enumerate(texts):
+        if counted[k]:
+            before, after = "".join(texts[max(0, k - 1):k])[-1:], "".join(texts[k + 1:k + 2])[:1]
+            word = before[:1].isalnum(), after[:1].isalnum()
+            found += word == ((False, True) if s in bidi.OPENING else (True, False))
+    return found
 
 
 # ---- skład --------------------------------------------------------------------------------------
+
+class _Raw(NamedTuple):
+    """Znak nowego wpisu: dawny (cell – numer w Flow.cells) albo nowy."""
+    text: str
+    cell: "int | None"
+    at: int
+    node: int
+    ink: str
+
 
 class _Unit(NamedTuple):
     """Znak (albo połączenie znaków) nowego wpisu."""
@@ -426,9 +549,10 @@ class _Unit(NamedTuple):
     at: int                                                 # miejsce we wpisie
     node: int                                               # napis, którego wygląd ma
     cell: "int | None"                                      # dawny znak (numer w Flow.cells)
-    parts: tuple                                            # (czcionka, kod, szerokość em, liczba TJ przed); puste – odstęp przesunięciem
-    width: float
+    parts: tuple                                            # (czcionka, kod, szerokość em, liczba TJ przed[, o ile wyżej em]);
+    width: float                                            # puste – odstęp przesunięciem
     ink: str = ""
+    turned: "bool | None" = None                            # nawias: czy obrócony do pisma od prawej; None – nie wiadomo
 
 
 class _Row(NamedTuple):
@@ -438,30 +562,46 @@ class _Row(NamedTuple):
     last: bool                                              # za nim nic się nie zawija
 
 
-def compose(typist: Typist, flow: Flow, text: str, substitute: "Substitute | None" = None, inks=(), wide: float = 0.0) -> Composed:
+def compose(typist: Typist, flow: Flow, text: str, substitute: "Substitute | None" = None, inks=(), wide: float = 0.0,
+            shaper: "Shaper | None" = None) -> Composed:
     """Akapit z nowym wpisem; inks – kolory kawałków wpisu: (ile znaków, kolor); wide – inna szerokość szpalty."""
-    return _Composer(typist, widened(flow, wide), text, substitute, inks, bool(wide)).run()
+    return _Composer(typist, widened(flow, wide), text, substitute, inks, bool(wide), shaper).run()
 
 
 def widened(flow: Flow, wide: float) -> Flow:
     return replace(flow, end=flow.start + wide) if wide and not flow.single else flow
 
 
+def _bound(text: str) -> bool:
+    """Czy kształt albo miejsce tych znaków zależy od sąsiednich."""
+    return any(bidi.letters(c) for c in text) or bidi.above(text) or text in JOINERS
+
+
 class _Composer:
-    def __init__(self, typist: Typist, flow: Flow, text: str, substitute: "Substitute | None", inks, anew: bool) -> None:
-        self.typist, self.flow, self.dom, self.text, self.substitute = typist, flow, typist.dom, text, substitute
+    def __init__(self, typist: Typist, flow: Flow, text: str, substitute: "Substitute | None", inks, anew: bool,
+                 shaper: "Shaper | None") -> None:
+        self.typist, self.flow, self.dom, self.text, self.substitute, self.shaper = typist, flow, typist.dom, text, substitute, shaper
         self.anew = anew                                    # inna szerokość: wszystkie wiersze od nowa
         self.colors = [c for n, c in inks for _ in range(n)]
         self.foreign: "dict[str, str]" = {}
         self.lost: "list[str]" = []
-        self.known: "dict[str, list]" = {}
-        for c in flow.cells:
-            if c.kind == "glyph" and c.cell.data and len(c.cell.text) == 1 and c.cell.text not in (UNKNOWN, SOFT):
-                self.known.setdefault(c.cell.text, []).append((self.dom.nodes[c.cell.node], c.cell.data))
+        self.known: "dict[str, list]" = {}                  # znak, który widać → gdzie i jakim kodem jest zapisany
+        self.turned: "dict[str, list]" = {}                 # nawias, który się wpisuje → to samo w piśmie od prawej
+        self.raw = {k: typist.wording(flow.lines[c.line]).cells[c.k].text for k, c in enumerate(flow.cells) if c.kind == "glyph"}
+        for k, c in enumerate(flow.cells):
+            s = self.raw.get(k, "")
+            if c.cell.data and len(s) == 1 and s not in (UNKNOWN, SOFT) and c.cell.text != SOFT:
+                turned = bidi.mirrored(s) != s and flow.rtl and not self._drawn(c.cell.node)
+                (self.turned if turned else self.known).setdefault(s, []).append((self.dom.nodes[c.cell.node], c.cell.data))
+        full = [k for k, c in enumerate(flow.cells) if c.cell.text]
+        self._rank = {k: n for n, k in enumerate(full)}
         spaces = [c for c in flow.cells if c.cell.text == " " and c.kind != "joint"]
         self._typed_spaces = not spaces or any(c.cell.data for c in spaces)
         self._looks = {r.id: (r.b - x.b, r.em) for x in flow.lines for r in x.runs}
         self.units = self._units()
+        self._levels: "list[int]" = []                      # kierunek każdego znaku
+        for end in [k + 1 for k, u in enumerate(self.units) if u.text == "\n" or k + 1 == len(self.units)]:
+            self._levels += bidi.levels_of([u.text for u in self.units[len(self._levels):end]], flow.rtl)
 
     # ---- znaki ------------------------------------------------------------------------------
 
@@ -473,43 +613,161 @@ class _Composer:
         return self.flow.space * self._looks[node][1]
 
     def _units(self) -> "list[_Unit]":
-        out: "list[_Unit]" = []
+        raw: "list[_Raw]" = []
         for home, k, ch, at in Typist._compared(self.flow.wording, self.text)[1]:
-            node = self.dom.nodes[home]
-            ink = self.colors[at] if at < len(self.colors) else ""
-            if k is None:
-                out += self._new(node, ch, at, ink)
+            s = ch if k is None else self.flow.cells[k].cell.text
+            if s:                                           # przerwa między napisami wraca jako odstęp między sąsiadami
+                raw.append(_Raw(s, k, at, home, self.colors[at] if at < len(self.colors) else ""))
+        whole, old = "".join(r.text for r in raw), self.flow.wording
+        starts, at = [], 0
+        for r in raw:
+            starts.append(at)
+            at += len(r.text)
+        now = was = []
+        if any(map(_bound, whole)):
+            now, was = bidi.shapes(whole), bidi.shapes(old.string)
+        out: "list[_Unit]" = []
+        i = 0
+        while i < len(raw):
+            j = i
+            while j < len(raw) and now and (_bound(raw[j].text) or j + 1 < len(raw) and bidi.above(raw[j + 1].text) and raw[j].text.strip()):
+                j += 1
+            if j == i:
+                out += self._unit(raw[i])
+                i += 1
                 continue
-            c = self.flow.cells[k]
-            s = c.cell.text
-            if not s:
-                continue                                    # przerwa między napisami wraca jako odstęp między sąsiadami
-            if c.kind == "joint":
-                out += [u._replace(cell=k) for u in self._new(node, s, at, "")]
-                continue
-            width = c.cell.adv * (_along(node) if c.kind == "glyph" else 1.0)
-            out.append(_Unit(s, at, home, k, (), width, ink if s.strip() else ""))
+            forms = [bidi.form(now, whole, starts[n], starts[n] + len(raw[n].text)) for n in range(i, j)]
+            before = [None if r.cell is None else bidi.form(was, old.string, old.first[r.cell], old.first[r.cell] + len(r.text)) for r in raw[i:j]]
+            out += self._word(raw[i:j], forms, before)
+            i = j
         return out
 
-    def _new(self, node, ch: str, at: int, ink: str) -> "list[_Unit]":
+    def _drawn(self, node: int) -> bool:
+        return self.flow.flows.drawn(self.dom.nodes[node].text.font)
+
+    def _unit(self, r: _Raw) -> "list[_Unit]":
+        node = self.dom.nodes[r.node]
+        if r.cell is None:
+            return self._new(node, r.text, r.at, r.ink)
+        c = self.flow.cells[r.cell]
+        if c.kind == "joint":
+            return [u._replace(cell=r.cell) for u in self._new(node, r.text, r.at, "")]
+        width = c.cell.adv * (_along(node) if c.kind == "glyph" else 1.0)
+        bracket = c.kind == "glyph" and bidi.mirrored(r.text) != r.text
+        turned = self.raw[r.cell] != r.text if bracket and self._drawn(r.node) else None
+        return [_Unit(r.text, r.at, r.node, r.cell, (), width, r.ink if r.text.strip() else "", turned)]
+
+    def _new(self, node, ch: str, at: int, ink: str, odd: "bool | None" = None) -> "list[_Unit]":
+        """Nowy znak; odd – czy w kawałku pisanym od prawej."""
         if ch in ("\n", SOFT):
             return [_Unit(ch, at, node.id, None, (), 0.0)]
         if ch == " ":
             got = self.typist.encoded(node, " ", self.known) if self._typed_spaces else None
             return [_Unit(ch, at, node.id, None, () if got is None else ((*got, 0.0),), self._natural(node.id))]
-        drawn = bidi.mirrored(ch) if self.flow.rtl else ch
-        alone = not joined(ch)
-        got = self.typist.encoded(node, drawn, self.known) if alone else None
+        odd = self.flow.rtl if odd is None else odd
+        drawn = bidi.mirrored(ch) if odd else ch
+        alone = not joined(ch, _SHAPED) and not bidi.letters(ch)
+        got = None
+        if drawn != ch:                                     # czcionka, w której nawiasy są zapisane tak, jak się je wpisuje
+            data = next((d for n, d in self.turned.get(ch, ()) if n.text.font is node.text.font), None)
+            got = None if data is None else ("", data, _width(node.text.font, data))
+        got = got or (self.typist.encoded(node, drawn, self.known) if alone else None)
         parts = ((*got, 0.0),) if got is not None else ()
         if not parts:
-            found = self.substitute(node.text.font, drawn) if alone and self.substitute and ch.isprintable() and ch != UNKNOWN else None
+            good = alone and self.substitute and ch.isprintable() and ch != UNKNOWN and _measure(node.text.font) == 1.0
+            found = self.substitute(node.text.font, drawn) if good else None
             if found is None:
                 self.lost.append(ch)
                 return []
             self.foreign.setdefault(ch, found[0])
             parts = tuple(found[1])
         width = sum(_advance(node, node.text.font, data, w) - kern / 1000.0 * _unit(node) for _, data, w, kern in parts) * _along(node)
-        return [_Unit(ch, at, node.id, None, parts, width, ink)]
+        return [_Unit(ch, at, node.id, None, parts, width, ink, odd if drawn != ch else None)]
+
+    # ---- litery, których kształt zależy od sąsiednich ---------------------------------------
+
+    def _beside(self, p: _Raw, q: _Raw) -> bool:
+        """Czy oba znaki są dawne i tak samo stały jeden za drugim."""
+        return p.cell is not None and q.cell is not None and self._rank[q.cell] == self._rank[p.cell] + 1
+
+    def _word(self, word: "list[_Raw]", forms: "list[int]", before: "list[int | None]") -> "list[_Unit]":
+        """Wyraz pisma łączonego (także litery z samogłoskami): dawny, z liter czcionki strony albo cały czcionką zastępczą."""
+        if all(a == b for a, b in zip(forms, before)) and all(self._beside(p, q) for p, q in zip(word, word[1:])):
+            return [u for r in word for u in self._unit(r)]
+        got = self._own(word, forms, before)
+        if got is None:
+            got = self._whole(word)
+        if got is None:
+            got = []
+            for r in word:
+                if r.cell is not None:
+                    got += self._unit(r)
+                elif _bound(r.text):
+                    self.lost.append(r.text)
+                else:
+                    got += self._new(self.dom.nodes[r.node], r.text, r.at, r.ink)
+        return got
+
+    def _own(self, word: "list[_Raw]", forms: "list[int]", before: "list[int | None]") -> "list[_Unit] | None":
+        out: "list[_Unit]" = []
+        same = [a == b for a, b in zip(forms, before)]
+        n = 0
+        while n < len(word):
+            r, node = word[n], self.dom.nodes[word[n].node]
+            if bidi.above(r.text):
+                if not n or not same[n - 1] or not self._beside(word[n - 1], r):
+                    return None
+                out += self._unit(r)
+                n += 1
+                continue
+            if r.text == "ل":
+                m = n + 1
+                while m < len(word) and bidi.above(word[m].text):
+                    m += 1
+                if m < len(word) and word[m].text in ALEFS and not all(self._beside(p, q) for p, q in zip(word[n:m], word[n + 1:m + 1])):
+                    data = self.flow.flows.shape(node.text.font, r.text + word[m].text, bidi.FINAL if forms[n] in (bidi.FINAL, bidi.MEDIAL)
+                                                 else bidi.ISOLATED) if m == n + 1 else None
+                    if data is None:
+                        return None
+                    out.append(self._coded(r._replace(text=r.text + word[m].text), data))
+                    n = m + 1
+                    continue
+            if r.cell is not None and same[n] or r.text in JOINERS:
+                out += self._unit(r) if r.cell is not None else [_Unit(r.text, r.at, r.node, None, (), 0.0)]
+            elif any(map(bidi.cursive, r.text)):
+                data = self.flow.flows.shape(node.text.font, r.text, forms[n])
+                if data is None:
+                    return None
+                out.append(self._coded(r, data))
+            elif bidi.letters(r.text):
+                return None
+            else:
+                out += self._new(node, r.text, r.at, r.ink)
+            n += 1
+        return out
+
+    def _coded(self, r: _Raw, data: bytes) -> _Unit:
+        node = self.dom.nodes[r.node]
+        w = _width(node.text.font, data)
+        return _Unit(r.text, r.at, r.node, None, (("", data, w, 0.0),), _advance(node, node.text.font, data, w) * _along(node), r.ink)
+
+    def _whole(self, word: "list[_Raw]") -> "list[_Unit] | None":
+        """Cały wyraz czcionką zastępczą."""
+        font = self.dom.nodes[word[0].node].text.font
+        text = "".join(r.text for r in word)
+        got = self.shaper(font, text) if self.shaper and _measure(font) == 1.0 and UNKNOWN not in text else None
+        if got is None:
+            return None
+        owner = [(r, k) for r in word for k in range(len(r.text))]
+        for c in text:
+            if not bidi.mark(c):
+                self.foreign.setdefault(c, got[0])
+        out = []
+        for c in got[1]:
+            r, k = owner[c.start]
+            node = self.dom.nodes[r.node]
+            out.append(_Unit(text[c.start:c.end], r.at + k, r.node, None, c.glyphs, c.width * _unit(node) * _along(node), r.ink))
+        return out
 
     # ---- odstępy między sąsiadami -----------------------------------------------------------
 
@@ -536,7 +794,14 @@ class _Composer:
                 gap = self.typist.wording(self.flow.lines[p.line]).cells[p.k + 1]
                 if gap.node < 0 and not gap.text:
                     return gap.adv
-        return 0.0
+        return self._over(right) if right.cell is not None and bidi.above(right.text) else 0.0
+
+    def _over(self, u: _Unit) -> float:
+        """O ile znak nad literą zaczyna się za początkiem swojej litery, która na papierze stoi za nim."""
+        c = self.flow.cells[u.cell]
+        w = self.typist.wording(self.flow.lines[c.line])
+        base = next((k for k in range(c.k + 1, len(w.cells)) if w.cells[k].text and not bidi.above(w.cells[k].text)), c.k)
+        return w.pens[c.k] - w.pens[base]
 
     def _even(self, left: _Unit, right: _Unit) -> bool:
         """Czy odstęp między nimi jest tu ustalany od nowa."""
@@ -578,7 +843,7 @@ class _Composer:
             row = units[r.start:r.end]
             while row and row[-1].text in (" ", "\n"):
                 row.pop()
-            new, a, width, even = self._set(row, self._opening(r.start), r.last, b)
+            new, a, width, even = self._set(row, self._levels[r.start:r.start + len(row)], self._opening(r.start), r.last, b)
             pieces += new
             lines.append(Placed(at(r.start), at(r.end), a, width, b, None, even))
         return Composed(lines, pieces, min(drop) if pieces else None, drop, shift, tuple(self.foreign.items()),
@@ -594,21 +859,25 @@ class _Composer:
         position = {u.cell: n for n, u in enumerate(units) if u.cell is not None}
         begin: "dict[int, int]" = {}                        # dawny wiersz → pierwszy znak, jeżeli cały jest bez zmian
         stop: "dict[int, int]" = {}                         # … i pierwszy znak za nim (razem z odstępem, który go kończy)
+        parted: "set[int]" = set()                          # … i tego odstępu już nie ma
         for n, (c0, c1) in enumerate(flow.spans):
             have = [position.get(c) for c in range(c0, c1) if flow.cells[c].cell.text]
             if self.anew or have[0] is None or have != list(range(have[0], have[0] + len(have))) or any(units[x].ink for x in have):
                 continue
             begin[n] = have[0]
             stop[n] = have[-1] + 1
-            if n < total - 1 and flow.cells[c1].cell.text and stop[n] < len(units) and units[stop[n]].cell == c1:
-                stop[n] += 1
+            if n < total - 1 and flow.cells[c1].cell.text:
+                if stop[n] < len(units) and units[stop[n]].cell == c1:
+                    stop[n] += 1
+                else:
+                    parted.add(n)
 
         def follows(n: int) -> bool:
             """Czy za wierszem n jest to, co przedtem."""
             if n == total - 1:
                 return stop[n] == len(units)
             c0 = next(c for c in range(*flow.spans[n + 1]) if flow.cells[c].cell.text)
-            return position.get(c0) == stop[n]
+            return position.get(c0) == stop[n] and n not in parted
         rest = [False] * (total + 1)                        # od wiersza n do końca nic się nie zmieniło
         for n in range(total - 1, -1, -1):
             rest[n] = n in begin and follows(n) and (n == total - 1 or rest[n + 1])
@@ -697,17 +966,19 @@ class _Composer:
 
     # ---- jeden wiersz -----------------------------------------------------------------------
 
-    def _set(self, row: "list[_Unit]", opening: bool, last: bool, b: float) -> "tuple[list[Piece], float, float, bool]":
+    def _set(self, row: "list[_Unit]", levels: "list[int]", opening: bool, last: bool,
+             b: float) -> "tuple[list[Piece], float, float, bool]":
         """Kawałki wiersza, jego lewy koniec, szerokość i czy jest wyjustowany."""
         flow = self.flow
         if row and row[-1].text == SOFT:                    # tu kreskę widać
             parts, width = self._hyphen(row[-1])
             row = [*row[:-1], row[-1]._replace(text="-", parts=parts, width=width)]
-        row = [u for u in row if u.text != SOFT]
+        row, levels = [u for u in row if u.text != SOFT], [x for u, x in zip(row, levels) if u.text != SOFT]
+        row = [self._facing(u, x % 2 == 1) for u, x in zip(row, levels)]
         justify = flow.align == "justify"
         if justify:
             row = [u._replace(width=self._natural(u.node)) if u.text == " " else u for u in row]
-        shown = [row[i] for i in bidi.visual([u.text for u in row], flow.rtl)]
+        shown = [row[i] for i in bidi.reorder(levels)]
         kerns = [self._kern(p, q) for p, q in zip(shown, shown[1:])]
         width = sum(u.width for u in shown) + sum(kerns)
         left, right = flow.sides
@@ -726,14 +997,23 @@ class _Composer:
             a = right - width if flow.align == "right" or justify and flow.rtl else left
         return self._pieces(shown, kerns, extra, a, b), a, width, bool(extra)
 
+    def _facing(self, u: _Unit, odd: bool) -> _Unit:
+        """Nawias obrócony w stronę pisma, w którym stoi."""
+        if u.turned in (None, odd):
+            return u
+        lost = len(self.lost)
+        got = self._new(self.dom.nodes[u.node], u.text, u.at, u.ink, odd)
+        del self.lost[lost:]
+        return got[0] if got else u
+
     def _pieces(self, shown: "list[_Unit]", kerns: "list[float]", extra: float, a: float, b: float) -> "list[Piece]":
         out: "list[Piece]" = []
-        pen, begun, node, cur, ink = a, a, None, "", ""
+        pen, begun, node, cur, ink, risen = a, a, None, "", "", 0.0
         items: list = []
 
         def close() -> None:
             if any(isinstance(x, bytes) for x in items):
-                end = (Ink(""),) if ink else ()
+                end = ((Rise(0.0),) if risen else ()) + ((Ink(""),) if ink else ())
                 out.append(Piece(node.id, begun, b + self._looks[node.id][0], (*items, *end)))
             items.clear()
 
@@ -750,7 +1030,7 @@ class _Composer:
             pen += kerns[n - 1] if n else 0.0
             if own is not node:
                 close()
-                node, begun, cur, ink = own, pen, "", ""
+                node, begun, cur, ink, risen = own, pen, "", "", 0.0
             elif before is not None:                        # te same liczby i kody co przedtem
                 for x in before:
                     if isinstance(x, float):
@@ -763,9 +1043,12 @@ class _Composer:
                 ink = u.ink
                 items.append(Ink(ink))
             real = 0.0
-            for name, data, w, kern in self._data(u):
+            for name, data, w, kern, *up in self._data(u):
                 if kern:
                     items.append(kern)
+                if (up[0] if up else 0.0) != risen:
+                    risen = up[0] if up else 0.0
+                    items.append(Rise(risen))
                 put(name, data)
                 real += _advance(node, node.text.font, data, w) * _along(node) - kern / 1000.0 * self._size(node)
             wide = u.width + (extra if u.text == " " else 0.0)

@@ -215,6 +215,16 @@ def test_lines_before_the_change_stay_as_they_are(ragged):
         assert before[before.index(show(s)) - 60:before.index(show(s)) + 60] in after
 
 
+@pytest.mark.parametrize("k", range(len(ROWS) - 1))
+def test_joined_words_stay_in_one_line(ragged, k):
+    """Skasowany odstęp między wierszami: złączony wyraz nie jest dalej podzielony."""
+    doc, c, p = ragged
+    cut = len(" ".join(ROWS[:k + 1]))
+    new = WORDS[:cut] + WORDS[cut + 1:]
+    got = [s for *_, s in rows_of(doc, changed(doc, c, c.retyped(p, new)))]
+    assert got[1:-1] == broken(new, W)
+
+
 def test_shorter_text_has_fewer_lines(ragged):
     doc, c, p = ragged
     new = WORDS.replace(", gdzie rano spiewaja ptaki, a wieczorem slychac tylko szum", "")
@@ -492,7 +502,7 @@ def test_size_from_the_panel_while_writing(page):
     ("abc", False, "abc"), ("אבג", True, "גבא"), ("אבג abc דה", True, "הד abc גבא"), ("abc אבג דהו xyz", False, "abc והד גבא xyz"),
     ("אבג 12.5 דה", True, "הד 12.5 גבא"), ("(אב)", True, "(בא)"), ("אב, גד.", True, ".דג ,בא"), ("a (אב) c", False, "a (בא) c")])
 def test_order_on_paper(text, rtl, seen):
-    order = bidi.visual(list(text), rtl)
+    order = bidi.reorder(bidi.levels(text, rtl))
     found = bidi.levels(text, rtl)
     assert "".join(bidi.mirrored(text[i]) if found[i] % 2 else text[i] for i in order) == seen
     drawn = [bidi.mirrored(text[i]) if found[i] % 2 else text[i] for i in order]

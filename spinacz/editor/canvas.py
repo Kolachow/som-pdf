@@ -302,11 +302,13 @@ class EditView(PageView):
         super()._show_base(img, scale, provisional)
         if not provisional and not self.stale and not self.detail.isVisible():
             self._arrived()
+        self._caret_probe.start()                           # ostry obraz ma pod kursorem inne odcienie niż miniatura
 
     def _show_detail(self, img, scale: float, clip) -> None:
         super()._show_detail(img, scale, clip)
         if not self.stale:
             self._arrived()
+        self._caret_probe.start()
 
     def _arrived(self) -> None:
         """Strona pokazuje już wszystko tam, gdzie ma być."""

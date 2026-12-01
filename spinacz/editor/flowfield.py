@@ -85,8 +85,9 @@ class FlowLayout(QAbstractTextDocumentLayout):
                     if line.textLength() <= want:
                         break
                 y = r.b - line.ascent()
-                line.setPosition(QPointF(r.x, y))
-                out[i] = line.naturalTextWidth()
+                tail = self._tail(line, text[at:stop])
+                line.setPosition(QPointF(r.x - (tail if self._option.textDirection() == Qt.RightToLeft else 0.0), y))
+                out[i] = line.naturalTextWidth() - tail
                 y += line.height()
             while True:                                     # nic nie może zostać bez miejsca
                 line = lay.createLine()
@@ -98,6 +99,16 @@ class FlowLayout(QAbstractTextDocumentLayout):
             lay.endLayout()
             block = block.next()
         return out
+
+    @staticmethod
+    def _tail(line, block: str) -> float:
+        """Szerokość odstępów, które kończą akapit (w środku akapitu Qt ich do wiersza nie liczy)."""
+        end = line.textStart() + line.textLength()
+        n = len(block) - len(block.rstrip(" "))
+        if not n or len(block.encode("utf-16-le", "surrogatepass")) // 2 != end or n >= line.textLength():
+            return 0.0
+        a, b = (x[0] if isinstance(x, tuple) else x for x in map(line.cursorToX, (end, end - n)))
+        return abs(a - b)
 
     def _fits(self, rows: "list[Row]", wide: "list[float]", text: str) -> list:
         """Odstępy, z którymi wiersze mają swoją prawdziwą szerokość."""

@@ -584,13 +584,12 @@ class Content:
             o2 = replace(o, part=part)
             full = self._flow_frame(self._wide(o2), self.typed(o2, text).lines)
         part = part._replace(full=full)
-        _, _, w, h, _ = o.part.full
-        new = replace(o, w=o.w * full[2] / w, h=o.h * full[3] / h, part=part)
-        corner = (1.0, 0.0) if flow.rtl else (0.0, 0.0)
-        if new.w != o.w or new.h != o.h:
-            new = anchored(o, new, corner, corner)
-        if part == base.part and all(abs(getattr(new, k) - getattr(base, k)) < 1e-6 for k in "xywh"):
-            new = replace(new, x=base.x, y=base.y, w=base.w, h=base.h)
+        _, _, w, h, _ = o.part.full                         # to samo przekształcenie, co dotąd: wiersze bez zmian zostają na miejscu
+        cx, cy = apply(part_matrix(o), full[0] + full[2] / 2, full[1] + full[3] / 2)
+        w, h = o.w * full[2] / w, o.h * full[3] / h
+        new = replace(o, x=cx - w / 2, y=cy - h / 2, w=w, h=h, part=part)
+        if all(abs(getattr(new, k) - v) < 1e-6 for k, v in zip("xywh", full)):     # nie przesunięty
+            new = replace(new, x=full[0], y=full[1], w=full[2], h=full[3])
         return new
 
     def typed(self, o: Obj, text: str) -> "textline.Typed | paragraph.Composed":
@@ -600,7 +599,7 @@ class Content:
             with FITZ_LOCK:
                 flow = self.flow(o)
                 if flow is not None:
-                    got = paragraph.compose(self.typist(), flow, text, fallback.write, o.part.inks, o.part.wide)
+                    got = paragraph.compose(self.typist(), flow, text, fallback.write, o.part.inks, o.part.wide, fallback.shape)
                 else:
                     got = self.typist().retype(self.lines[o.part.node], text, fallback.write, o.part.inks)
             self._typed[key] = got

@@ -9,8 +9,10 @@ from functools import lru_cache
 
 from PySide6.QtGui import QRawFont
 
+from ..edit import bidi
 from ..edit.fonts import PdfFont, family
 from ..edit.overlay import Res
+from ..edit.textline import Cluster
 from . import typeset
 from .objects import TEXT, Obj
 
@@ -22,6 +24,8 @@ _KNOWN = {"helvetica": "arial", "times": "timesnewroman", "courier": "couriernew
           "carlito": "calibri", "caladea": "cambria"}
 
 _raw: "dict[str, QRawFont]" = {}                            # nazwa z MARK → czcionka
+_meaning: "dict[tuple[str, bytes], str]" = {}               # glif pisma łączonego → jego znaki
+_words: "OrderedDict[tuple, tuple | None]" = OrderedDict()
 _glyphs: "OrderedDict[tuple, tuple | None]" = OrderedDict()
 _names: "dict[str, str]" = {}
 
@@ -64,13 +68,21 @@ def write(font: PdfFont, ch: str) -> "tuple[str, list[tuple[str, bytes, float, f
     return _glyphs[key]
 
 
+def _named(font: QRawFont) -> str:
+    """Nazwa czcionki do czasu zapisu; pusta – kolorowe obrazki albo czcionka, której nie wolno dołączyć."""
+    if any(len(font.fontTable(t)) for t in ("COLR", "CBDT", "sbix", "SVG ")) or not typeset.embeddable(font.familyName()):
+        return ""
+    key = MARK + "|".join(map(str, typeset.face(font)))
+    _raw.setdefault(key, font)
+    return key
+
+
 def _write(name: str, bold: bool, italic: bool, ch: str):
     out, shown, pen = [], "", 0.0
     for r in typeset.runs(Obj(TEXT, 0, 0, 1, 1, text=ch, font=name, size=SIZE, bold=bold, italic=italic)):
-        if any(len(r.font.fontTable(t)) for t in ("COLR", "CBDT", "sbix", "SVG ")) or not typeset.embeddable(r.font.familyName()):
-            return None                                     # kolorowe obrazki albo czcionka, której nie wolno dołączyć
-        key = MARK + "|".join(map(str, typeset.face(r.font)))
-        _raw.setdefault(key, r.font)
+        key = _named(r.font)
+        if not key:
+            return None
         shown = shown or r.font.familyName()
         for gid, x, _, _ in r.glyphs:
             if not gid:
@@ -80,6 +92,55 @@ def _write(name: str, bold: bool, italic: bool, ch: str):
             out.append((key, struct.pack(">H", gid), width / 1000.0, kern if abs(kern) >= 0.5 else 0.0))
             pen = x + width * SIZE / 1000.0
     return (shown, out) if out else None
+
+
+def shape(font: PdfFont, word: str) -> "tuple[str, list[Cluster]] | None":
+    """Wyraz pisma łączonego czcionką zastępczą (edit.textline.Shaper)."""
+    key = (*similar(font), word)
+    if key not in _words:
+        _words[key] = _shape(*key)
+        while len(_words) > 2000:
+            _words.popitem(last=False)
+    return _words[key]
+
+
+def _shape(name: str, bold: bool, italic: bool, word: str):
+    parts = typeset.clusters(Obj(TEXT, 0, 0, 1, 1, text=word, font=name, size=SIZE, bold=bold, italic=italic))
+    out, shown = [], ""
+    for start, end, left, width, glyphs in parts:
+        pen, mine = left, []
+        if typeset.advance(*glyphs[0][:2]) > typeset.advance(*glyphs[-1][:2]):
+            glyphs = glyphs[::-1]                           # znaki nad literą stoją na papierze przed nią
+        for raw, gid, x, up in glyphs:
+            key = _named(raw)
+            if not key or not gid:
+                return None
+            shown = shown or raw.familyName()
+            wide = typeset.advance(raw, gid)
+            kern = round((pen - x) * 1000.0 / SIZE, 1)
+            rise = round(up / SIZE, 4)
+            mine.append((key, struct.pack(">H", gid), wide / 1000.0, kern if abs(kern) >= 0.5 else 0.0, rise if abs(rise) >= 0.0005 else 0.0))
+            pen = x + wide * SIZE / 1000.0
+        _explain(word[start:end], mine)
+        out.append(Cluster(start, end, width / SIZE, tuple(mine)))
+    return (shown, out) if out else None
+
+
+def _explain(text: str, glyphs) -> None:
+    """Zapamiętuje, które znaki rysuje każdy glif: ostatni – literę, poprzednie – to, co nad nią albo pod nią."""
+    left, rest = list(glyphs[::-1]), text
+    for ch in text[1:]:                                     # znaki, które mają w czcionce własny glif
+        own = next((g for g in left[1:] if _raw[g[0]].glyphIndexesForString(ch) == [struct.unpack(">H", g[1])[0]]), None)
+        if own is not None:
+            _meaning.setdefault(own[:2], ch)
+            left.remove(own)
+            rest = rest[:1] + rest[1:].replace(ch, "", 1)
+    k = max(1, len(rest) - len(left) + 1)
+    parts = [rest[:k], *rest[k:]]                           # połączenie: litery z jej znakiem albo (arabskie) znaków nad literą
+    if k > 1 and len(left) > 1 and bidi.cursive(rest[0]) and all(map(bidi.mark, rest[1:])):
+        parts = [rest[0], rest[1:k + 1], *rest[k + 1:]]
+    for g, s in zip(left, parts):
+        _meaning.setdefault(g[:2], s)
 
 
 class Substitutes:
@@ -101,6 +162,8 @@ class Substitutes:
             for k, (name, data, _, _) in enumerate(got[1] if got else ()):
                 if (name, data) in used:
                     self.pool.of(_raw[name]).use(struct.unpack(">H", data)[0], ch if not k else "")
+        for name, data in sorted(used):
+            self.pool.of(_raw[name]).use(struct.unpack(">H", data)[0], _meaning.get((name, data), ""))
 
     def resolve(self, items) -> "tuple[list, list[Res]]":
         """Napis z prawdziwymi zasobami i kodami."""

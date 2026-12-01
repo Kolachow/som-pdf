@@ -304,6 +304,43 @@ def _spans(line: QTextLine, start: int, own, color: str, r: QRectF) -> "list[tup
     return [s for s in out if s[1] > s[0]] or [(r.left(), r.right(), color)]
 
 
+def clusters(o: Obj) -> "list[tuple[int, int, float, float, list]]":
+    """Jeden wiersz pisma łączonego: kawałki w kolejności czytania – (od, do – znaki, lewy koniec, szerokość,
+    [(czcionka, glif, x, o ile nad linią pisma)] od lewej)."""
+    d = cached(o)
+    d.documentLayout().documentSize()
+    lay = d.begin().layout()
+    if not lay.lineCount() or d.blockCount() > 1:
+        return []
+    line = lay.lineAt(0)
+    if line.textLength() != d.begin().length() - 1:
+        return []
+    base = line.y() + line.ascent()
+    found: "dict[int, list]" = {}
+    for g, where in _line(line):
+        if len(where) != len(g.glyphIndexes()):
+            return []
+        for gid, p, w in zip(g.glyphIndexes(), g.positions(), where):
+            found.setdefault(w, []).append((g.rawFont(), gid, p.x() / K, (base - p.y()) / K))
+    starts = [*sorted(found), line.textLength()]
+    at = [0]                                                # Qt liczy znaki w jednostkach UTF-16
+    for c in o.text:
+        at.append(at[-1] + utf16(c))
+    index = {u: i for i, u in enumerate(at)}
+    out = []
+    for a, b in zip(starts, starts[1:]):
+        if a not in index or b not in index:
+            return []
+        x0, x1 = (_x(line, k) / K for k in (a, b))
+        out.append((index[a], index[b], min(x0, x1), abs(x1 - x0), found[a]))
+    return out if starts[0] == 0 else []
+
+
+def _x(line: QTextLine, pos: int) -> float:
+    x = line.cursorToX(pos)
+    return x[0] if isinstance(x, tuple) else x
+
+
 def _stops(lay: QTextLayout, runs, length: int) -> "dict[int, int]":
     """Gdzie kończą się znaki zaczynające się w danym miejscu: tam, gdzie zaczynają się następne albo kończy wiersz."""
     ends = {lay.lineAt(i).textStart() for i in range(lay.lineCount())} | {length}

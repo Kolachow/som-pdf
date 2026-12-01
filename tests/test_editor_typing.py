@@ -428,6 +428,22 @@ def test_caret_is_opposite_to_the_page(editor, tmp_path, back, want):
     assert not e.v._caret_timer.isActive() and e.v._item is None
 
 
+def test_caret_colour_follows_the_sharp_page(editor, tmp_path):
+    """Pisanie zaczęte, zanim przyszedł ostry obraz strony."""
+    e = opened(editor, tmp_path, raw(b"0 0 0.4 rg 0 130 300 40 re f 0.9 0.2 0.2 rg " + THREE))
+    assert settle(lambda: e.v._base_scale)
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    assert settle(lambda: e.v._caret_color.name() == "#ffff99")
+    sharp, scale = e.v.base.pixmap().toImage(), e.v._base_scale
+    blank = sharp.copy()
+    blank.fill(QColor("#202020"))
+    e.v._show_base(blank, scale)
+    assert settle(lambda: e.v._caret_color.name() != "#ffff99")
+    e.v._show_base(sharp, scale)
+    assert settle(lambda: e.v._caret_color.name() == "#ffff99")
+
+
 def test_caret_blinks_and_shows_at_once_after_a_key(editor, tmp_path, monkeypatch):
     monkeypatch.setattr(QApplication, "cursorFlashTime", staticmethod(lambda: 1000))
     e = editing(editor, tmp_path)
