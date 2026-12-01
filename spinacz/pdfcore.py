@@ -153,8 +153,8 @@ def expand_paths(paths: Iterable[str]) -> list[str]:
 
 # kod błędu zamiany → komunikat
 _CONVERT_ERRORS = {
-    "damaged": N_("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format."),
-    "crashed": N_("Nie udało się przetworzyć obrazu „{name}”."),
+    "damaged": N_("Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format."),
+    "crashed": N_("Nie udało się przetworzyć „{name}”."),
     "unsupported": N_("„{name}”: ta odmiana formatu nie jest obsługiwana."),
     "too_big": N_("„{name}”: plik jest zbyt duży, żeby zamienić go na PDF."),
     "timeout": N_("„{name}”: zamiana na PDF trwała zbyt długo i została przerwana."),
@@ -167,6 +167,7 @@ NOTE_TEXTS = {
     "hdr": N_("Obraz HDR – kolory mogą wyglądać inaczej."),
     "svg_external": N_("Pominięto elementy wczytywane z innych plików."),
     "svg_partial": N_("Pominięto część efektów, których program nie obsługuje."),
+    "fonts": N_("Część czcionek zastąpiono podobnymi."),
     "no_composite": N_("Plik zapisano bez podglądu złożonych warstw – strona może być pusta."),
 }
 

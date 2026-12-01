@@ -227,6 +227,12 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command";
 #emit Ext("dcx")
 #emit Ext("svg")
 #emit Ext("svgz")
+#emit Ext("eps")
+#emit Ext("epsf")
+#emit Ext("ps")
+#emit Ext("pcl")
+#emit Ext("pxl")
+#emit Ext("prn")
 #endif
 
 [Run]

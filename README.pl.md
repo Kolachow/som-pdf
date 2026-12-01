@@ -10,8 +10,8 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 
 ## Co potrafi
 
-- **Dodawanie plików** – PDF, obrazy (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX) i rysunki SVG: przycisk *Dodaj pliki*,
-  `Ctrl+O` albo przeciągnięcie plików (lub całego folderu) na okno. SVG pozostaje rysunkiem wektorowym, a napisy – tekstem. Pliki zabezpieczone hasłem – program zapyta o hasło.
+- **Dodawanie plików** – PDF, obrazy (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX), rysunki SVG i EPS/PostScript oraz pliki wydruku PCL: przycisk *Dodaj pliki*,
+  `Ctrl+O` albo przeciągnięcie plików (lub całego folderu) na okno. Rysunki pozostają wektorowe, a napisy – tekstem. Pliki zabezpieczone hasłem – program zapyta o hasło.
 - **Wybór stron z plików** – lewy panel pokazuje strony zaznaczonego pliku. Zaznacz je myszą (Ctrl/Shift, ramka)
   albo wpisz zakres, np. `1-3, 7`, i naciśnij Enter. Zielony znaczek ✓ oznacza strony, które już są w dokumencie.
 - **Układanie nowego dokumentu** – przeciąganie stron (również między panelami), obrót (`R` / `Shift+R`),
@@ -86,12 +86,17 @@ wczytywany w tle dopiero po pokazaniu okna. Pomiar: `python tools/startup_timing
 
 `--sign` podpisuje program, wersję przenośną, deinstalator i instalator (signtool z Windows SDK; certyfikat wybierany po
 nazwie wydawcy z `spinacz/update/trust.py`), a także kopie bibliotek, których autorzy nie podpisują (PyMuPDF, Pillow –
-`SIGN_PACKAGES`); pozostałe mają podpisy autorów, a nieznana niepodpisana biblioteka zatrzymuje budowanie. Pliki wydania (nazwy z numerem wersji, podpisy `.issig`, `latest.txt`)
+`SIGN_PACKAGES`, GhostPDL – `SIGN_FILES`); pozostałe mają podpisy autorów, a nieznana niepodpisana biblioteka zatrzymuje budowanie. Pliki wydania (nazwy z numerem wersji, podpisy `.issig`, `latest.txt`)
 przygotowuje `python tools/release.py` – klucz prywatny wskazuje zmienna `ISSIGTOOL_KEY_FILE` i nigdy nie leży
 w repozytorium. Kontrola aktualizacji w zbudowanym programie: `SoMPDF.exe --selftest-update`.
 
-Powstają w katalogu projektu: `SoMPDF.exe` (przenośna, ok. 45 MB) i `SoMPDF-Setup.exe` (instalator, ok. 33 MB;
-po instalacji ok. 100 MB). Instalator buduje Inno Setup 6 (`ISCC.exe` – szukany w PATH, zmiennej `ISCC`,
+EPS i PCL obsługuje GhostPDL – jedna biblioteka `vendor\gpdldll64.dll` (poza repozytorium), którą kompiluje
+`tools/ghostpdl/build.py` ze źródeł 10.08.0 (archiwum sprawdzane sumą SHA-256; zmiany opisane w tym skrypcie: tylko
+PostScript i PCL, czcionki URW zamiast czcionek na licencji AFPL; Visual Studio Build Tools). Wydanie przyjmuje tylko plik o sumie zapisanej w `build_exe.py`, a jego źródła
+(`--source`) są dołączone do wydania na GitHubie. Bez tego pliku program działa, tylko nie otwiera EPS i PCL.
+
+Powstają w katalogu projektu: `SoMPDF.exe` (przenośna, ok. 64 MB) i `SoMPDF-Setup.exe` (instalator, ok. 48 MB;
+po instalacji ok. 133 MB). Instalator buduje Inno Setup 6 (`ISCC.exe` – szukany w PATH, zmiennej `ISCC`,
 `D:\PROGRAMY\Inno Setup 6` i typowych folderach) ze skryptu `installer\SoMPDF.iss`; bez niego powstaje tylko
 wersja przenośna (`--no-installer` – świadomie). `--installer-only` przebudowuje sam instalator z gotowego
 `dist\SoMPDF` (po zmianach tylko w `installer\SoMPDF.iss`; sprawdza, że wersja w exe zgadza się z `__version__`).
@@ -121,6 +126,11 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
 - `spinacz/pdfcore.py` – silnik PDF bez Qt: otwieranie (PDF, obrazy, pliki chronione hasłem), składanie nowego dokumentu
   (wspólne czcionki i obrazy nie są kopiowane wielokrotnie, linki i zakładki są przeliczane na nowe numery stron),
   zapis atomowy, plany podziału i nazwy plików.
+- `spinacz/importers/` – rozpoznawanie i zamiana innych formatów na strony PDF, zawsze w osobnym procesie: obrazy
+  (`raster.py`), SVG (`svg.py`), EPS/PostScript i PCL (`ghost.py`, GhostPDL w trybie SAFER, biblioteka ładowana tylko
+  w procesie pomocniczym po sprawdzeniu sumy kontrolnej).
+- `spinacz/edit/` – prototyp edycji treści (jeszcze bez okna): odczyt strony jako listy obiektów i zmiany najmniejszej
+  liczby bajtów, odtwarzalne w innym procesie.
 - `spinacz/renderproc.py` + `spinacz/render.py` – miniatury i podglądy renderuje osobny proces, więc nawet ciężkie strony
   nie blokują okna; kolejka najpierw obsługuje strony widoczne na ekranie.
 - `spinacz/preview.py` – podgląd z powiększeniem do 600%: cała strona w umiarkowanej rozdzielczości plus ostry wycinek

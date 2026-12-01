@@ -41,6 +41,7 @@ def _image_check(tmp: str) -> "list[str]":
     from PIL import Image
 
     from . import importers
+    from .importers import ghost
     from .importers.service import ConvertService
     color = (200, 30, 40)
     im = Image.new("RGB", (60, 40), color)
@@ -53,15 +54,25 @@ def _image_check(tmp: str) -> "list[str]":
     with open(os.path.join(tmp, "a.svg"), "w", encoding="utf-8") as fh:        # tekst wymaga Qt i czcionek w procesie pomocniczym
         fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#c81e28"/>'
                  '<text x="300" y="350" font-family="Arial" font-size="40">SoM PDF – żółć</text></svg>')
+    with open(os.path.join(tmp, "a.eps"), "wb") as fh:
+        fh.write(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 600 400\n200 255 div 30 255 div 40 255 div setrgbcolor "
+                 b"0 0 600 400 rectfill 0 setgray /Helvetica 20 selectfont 50 50 moveto (SoM EPS) show\n")
+    with open(os.path.join(tmp, "a.pcl"), "wb") as fh:
+        fh.write(b"\x1bE\x1b&l0E\x1b*v6W\x00\x03\x00\x08\x08\x08\x1b*v200a30b40c1I\x1b*v1S\x1b*p0x0Y"
+                 b"\x1b*c900a900b0P\x1bE")
     service = ConvertService()
     bad = []
     try:
         for fmt in importers.FORMATS[1:]:
+            if fmt.handler == "ghost" and not ghost.available():
+                continue                                    # kopia zbudowana bez biblioteki EPS/PCL
             path = os.path.join(tmp, "a" + fmt.exts[0])
             try:
                 done = service.convert(path, importers.detect(path))
                 with fitz.open("pdf", done.pdf) as doc:
                     pixel = doc[0].get_pixmap().pixel(20, 20)
+                    if fmt.id == "eps" and "SoM EPS" not in doc[0].get_text():
+                        bad.append("eps: brak tekstu")
                     if fmt.id == "svg" and "żółć" not in doc[0].get_text():
                         bad.append("svg: brak tekstu")
                 if any(abs(a - b) > 6 for a, b in zip(pixel, color)):
@@ -132,6 +143,8 @@ def run_selftest() -> int:
         out.append(f"render: {'OK' if ok3 else 'BŁĄD'}")
         bad = _image_check(tmp)
         out.append("image: " + (f"BŁĄD {bad}" if bad else "OK"))
+        from .importers import ghost
+        out.append("eps/pcl: " + ("OK" if ghost.available() else "brak biblioteki"))
         missing = _language_check()
         out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
         result = 0 if ok and ok2 and ok3 and not bad and not missing else 1

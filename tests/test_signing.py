@@ -1,4 +1,6 @@
 """Podpisywanie bibliotek przy budowaniu (build_exe.sign_libraries) – bez certyfikatu i bez signtool."""
+import hashlib
+import lzma
 import os
 import shutil
 import sys
@@ -84,6 +86,47 @@ def test_changed_file_stops_the_build(tmp_path, library, signed, monkeypatch):
     with pytest.raises(SystemExit, match="różni się"):
         build_exe.sign_libraries([("pymupdf\\" + PYD, fake, "EXTENSION")], str(tmp_path / "signed"))
     assert signed == []
+
+
+def test_gpdl_is_signed_only_with_the_known_checksum(tmp_path, signed, monkeypatch, library):
+    src = tmp_path / "gpdldll64.dll"
+    shutil.copy2(library, src)
+    entry = ("gpdldll64.dll", str(src), "BINARY")
+    with pytest.raises(SystemExit, match="suma"):
+        build_exe.sign_libraries([entry], str(tmp_path / "a"))
+    assert signed == []
+    monkeypatch.setitem(build_exe.SIGN_FILES, "gpdldll64.dll", hashlib.sha256(src.read_bytes()).hexdigest())
+    copy = os.path.join(str(tmp_path / "b"), "gpdldll64.dll")
+    assert build_exe.sign_libraries([entry], str(tmp_path / "b")) == [("gpdldll64.dll", copy, "BINARY")]
+    assert signed == [(copy,)]
+    with pytest.raises(SystemExit, match="SIGN_PACKAGES"):              # ta sama nazwa w innym folderze to inny plik
+        build_exe.sign_libraries([("obcy\\gpdldll64.dll", str(src), "BINARY")], str(tmp_path / "c"))
+
+
+def test_gpdl_modules(tmp_path):
+    src = tmp_path / "gpdldll64.dll"
+    src.write_bytes(b"MZ" + os.urandom(5000))
+    other = ("python312.dll", "x", "BINARY")
+    portable, installed, packed = build_exe.gpdl_modules([other, ("gpdldll64.dll", str(src), "BINARY")], str(tmp_path / "out"))
+    assert portable == [other]                                          # przenośna ma bibliotekę w module, nie jako plik
+    values = []
+    for entry, in (installed, packed):
+        assert (entry[0], entry[2]) == ("spinacz.importers._gpdl", "PYMODULE")
+        space: dict = {}
+        with open(entry[1], encoding="ascii") as fh:
+            exec(fh.read(), space)
+        values.append(space)
+    sha = hashlib.sha256(src.read_bytes()).hexdigest()
+    assert [v["SHA256"] for v in values] == [sha, sha]
+    assert values[0]["DATA"] is None and lzma.decompress(values[1]["DATA"]) == src.read_bytes()
+    assert build_exe.gpdl_modules([other], str(tmp_path / "out")) == ([other], [], [])
+
+
+def test_pinned_gpdl_is_the_one_in_vendor():
+    if not os.path.isfile(build_exe.GPDL):
+        pytest.skip("brak vendor/gpdldll64.dll")
+    with open(build_exe.GPDL, "rb") as fh:
+        assert hashlib.file_digest(fh, "sha256").hexdigest() == build_exe.GPDL_SHA256
 
 
 def test_invalid_author_signature_stops_the_build(tmp_path, signed):

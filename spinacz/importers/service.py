@@ -78,6 +78,10 @@ class ConvertService:
         try:
             if proc is not None and proc.is_alive():
                 proc.terminate()
+                proc.join(1.0)
+            if proc is not None:
+                from .ghost import remove_temp
+                remove_temp(proc.pid)
         except Exception:
             pass
         try:

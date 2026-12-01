@@ -625,7 +625,7 @@ class EmptyState(QWidget):
         self._rt(lambda: self.button_all.setText(_with_icon_gap(tr("Dodaj wszystkie strony"))))
         self._rt(lambda: self.button.setText(_with_icon_gap(tr("Dodaj pliki"))))
         # nazwy formatów są wszędzie takie same, nazwa klawisza Ctrl – nie (Strg)
-        self._rt(lambda: self.hint.setText(f"PDF · JPG · PNG · TIFF · PSD · SVG  ·  {keys('Ctrl+O')}"))  # i18n: ignore
+        self._rt(lambda: self.hint.setText(f"PDF · JPG · PNG · TIFF · PSD · SVG · EPS  ·  {keys('Ctrl+O')}"))  # i18n: ignore
         self.set_has_sources(False)
         self.set_theme(theme)
 

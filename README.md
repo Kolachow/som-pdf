@@ -8,8 +8,8 @@ A Windows program for **merging and splitting PDF files** with page previews –
 
 ## Features
 
-- **Add files** – PDFs, pictures (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX) and SVG drawings, by button, `Ctrl+O` or
-  drag and drop (files or a whole folder). An SVG stays a vector drawing with real text. Password-protected PDFs are supported: the program asks for the password.
+- **Add files** – PDFs, pictures (JPG, PNG, TIFF, BMP, GIF, WebP, AVIF, PSD, PCX), SVG and EPS/PostScript drawings and PCL print
+  files, by button, `Ctrl+O` or drag and drop (files or a whole folder). Drawings stay vector drawings with real text. Password-protected PDFs are supported: the program asks for the password.
 - **Pick pages** – page thumbnails of every added file; select them with the mouse or type a range such as `1-3, 7`.
 - **Arrange the new document** – drag pages, rotate, duplicate, delete, reverse, sort by file. Unlimited undo/redo.
 - **Preview** with zoom up to 600 %.
@@ -32,7 +32,7 @@ connection is the optional check for a new version (GitHub; version number and t
 | `SoMPDF-Portable-x.y.z.exe` | one file, no installation (starts in about 3 seconds) |
 
 Both files are digitally signed (“Open Source Developer Mariusz Kolasiński”), and so is every library inside them – by
-its author or, where the author does not sign it (PyMuPDF, Pillow), by the publisher of SoM PDF.
+its author or, where the author does not sign it (PyMuPDF, Pillow, GhostPDL), by the publisher of SoM PDF.
 
 ## Languages
 
@@ -72,6 +72,9 @@ python -m venv .venv
 .venv\Scripts\python.exe run.py
 .venv\Scripts\python.exe -m pytest -q tests
 ```
+
+EPS and PCL need `vendor\gpdldll64.dll`; [tools/ghostpdl/build.py](tools/ghostpdl/build.py) compiles it (Visual Studio
+Build Tools). Without it the program works and simply does not open these two formats.
 
 Python 3.12, Windows. Building both versions: `.venv\Scripts\python.exe build_exe.py` (the installer needs
 [Inno Setup 6](https://jrsoftware.org/isinfo.php)). Releases are built with `--sign` and prepared by

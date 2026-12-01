@@ -67,7 +67,8 @@ DROP = ["opengl32sw.dll", "qt6network.dll", "qtuiotouchplugin.dll", "qdirect2d.d
 QT_LANGS = [code for code in i18n.LANGUAGES if code != "en"]
 KEEP_QM = [f"{prefix}_{code}.qm" for prefix in ("qtbase", "qt") for code in QT_LANGS]
 # moduły ładowane dopiero w trakcie działania (PyInstaller nie widzi ich w imporcie z run.py)
-HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.importers.raster", "spinacz.importers.worker", "spinacz.importers.svg", "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
+HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.importers.raster", "spinacz.importers.worker", "spinacz.importers.svg", "spinacz.importers.ghost",
+                  "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
                   "spinacz.update_ui", "spinacz.update.controller", "spinacz.update.engine",
                   *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES
                     if code != i18n.SOURCE and code not in languages.TRANSLITERATED)]
@@ -77,6 +78,13 @@ LICENSE_FILES = [("LICENSE", "."), ("THIRD-PARTY-NOTICES.md", "."), ("licenses/*
 # Biblioteki bez podpisu autora: w wydaniu dostają podpis wydawcy (Smart App Control blokuje niepodpisane). Tylko te
 # pakiety – każda inna niepodpisana biblioteka zatrzymuje budowanie. Pozostałe mają podpisy swoich autorów.
 SIGN_PACKAGES = {"PIL": "Pillow", "pymupdf": "PyMuPDF"}          # folder -> nazwa pakietu
+# EPS i PCL: biblioteka z tools/ghostpdl/build.py (wydanie – dokładnie ten plik; kopia bez --sign – dowolna kompilacja)
+GPDL = os.path.join(ROOT, "vendor", "gpdldll64.dll")
+GPDL_SHA256 = "21b88116d60773b728bf1af0bbed6abcfcad36b9c59c63b981019df803197320"
+GPDL_SOURCE = os.path.join(ROOT, "vendor", "ghostpdl-10.08.0-sompdf-source.tar.xz")     # źródła tej biblioteki (AGPL)
+GPDL_SOURCE_RELEASE = "1.5.0"                                     # wydanie, do którego są dołączone (THIRD-PARTY-NOTICES.md)
+GPDL_MODULE = "spinacz.importers._gpdl"
+SIGN_FILES = {os.path.basename(GPDL): GPDL_SHA256}                # plik w folderze głównym -> SHA-256 przed podpisem
 LIBRARY_EXT = (".dll", ".pyd", ".exe")
 
 # Inno Setup 6 – zmienna ISCC, PATH albo typowe miejsca instalacji
@@ -268,7 +276,7 @@ KEEP_QM = set({KEEP_QM!r})
 a = Analysis(
     [{os.path.join(ROOT, "run.py")!r}],
     pathex=[{ROOT!r}],
-    binaries=[],
+    binaries={[(GPDL, ".")] if os.path.isfile(GPDL) else []!r},
     datas={[(os.path.join(ROOT, src), dest) for src, dest in LICENSE_FILES]!r},
     hiddenimports={HIDDEN_IMPORTS!r},
     excludes=EXCLUDES,
@@ -290,23 +298,27 @@ def _keep(entry):
 a.binaries = [e for e in a.binaries if _keep(e)]
 a.datas = [e for e in a.datas if _keep(e)]
 
+import sys
+sys.path.insert(0, {ROOT!r})
+import build_exe
 if {signed!r}:
     # podpis przed spakowaniem, żeby obie wersje zawierały te same podpisane pliki
-    import sys
-    sys.path.insert(0, {ROOT!r})
-    import build_exe
     a.binaries = build_exe.sign_libraries(a.binaries, {os.path.join(ROOT, "build", "signed")!r})
 
-pyz = PYZ(a.pure)
+# EPS/PCL: wersja instalowana ma bibliotekę obok programu, przenośna – spakowaną w pliku .exe i rozpakowywaną dopiero
+# przy pierwszym pliku EPS lub PCL (nie spowalnia startu)
+portable_binaries, installed_module, portable_module = build_exe.gpdl_modules(a.binaries, {os.path.join(ROOT, "build", "gpdl")!r})
+pyz = PYZ(a.pure, installed_module)
+portable_pyz = PYZ(a.pure, portable_module, name=os.path.join(workpath, "portable.pyz"))
 
 # 1) wersja przenośna – jeden plik; ekran powitalny bootloadera zasłania rozpakowywanie
-splash = Splash({splash!r}, binaries=a.binaries, datas=a.datas, text_pos=None, always_on_top=False)
+splash = Splash({splash!r}, binaries=portable_binaries, datas=a.datas, text_pos=None, always_on_top=False)
 portable = EXE(
-    pyz,
+    portable_pyz,
     a.scripts,
     splash,
     splash.binaries,
-    a.binaries,
+    portable_binaries,
     a.datas,
     [],
     name={PORTABLE_NAME!r},
@@ -423,14 +435,17 @@ def sign_libraries(binaries: list, out_dir: str) -> list:
                     raise SystemExit(f"Nieważny podpis autora biblioteki: {src}")
             else:
                 folder = dest.replace("\\", "/").partition("/")[0]
-                if folder not in SIGN_PACKAGES:
+                if folder not in SIGN_PACKAGES and dest not in SIGN_FILES:
                     raise SystemExit(f"Niepodpisana biblioteka spoza listy SIGN_PACKAGES: {dest}")
                 copy = os.path.join(out_dir, dest)
                 os.makedirs(os.path.dirname(copy), exist_ok=True)
                 shutil.copy2(src, copy)
                 with open(copy, "rb") as fh:
-                    have = base64.urlsafe_b64encode(hashlib.file_digest(fh, "sha256").digest()).rstrip(b"=").decode()
-                if have != package_hash(SIGN_PACKAGES[folder], src):
+                    digest = hashlib.file_digest(fh, "sha256")
+                if dest in SIGN_FILES:
+                    if digest.hexdigest() != SIGN_FILES[dest]:
+                        raise SystemExit(f"Inna suma kontrolna niż zapisana w build_exe.py: {src}")
+                elif base64.urlsafe_b64encode(digest.digest()).rstrip(b"=").decode() != package_hash(SIGN_PACKAGES[folder], src):
                     raise SystemExit(f"Plik różni się od zapisanego w pakiecie {SIGN_PACKAGES[folder]}: {src}")
                 src = copy
                 copies.append(copy)
@@ -439,6 +454,43 @@ def sign_libraries(binaries: list, out_dir: str) -> list:
         print("Podpis wydawcy dla bibliotek: " + ", ".join(os.path.relpath(c, out_dir) for c in copies), flush=True)
         sign(*copies)
     return result
+
+
+def gpdl_modules(binaries: list, out_dir: str) -> "tuple[list, list, list]":
+    """Z pliku .spec: (biblioteki wersji przenośnej, moduł z sumą kontrolną dla instalowanej, moduł z sumą i biblioteką
+    dla przenośnej). Bez biblioteki (nie skompilowano jej) program po prostu nie otworzy EPS i PCL."""
+    import lzma
+    name = os.path.basename(GPDL)
+    src = next((s for d, s, _ in binaries if d == name), None)
+    if src is None:
+        return list(binaries), [], []
+    with open(src, "rb") as fh:
+        data = fh.read()
+    sha = hashlib.sha256(data).hexdigest()
+    modules = []
+    for sub, packed in (("installed", None), ("portable", lzma.compress(data, preset=9 | lzma.PRESET_EXTREME))):
+        path = os.path.join(out_dir, sub, "_gpdl.py")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="ascii") as fh:
+            fh.write(f"SHA256 = {sha!r}\nDATA = {packed!r}\n")
+        modules.append([(GPDL_MODULE, path, "PYMODULE")])
+    return [b for b in binaries if b[0] != name], *modules
+
+
+def packed_gpdl(portable: str) -> "tuple[str, bytes]":
+    """(suma kontrolna, biblioteka) schowane w wersji przenośnej; puste, gdy ich nie ma."""
+    import lzma
+
+    from PyInstaller.archive.readers import CArchiveReader
+    archive = CArchiveReader(portable)
+    for name in archive.toc:
+        if name.endswith(".pyz") or name.startswith("PYZ"):
+            inner = archive.open_embedded_archive(name)
+            if GPDL_MODULE in inner.toc:
+                values: dict = {}
+                exec(inner.extract(GPDL_MODULE), values)             # moduł, który przed chwilą zbudowaliśmy
+                return values["SHA256"], lzma.decompress(values["DATA"])
+    return "", b""
 
 
 def check_libraries(dist_dir: str, portable: str) -> int:
@@ -473,6 +525,12 @@ def check_libraries(dist_dir: str, portable: str) -> int:
                 fh.write(data)
             if not signature_is_valid(path):
                 raise SystemExit(f"Biblioteka wersji przenośnej bez ważnego podpisu: {name}")
+    gpdl = os.path.basename(GPDL)
+    if gpdl in folder:
+        sha, data = packed_gpdl(portable)
+        if not folder[gpdl] == sha == hashlib.sha256(data).hexdigest():
+            raise SystemExit("Inna biblioteka EPS/PCL w wersji przenośnej niż w folderowej.")
+        packed.add(gpdl)
     missing = {k for k in folder if not k.startswith("..")} - packed
     if missing or not packed:
         raise SystemExit(f"Brak bibliotek w wersji przenośnej: {sorted(missing)}")
@@ -621,6 +679,10 @@ def main() -> int:
     signed = "--sign" in sys.argv[1:]
     if signed:
         sign_command()                  # brak signtool ma wyjść na jaw przed budowaniem, a nie po nim
+    if not os.path.isfile(GPDL):
+        if signed:
+            raise SystemExit(f"Brak {GPDL} – patrz tools/ghostpdl/build.py.")
+        print("UWAGA: brak vendor\\gpdldll64.dll (tools/ghostpdl/build.py) – ta kopia nie otworzy EPS i PCL.", flush=True)
     build = os.path.join(ROOT, "build")
     os.makedirs(build, exist_ok=True)
     assets = os.path.join(ROOT, "assets")

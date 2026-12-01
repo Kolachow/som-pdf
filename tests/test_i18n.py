@@ -298,7 +298,7 @@ def _data_tokens() -> list[str]:
 
 _SHORTCUT = re.compile(r"(?:\b(?:Ctrl|Shift|Alt)\s*\+\s*)+[^\s)]+")
 _KEYS = re.compile(r"\b(Ctrl|Shift|Alt|Del|Delete|Esc|Enter|Space|Home|End|Backspace|F\d{1,2})\b")
-_FORMATS = re.compile(r"\b(PDF|JPG|PNG|TIFF|PSD|SVG)\b")
+_FORMATS = re.compile(r"\b(PDF|JPG|PNG|TIFF|PSD|SVG|EPS)\b")
 
 
 def _letters_outside_pseudo(text: str) -> str:
