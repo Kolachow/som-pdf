@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserir in maletg u ina pagina d’in’autra datoteca',
     'Znak wodny na wybranych stronach': 'Filigrana sin paginas tschernidas',
     'Nowy podpis…': 'Nova suttascripziun…',
+    # props.py
+    'Kształt': 'Furma',
+    'Gradient': 'Gradient',
+    'Grupa': 'Gruppa',
+    'Zamień obraz…': 'Remplazzar il maletg…',
+    'Przytnij': 'Retagliar',
+    'Edytuj węzły': 'Modifitgar ils puncts',
+    'Otwórz grupę': 'Avrir la gruppa',
+    'Przywróć oryginał': 'Restaurar l’original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliccar sin in maletg, ina furma u ina gruppa sin la pagina – ins po als spustar, midar e stizzar.\n\nClic dubel – puncts da la furma, retagl dal maletg, interiur da la gruppa.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Spustar ils puncts. In clic dubel sin la lingia agiunta in punct, Del stizza quel tschernì, Esc finescha.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Spustar ils urs dal rom. Esc finescha. La part tagliada davent resta en la datoteca.',
+    # window.py
+    'Zmienione strony: {n}': 'Paginas midadas: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Il cuntegn da questa pagina na po betg vegnir midà.',
+    'Tego obiektu nie da się tak zmienić.': 'Quest object na po betg vegnir midà uschia.',
+    'Odczytywanie strony…': 'Leger la pagina…',
+    'Usuń ze wszystkich stron': 'Stizzar da tut las paginas',
+    'Treść': 'Cuntegn',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Midar ils maletgs ed ils dissegns ch’èn gia sin la pagina',
+    'Zmień tak samo na wszystkich stronach': 'Midar tuttina sin tut las paginas',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fegl', '{n} fegls'),
     # main_window.py
     'Zmień {n} stronę': ('Midar {n} pagina', 'Midar {n} paginas'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

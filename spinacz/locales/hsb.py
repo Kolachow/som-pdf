@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Wobraz abo stronu z druheje dataje zasunyć',
     'Znak wodny na wybranych stronach': 'Wodowe znamjo na wubranych stronach',
     'Nowy podpis…': 'Nowy podpis…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Barbny přeběh',
+    'Grupa': 'Skupina',
+    'Zamień obraz…': 'Wobraz wuměnić…',
+    'Przytnij': 'Přirězać',
+    'Edytuj węzły': 'Dypki wobdźěłać',
+    'Otwórz grupę': 'Skupinu wočinić',
+    'Przywróć oryginał': 'Original wobnowić',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikńće na wobraz, formu abo skupinu na stronje – móžeće je přesunyć, změnić a zhašeć.\n\nDwójne kliknjenje – dypki formy, přirězanje wobraza, wobsah skupiny.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Přesuńće dypki. Dwójne kliknjenje na liniju přida dypk, Entf zhaša wubrany, Esc skónči.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Přesuńće kromy ramika. Esc skónči. Wotrězany dźěl wostanje w dataji.',
+    # window.py
+    'Zmienione strony: {n}': 'Změnjene strony: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Wobsah tuteje strony njeda so změnić.',
+    'Tego obiektu nie da się tak zmienić.': 'Tutón objekt njeda so tak změnić.',
+    'Odczytywanie strony…': 'Strona so čita…',
+    'Usuń ze wszystkich stron': 'Ze wšěch stronow zhašeć',
+    'Treść': 'Wobsah',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Wobrazy a rysowanki změnić, kotrež su hižo na stronje',
+    'Zmień tak samo na wszystkich stronach': 'Na wšěch stronach runje tak změnić',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} łopjeno', '{n} łopjenje', '{n} łopjena', '{n} łopjenow'),
     # main_window.py
     'Zmień {n} stronę': ('{n} stronu změnić', '{n} stronje změnić', '{n} strony změnić', '{n} stronow změnić'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

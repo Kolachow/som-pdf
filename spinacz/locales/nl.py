@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Afbeelding of pagina van een ander bestand invoegen',
     'Znak wodny na wybranych stronach': 'Watermerk op gekozen pagina’s',
     'Nowy podpis…': 'Nieuwe handtekening…',
+    # props.py
+    'Kształt': 'Vorm',
+    'Gradient': 'Kleurovergang',
+    'Grupa': 'Groep',
+    'Zamień obraz…': 'Afbeelding vervangen…',
+    'Przytnij': 'Bijsnijden',
+    'Edytuj węzły': 'Punten bewerken',
+    'Otwórz grupę': 'Groep openen',
+    'Przywróć oryginał': 'Origineel herstellen',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klik op een afbeelding, vorm of groep op de pagina om deze te verplaatsen, te wijzigen of te verwijderen.\n\nDubbelklik: punten van een vorm, bijsnijden van een afbeelding, inhoud van een groep.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Verplaats de punten. Dubbelklikken op de lijn voegt een punt toe, Del verwijdert het geselecteerde punt, Esc beëindigt.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Verplaats de randen van het kader. Esc beëindigt. Het afgesneden deel blijft in het bestand.',
+    # window.py
+    'Zmienione strony: {n}': 'Gewijzigde pagina’s: {n}',
+    'Treści tej strony nie da się zmieniać.': 'De inhoud van deze pagina kan niet worden gewijzigd.',
+    'Tego obiektu nie da się tak zmienić.': 'Dit object kan niet op deze manier worden gewijzigd.',
+    'Odczytywanie strony…': 'Pagina lezen…',
+    'Usuń ze wszystkich stron': 'Van alle pagina’s verwijderen',
+    'Treść': 'Inhoud',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Wijzig de afbeeldingen en tekeningen die al op de pagina staan',
+    'Zmień tak samo na wszystkich stronach': 'Op alle pagina’s hetzelfde wijzigen',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} vel', '{n} vellen'),
     # main_window.py
     'Zmień {n} stronę': ('{n} pagina wijzigen', '{n} pagina’s wijzigen'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

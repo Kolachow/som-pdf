@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Ionsáigh íomhá nó leathanach as comhad eile',
     'Znak wodny na wybranych stronach': 'Comhartha uisce ar leathanaigh roghnaithe',
     'Nowy podpis…': 'Síniú nua…',
+    # props.py
+    'Kształt': 'Cruth',
+    'Gradient': 'Grádán',
+    'Grupa': 'Grúpa',
+    'Zamień obraz…': 'Ionadaigh an íomhá…',
+    'Przytnij': 'Bearr',
+    'Edytuj węzły': 'Cuir pointí in eagar',
+    'Otwórz grupę': 'Oscail an grúpa',
+    'Przywróć oryginał': 'Athchóirigh an bunleagan',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliceáil íomhá, cruth nó grúpa ar an leathanach – is féidir iad a bhogadh, a athrú agus a scriosadh.\n\nDéchliceáil – pointí an chrutha, bearradh na híomhá, taobh istigh den ghrúpa.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Bog na pointí. Déchliceáil an líne chun pointe a chur léi, brúigh Del chun an ceann roghnaithe a scriosadh, Esc chun críochnú.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Bog imill an fhráma. Esc chun críochnú. Fanann an chuid a bearradh sa chomhad.',
+    # window.py
+    'Zmienione strony: {n}': 'Leathanaigh athraithe: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ní féidir ábhar an leathanaigh seo a athrú.',
+    'Tego obiektu nie da się tak zmienić.': 'Ní féidir an réad seo a athrú mar sin.',
+    'Odczytywanie strony…': 'An leathanach á léamh…',
+    'Usuń ze wszystkich stron': 'Scrios ó gach leathanach',
+    'Treść': 'Ábhar',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Athraigh íomhánna agus líníochtaí atá ar an leathanach cheana',
+    'Zmień tak samo na wszystkich stronach': 'Déan an t-athrú céanna ar gach leathanach',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} bhileog', '{n} bhileog', '{n} bhileog', '{n} mbileog', '{n} bileog'),
     # main_window.py
     'Zmień {n} stronę': ('Athraigh {n} leathanach', 'Athraigh {n} leathanach', 'Athraigh {n} leathanach', 'Athraigh {n} leathanach', 'Athraigh {n} leathanach'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

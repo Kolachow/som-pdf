@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Bild oder Säit aus engem anere Fichier afügen',
     'Znak wodny na wybranych stronach': 'Waasserzeechen op gewielte Säiten',
     'Nowy podpis…': 'Nei Ënnerschrëft…',
+    # props.py
+    'Kształt': 'Form',
+    'Gradient': 'Faarfverlaf',
+    'Grupa': 'Grupp',
+    'Zamień obraz…': 'Bild ersetzen…',
+    'Przytnij': 'Zouschneiden',
+    'Edytuj węzły': 'Punkte beaarbechten',
+    'Otwórz grupę': 'Grupp opmaachen',
+    'Przywróć oryginał': 'Original restauréieren',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klickt op e Bild, eng Form oder eng Grupp op der Säit, fir den Objet ze réckelen, z’änneren oder ze läschen.\n\nDuebelklick – Punkte vun der Form, Zouschneide vum Bild, Inhalt vun der Grupp.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Réckelt d’Punkten. En Duebelklick op d’Linn setzt e Punkt derbäi, Del läscht dee markéierten, Esc hält op.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Réckelt d’Kante vum Rumm. Esc hält op. Den ofgeschniddenen Deel bleift am Fichier.',
+    # window.py
+    'Zmienione strony: {n}': 'Geännert Säiten: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Den Inhalt vun dëser Säit kann net geännert ginn.',
+    'Tego obiektu nie da się tak zmienić.': 'Dësen Objet kann net esou geännert ginn.',
+    'Odczytywanie strony…': 'Säit gëtt gelies…',
+    'Usuń ze wszystkich stron': 'Vun alle Säite läschen',
+    'Treść': 'Inhalt',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Biller an Zeechnungen änneren, déi schonn op der Säit sinn',
+    'Zmień tak samo na wszystkich stronach': 'Op alle Säiten d’selwecht änneren',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} Blat', '{n} Blieder'),
     # main_window.py
     'Zmień {n} stronę': ('{n} Säit änneren', '{n} Säiten änneren'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Txertatu irudi bat edo beste fitxategi bateko orrialde bat',
     'Znak wodny na wybranych stronach': 'Ur-marka aukeratutako orrialdeetan',
     'Nowy podpis…': 'Sinadura berria…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Gradientea',
+    'Grupa': 'Taldea',
+    'Zamień obraz…': 'Ordeztu irudia…',
+    'Przytnij': 'Moztu',
+    'Edytuj węzły': 'Editatu puntuak',
+    'Otwórz grupę': 'Ireki taldea',
+    'Przywróć oryginał': 'Leheneratu jatorrizkoa',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Egin klik orrialdeko irudi, forma edo talde batean: mugitu, aldatu eta ezaba ditzakezu.\n\nKlik bikoitza: formaren puntuak, irudiaren mozketa, taldearen barrualdea.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mugitu puntuak. Marran klik bikoitza eginda puntu bat gehitzen da, Ezab teklak hautatutakoa ezabatzen du, Esc teklak amaitzen du.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mugitu markoaren ertzak. Esc teklak amaitzen du. Moztutako zatia fitxategian geratzen da.',
+    # window.py
+    'Zmienione strony: {n}': 'Aldatutako orrialdeak: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ezin da orrialde honen edukia aldatu.',
+    'Tego obiektu nie da się tak zmienić.': 'Ezin da objektu hau horrela aldatu.',
+    'Odczytywanie strony…': 'Orrialdea irakurtzen…',
+    'Usuń ze wszystkich stron': 'Ezabatu orrialde guztietatik',
+    'Treść': 'Edukia',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Aldatu orrialdean dagoeneko dauden irudiak eta marrazkiak',
+    'Zmień tak samo na wszystkich stronach': 'Aldatu berdin orrialde guztietan',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('orri {n}', '{n} orri'),
     # main_window.py
     'Zmień {n} stronę': ('Aldatu orrialde {n}', 'Aldatu {n} orrialde'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

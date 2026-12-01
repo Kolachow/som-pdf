@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Εισαγωγή εικόνας ή σελίδας άλλου αρχείου',
     'Znak wodny na wybranych stronach': 'Υδατογράφημα σε επιλεγμένες σελίδες',
     'Nowy podpis…': 'Νέα υπογραφή…',
+    # props.py
+    'Kształt': 'Σχήμα',
+    'Gradient': 'Διαβάθμιση',
+    'Grupa': 'Ομάδα',
+    'Zamień obraz…': 'Αντικατάσταση εικόνας…',
+    'Przytnij': 'Περικοπή',
+    'Edytuj węzły': 'Επεξεργασία σημείων',
+    'Otwórz grupę': 'Άνοιγμα ομάδας',
+    'Przywróć oryginał': 'Επαναφορά αρχικού',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Κάντε κλικ σε μια εικόνα, ένα σχήμα ή μια ομάδα στη σελίδα – μπορείτε να τα μετακινήσετε, να τα αλλάξετε και να τα διαγράψετε.\n\nΔιπλό κλικ – σημεία του σχήματος, περικοπή της εικόνας, εσωτερικό της ομάδας.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Μετακινήστε τα σημεία. Το διπλό κλικ στη γραμμή προσθέτει σημείο, το Del διαγράφει το επιλεγμένο, το Esc ολοκληρώνει.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Μετακινήστε τις άκρες του πλαισίου. Το Esc ολοκληρώνει. Το τμήμα που περικόπηκε παραμένει στο αρχείο.',
+    # window.py
+    'Zmienione strony: {n}': 'Σελίδες που άλλαξαν: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Το περιεχόμενο αυτής της σελίδας δεν μπορεί να αλλάξει.',
+    'Tego obiektu nie da się tak zmienić.': 'Αυτό το αντικείμενο δεν μπορεί να αλλάξει με αυτόν τον τρόπο.',
+    'Odczytywanie strony…': 'Ανάγνωση σελίδας…',
+    'Usuń ze wszystkich stron': 'Διαγραφή από όλες τις σελίδες',
+    'Treść': 'Περιεχόμενο',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Αλλαγή εικόνων και σχεδίων που υπάρχουν ήδη στη σελίδα',
+    'Zmień tak samo na wszystkich stronach': 'Ίδια αλλαγή σε όλες τις σελίδες',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} φύλλο', '{n} φύλλα'),
     # main_window.py
     'Zmień {n} stronę': ('Αλλαγή {n} σελίδας', 'Αλλαγή {n} σελίδων'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

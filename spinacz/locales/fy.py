@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'In ôfbylding of in side út in oar bestân ynfoegje',
     'Znak wodny na wybranych stronach': 'Wettermerk op keazen siden',
     'Nowy podpis…': 'Nije hantekening…',
+    # props.py
+    'Kształt': 'Foarm',
+    'Gradient': 'Kleurferrin',
+    'Grupa': 'Groep',
+    'Zamień obraz…': 'Ôfbylding ferfange…',
+    'Przytnij': 'Bysnije',
+    'Edytuj węzły': 'Punten bewurkje',
+    'Otwórz grupę': 'Groep iepenje',
+    'Przywróć oryginał': 'Orizjineel weromsette',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klik op in ôfbylding, foarm of groep op de side om dy te ferpleatsen, te feroarjen of fuort te smiten.\n\nDûbelklik – punten fan in foarm, bysnijen fan in ôfbylding, ynhâld fan in groep.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Ferpleats de punten. Dûbelklikke op de line foeget in punt ta, Del smyt it selektearre punt fuort, Esc slút ôf.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Ferpleats de rânen fan it ramt. Esc slút ôf. It ôfsnien diel bliuwt yn it bestân.',
+    # window.py
+    'Zmienione strony: {n}': 'Feroare siden: {n}',
+    'Treści tej strony nie da się zmieniać.': 'De ynhâld fan dizze side kin net feroare wurde.',
+    'Tego obiektu nie da się tak zmienić.': 'Dit objekt kin net op dizze wize feroare wurde.',
+    'Odczytywanie strony…': 'Side lêze…',
+    'Usuń ze wszystkich stron': 'Fan alle siden fuortsmite',
+    'Treść': 'Ynhâld',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Feroarje de ôfbyldingen en tekeningen dy’t al op de side steane',
+    'Zmień tak samo na wszystkich stronach': 'Op alle siden itselde feroarje',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fel', '{n} fellen'),
     # main_window.py
     'Zmień {n} stronę': ('{n} side feroarje', '{n} siden feroarje'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

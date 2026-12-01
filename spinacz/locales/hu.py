@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Kép vagy egy másik fájl oldalának beszúrása',
     'Znak wodny na wybranych stronach': 'Vízjel a kiválasztott oldalakon',
     'Nowy podpis…': 'Új aláírás…',
+    # props.py
+    'Kształt': 'Alakzat',
+    'Gradient': 'Színátmenet',
+    'Grupa': 'Csoport',
+    'Zamień obraz…': 'Kép cseréje…',
+    'Przytnij': 'Körülvágás',
+    'Edytuj węzły': 'Pontok szerkesztése',
+    'Otwórz grupę': 'Csoport megnyitása',
+    'Przywróć oryginał': 'Eredeti visszaállítása',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kattintson egy képre, alakzatra vagy csoportra az oldalon – ezek mozgathatók, módosíthatók és törölhetők.\n\nDupla kattintás: az alakzat pontjai, a kép körülvágása, a csoport tartalma.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mozgassa a pontokat. A vonalra duplán kattintva új pont adható hozzá, a Del törli a kijelöltet, az Esc befejezi a szerkesztést.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mozgassa a keret széleit. Az Esc befejezi a műveletet. A levágott rész a fájlban marad.',
+    # window.py
+    'Zmienione strony: {n}': 'Módosított oldalak: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ennek az oldalnak a tartalma nem módosítható.',
+    'Tego obiektu nie da się tak zmienić.': 'Ez az objektum így nem módosítható.',
+    'Odczytywanie strony…': 'Oldal beolvasása…',
+    'Usuń ze wszystkich stron': 'Törlés az összes oldalról',
+    'Treść': 'Tartalom',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Az oldalon már meglévő képek és rajzok módosítása',
+    'Zmień tak samo na wszystkich stronach': 'Azonos módosítás az összes oldalon',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lap', '{n} lap'),
     # main_window.py
     'Zmień {n} stronę': ('{n} oldal módosítása', '{n} oldal módosítása'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

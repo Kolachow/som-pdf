@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserir un imatge o una pagina d’un autre fichièr',
     'Znak wodny na wybranych stronach': 'Filigrana sus de paginas causidas',
     'Nowy podpis…': 'Signatura novèla…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Degradat',
+    'Grupa': 'Grop',
+    'Zamień obraz…': 'Remplaçar l’imatge…',
+    'Przytnij': 'Retalhar',
+    'Edytuj węzły': 'Modificar los punts',
+    'Otwórz grupę': 'Dobrir lo grop',
+    'Przywróć oryginał': 'Restablir l’original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Clicatz sus un imatge, una forma o un grop de la pagina – los podètz desplaçar, modificar e suprimir.\n\nDoble clic – punts de la forma, retalh de l’imatge, interior del grop.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Desplaçatz los punts. Un doble clic sus la linha apond un punt, Suppr suprimís lo punt seleccionat, Échap acaba.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Desplaçatz los bòrds del quadre. Échap acaba. La part copada demòra dins lo fichièr.',
+    # window.py
+    'Zmienione strony: {n}': 'Paginas modificadas\xa0: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Lo contengut d’aquesta pagina se pòt pas modificar.',
+    'Tego obiektu nie da się tak zmienić.': 'Aqueste objècte se pòt pas modificar atal.',
+    'Odczytywanie strony…': 'Lectura de la pagina…',
+    'Usuń ze wszystkich stron': 'Suprimir de totas las paginas',
+    'Treść': 'Contengut',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modificar los imatges e los dessenhs que ja son sus la pagina',
+    'Zmień tak samo na wszystkich stronach': 'Modificar parièr sus totas las paginas',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fuèlh', '{n} fuèlhs'),
     # main_window.py
     'Zmień {n} stronę': ('Modificar {n} pagina', 'Modificar {n} paginas'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

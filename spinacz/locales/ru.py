@@ -755,6 +755,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Вставить изображение или страницу другого файла',
     'Znak wodny na wybranych stronach': 'Водяной знак на выбранных страницах',
     'Nowy podpis…': 'Новая подпись…',
+    # props.py
+    'Kształt': 'Фигура',
+    'Gradient': 'Градиент',
+    'Grupa': 'Группа',
+    'Zamień obraz…': 'Заменить изображение…',
+    'Przytnij': 'Обрезать',
+    'Edytuj węzły': 'Изменить узлы',
+    'Otwórz grupę': 'Открыть группу',
+    'Przywróć oryginał': 'Восстановить оригинал',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щелкните изображение, фигуру или группу на странице – их можно перемещать, изменять и удалять.\n\nДвойной щелчок – узлы фигуры, обрезка изображения, содержимое группы.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Перемещайте узлы. Двойной щелчок по линии добавляет узел, Del удаляет выделенный, Esc завершает.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Переместите края рамки. Esc завершает. Обрезанная часть остается в файле.',
+    # window.py
+    'Zmienione strony: {n}': 'Измененные страницы: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Содержимое этой страницы нельзя изменить.',
+    'Tego obiektu nie da się tak zmienić.': 'Этот объект нельзя изменить таким образом.',
+    'Odczytywanie strony…': 'Чтение страницы…',
+    'Usuń ze wszystkich stron': 'Удалить со всех страниц',
+    'Treść': 'Содержимое',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Изменить изображения и рисунки, которые уже есть на странице',
+    'Zmień tak samo na wszystkich stronach': 'Изменить так же на всех страницах',
 }
 
 PLURALS: dict = {
@@ -840,4 +861,5 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа', '{n} листов'),
     # main_window.py
     'Zmień {n} stronę': ('Изменение {n} страницы', 'Изменение {n} страниц', 'Изменение {n} страниц'),
+
 }

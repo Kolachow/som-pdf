@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Mette una fiura o una pagina d’un altru schedariu',
     'Znak wodny na wybranych stronach': 'Filigrana nant’à e pagine scelte',
     'Nowy podpis…': 'Nova firma…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Sfumatura',
+    'Grupa': 'Gruppu',
+    'Zamień obraz…': 'Rimpiazzà a fiura…',
+    'Przytnij': 'Ritaglià',
+    'Edytuj węzły': 'Mudificà i punti',
+    'Otwórz grupę': 'Apre u gruppu',
+    'Przywróć oryginał': 'Risturà l’uriginale',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliccate nant’à una fiura, una forma o un gruppu di a pagina – si ponu dispiazzà, cambià è squassà.\n\nDoppiu cliccu – punti di a forma, ritagliu di a fiura, internu di u gruppu.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Dispiazzate i punti. Un doppiu cliccu nant’à a linea aghjunghje un puntu, Suppr squassa u puntu selezziunatu, Échap compie.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Dispiazzate l’orli di u quadru. Échap compie. A parte tagliata ferma in u schedariu.',
+    # window.py
+    'Zmienione strony: {n}': 'Pagine cambiate\xa0: {n}',
+    'Treści tej strony nie da się zmieniać.': 'U cuntenutu di sta pagina ùn si pò micca cambià.',
+    'Tego obiektu nie da się tak zmienić.': 'St’ogettu ùn si pò micca cambià cusì.',
+    'Odczytywanie strony…': 'Lettura di a pagina…',
+    'Usuń ze wszystkich stron': 'Squassà da tutte e pagine',
+    'Treść': 'Cuntenutu',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Cambià e fiure è i disegni chì sò digià nant’à a pagina',
+    'Zmień tak samo na wszystkich stronach': 'Cambià listessu nant’à tutte e pagine',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fogliu', '{n} fogli'),
     # main_window.py
     'Zmień {n} stronę': ('Cambià {n} pagina', 'Cambià {n} pagine'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

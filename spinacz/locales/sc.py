@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserta un’imàgine o una pàgina de un’àteru archìviu',
     'Znak wodny na wybranych stronach': 'Filigrana in sas pàginas isseberadas',
     'Nowy podpis…': 'Firma noa…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Isfumadura',
+    'Grupa': 'Grupu',
+    'Zamień obraz…': 'Càmbia s’imàgine…',
+    'Przytnij': 'Retàllia',
+    'Edytuj węzły': 'Modìfica sos puntos',
+    'Otwórz grupę': 'Aberi su grupu',
+    'Przywróć oryginał': 'Torra a s’originale',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Incarca un’imàgine, una forma o unu grupu de sa pàgina – los podes mòere, modificare e cantzellare.\n\nClic dòpiu – puntos de sa forma, retàlliu de s’imàgine, internu de su grupu.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Moe sos puntos. Unu clic dòpiu in sa lìnia agiunghet unu puntu, Canc cantzellat su chi est seletzionadu, Esc acabbat.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Moe sos oros de su cuadru. Esc acabbat. Sa parte segada abarrat in s’archìviu.',
+    # window.py
+    'Zmienione strony: {n}': 'Pàginas modificadas: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Su cuntenutu de custa pàgina non si podet modificare.',
+    'Tego obiektu nie da się tak zmienić.': 'Custu ogetu non si podet modificare gasi.',
+    'Odczytywanie strony…': 'Leghende sa pàgina…',
+    'Usuń ze wszystkich stron': 'Cantzella dae totu sas pàginas',
+    'Treść': 'Cuntenutu',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modìfica sas imàgines e sos disinnos chi sunt giai in sa pàgina',
+    'Zmień tak samo na wszystkich stronach': 'Modìfica in sa matessi manera in totu sas pàginas',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fògiu', '{n} fògios'),
     # main_window.py
     'Zmień {n} stronę': ('Modìfica {n} pàgina', 'Modìfica {n} pàginas'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

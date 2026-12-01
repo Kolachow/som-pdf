@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Vložiť obrázok alebo stranu iného súboru',
     'Znak wodny na wybranych stronach': 'Vodotlač na zvolených stranách',
     'Nowy podpis…': 'Nový podpis…',
+    # props.py
+    'Kształt': 'Tvar',
+    'Gradient': 'Prechod',
+    'Grupa': 'Skupina',
+    'Zamień obraz…': 'Nahradiť obrázok…',
+    'Przytnij': 'Orezať',
+    'Edytuj węzły': 'Upraviť body',
+    'Otwórz grupę': 'Otvoriť skupinu',
+    'Przywróć oryginał': 'Obnoviť originál',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite na obrázok, tvar alebo skupinu na strane – môžete ich presúvať, meniť a odstraňovať.\n\nDvojité kliknutie – body tvaru, orezanie obrázka, vnútro skupiny.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Presúvajte body. Dvojité kliknutie na čiaru pridá bod, Del odstráni vybratý, Esc ukončí úpravy.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Posuňte okraje rámčeka. Esc ukončí orezávanie. Odrezaná časť zostane v súbore.',
+    # window.py
+    'Zmienione strony: {n}': 'Zmenené strany: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Obsah tejto strany nemožno meniť.',
+    'Tego obiektu nie da się tak zmienić.': 'Tento objekt nemožno takto zmeniť.',
+    'Odczytywanie strony…': 'Načítava sa strana…',
+    'Usuń ze wszystkich stron': 'Odstrániť zo všetkých strán',
+    'Treść': 'Obsah',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Meniť obrázky a kresby, ktoré už na strane sú',
+    'Zmień tak samo na wszystkich stronach': 'Zmeniť rovnako na všetkých stranách',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} hárok', '{n} hárky', '{n} hárkov'),
     # main_window.py
     'Zmień {n} stronę': ('Zmeniť {n} stranu', 'Zmeniť {n} strany', 'Zmeniť {n} strán'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

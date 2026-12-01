@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Ӳкерчӗк е урӑх файл страницине ларт',
     'Znak wodny na wybranych stronach': 'Суйланӑ страницӑсем ҫинче шыв палли',
     'Nowy podpis…': 'Ҫӗнӗ алӑ пусни…',
+    # props.py
+    'Kształt': 'Фигура',
+    'Gradient': 'Градиент',
+    'Grupa': 'Ушкӑн',
+    'Zamień obraz…': 'Ӳкерчӗке урӑххипе улӑштар…',
+    'Przytnij': 'Касса ил',
+    'Edytuj węzły': 'Пӑнчӑсене тӳрлет',
+    'Otwórz grupę': 'Ушкӑна уҫ',
+    'Przywróć oryginał': 'Малтанхине тавӑр',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Страница ҫинче ӳкерчӗк, фигура е ушкӑн ҫине пусӑр – вӗсене куҫарма, улӑштарма тата катертме пулать.\n\nИкӗ хут пусни – фигура пӑнчисем, ӳкерчӗке касса илни, ушкӑн ӑшӗ.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Пӑнчӑсене куҫарӑр. Йӗр ҫине икӗ хут пусни пӑнчӑ хушать, Del суйланине катертет, Esc вӗҫлет.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Рамка хӗррисене куҫарӑр. Esc вӗҫлет. Касса илнӗ пайӗ файлта юлать.',
+    # window.py
+    'Zmienione strony: {n}': 'Улӑштарнӑ страницӑсем: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ку страница ӑшлӑхне улӑштарма ҫук.',
+    'Tego obiektu nie da się tak zmienić.': 'Ку объекта ҫапла улӑштарма ҫук.',
+    'Odczytywanie strony…': 'Страницӑна вулатпӑр…',
+    'Usuń ze wszystkich stron': 'Пур страницӑран та катерт',
+    'Treść': 'Ӑшлӑх',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Страница ҫинче пур ӳкерчӗксемпе фигурӑсене улӑштар',
+    'Zmień tak samo na wszystkich stronach': 'Пур страница ҫинче те ҫавӑн пекех улӑштар',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} листа',),
     # main_window.py
     'Zmień {n} stronę': ('{n} страницӑна улӑштар',),
+
 }
 
 # nazwy klawiszy inne niż angielskie

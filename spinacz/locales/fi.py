@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Lisää kuva tai toisen tiedoston sivu',
     'Znak wodny na wybranych stronach': 'Vesileima valituille sivuille',
     'Nowy podpis…': 'Uusi allekirjoitus…',
+    # props.py
+    'Kształt': 'Muoto',
+    'Gradient': 'Liukuväri',
+    'Grupa': 'Ryhmä',
+    'Zamień obraz…': 'Korvaa kuva…',
+    'Przytnij': 'Rajaa',
+    'Edytuj węzły': 'Muokkaa pisteitä',
+    'Otwórz grupę': 'Avaa ryhmä',
+    'Przywróć oryginał': 'Palauta alkuperäinen',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Napsauta sivulla olevaa kuvaa, muotoa tai ryhmää – voit siirtää, muuttaa ja poistaa sen.\n\nKaksoisnapsautus – muodon pisteet, kuvan rajaus, ryhmän sisältö.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Siirrä pisteitä. Viivan kaksoisnapsautus lisää pisteen, Del poistaa valitun, Esc lopettaa.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Siirrä kehyksen reunoja. Esc lopettaa. Pois rajattu osa jää tiedostoon.',
+    # window.py
+    'Zmienione strony: {n}': 'Muutetut sivut: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Tämän sivun sisältöä ei voi muuttaa.',
+    'Tego obiektu nie da się tak zmienić.': 'Tätä kohdetta ei voi muuttaa näin.',
+    'Odczytywanie strony…': 'Luetaan sivua…',
+    'Usuń ze wszystkich stron': 'Poista kaikilta sivuilta',
+    'Treść': 'Sisältö',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Muuta sivulla jo olevia kuvia ja piirroksia',
+    'Zmień tak samo na wszystkich stronach': 'Tee sama muutos kaikille sivuille',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} arkki', '{n} arkkia'),
     # main_window.py
     'Zmień {n} stronę': ('Muuta {n} sivu', 'Muuta {n} sivua'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

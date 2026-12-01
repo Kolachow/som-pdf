@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Bija gova dahje eará fiilla siiddu',
     'Znak wodny na wybranych stronach': 'Čáhcemearka válljejuvvon siidduin',
     'Nowy podpis…': 'Ođđa vuolláičála…',
+    # props.py
+    'Kształt': 'Hápmi',
+    'Gradient': 'Ivdnemolsun',
+    'Grupa': 'Joavku',
+    'Zamień obraz…': 'Molsso gova…',
+    'Przytnij': 'Čuohpa',
+    'Edytuj węzły': 'Doaimmat čuoggáid',
+    'Otwórz grupę': 'Raba joavkku',
+    'Przywróć oryginał': 'Máhcat álgoálggu',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Coahkkal gova, hámi dahje joavkku siiddus – daid sáhttá sirdit, rievdadit ja sihkut.\n\nDuppalcoahkkal – hámi čuoggát, gova čuohppan, joavkku sisdoallu.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Sirdde čuoggáid. Duppalcoahkkaleapmi linnjá alde lasiha čuoggá, Del sihkku merkejuvvon čuoggá, Esc loahpaha.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Sirdde ráma ravddaid. Esc loahpaha. Eretčuhppojuvvon oassi bissu fiillas.',
+    # window.py
+    'Zmienione strony: {n}': 'Rievdaduvvon siiddut: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Dán siiddu sisdoalu ii sáhte rievdadit.',
+    'Tego obiektu nie da się tak zmienić.': 'Dán objeavtta ii sáhte rievdadit ná.',
+    'Odczytywanie strony…': 'Lohkamin siiddu…',
+    'Usuń ze wszystkich stron': 'Sihko buot siidduin',
+    'Treść': 'Sisdoallu',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Rievdat govaid ja sárgosiid mat leat juo siiddus',
+    'Zmień tak samo na wszystkich stronach': 'Rievdat seammá láhkai buot siidduin',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} árka', '{n} árkka', '{n} árkka'),
     # main_window.py
     'Zmień {n} stronę': ('Rievdat {n} siiddu', 'Rievdat {n} siiddu', 'Rievdat {n} siiddu'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

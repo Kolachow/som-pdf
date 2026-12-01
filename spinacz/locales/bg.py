@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Вмъкване на изображение или страница от друг файл',
     'Znak wodny na wybranych stronach': 'Воден знак на избрани страници',
     'Nowy podpis…': 'Нов подпис…',
+    # props.py
+    'Kształt': 'Фигура',
+    'Gradient': 'Градиент',
+    'Grupa': 'Група',
+    'Zamień obraz…': 'Замяна на изображението…',
+    'Przytnij': 'Изрязване',
+    'Edytuj węzły': 'Редактиране на точките',
+    'Otwórz grupę': 'Отваряне на групата',
+    'Przywróć oryginał': 'Възстановяване на оригинала',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щракнете върху изображение, фигура или група на страницата – можете да ги местите, променяте и изтривате.\n\nДвукратно щракване – точките на фигурата, изрязване на изображението, вътрешността на групата.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Местете точките. Двукратно щракване върху линията добавя точка, Del изтрива избраната, Esc завършва.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Преместете краищата на рамката. Esc завършва. Отрязаната част остава във файла.',
+    # window.py
+    'Zmienione strony: {n}': 'Променени страници: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Съдържанието на тази страница не може да бъде променяно.',
+    'Tego obiektu nie da się tak zmienić.': 'Този обект не може да бъде променен по този начин.',
+    'Odczytywanie strony…': 'Прочитане на страницата…',
+    'Usuń ze wszystkich stron': 'Изтриване от всички страници',
+    'Treść': 'Съдържание',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Промяна на изображенията и рисунките, които вече са на страницата',
+    'Zmień tak samo na wszystkich stronach': 'Същата промяна на всички страници',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа'),
     # main_window.py
     'Zmień {n} stronę': ('Промяна на {n} страница', 'Промяна на {n} страници'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

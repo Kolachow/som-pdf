@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Įterpti vaizdą arba kito failo puslapį',
     'Znak wodny na wybranych stronach': 'Vandenženklis pasirinktuose puslapiuose',
     'Nowy podpis…': 'Naujas parašas…',
+    # props.py
+    'Kształt': 'Figūra',
+    'Gradient': 'Gradientas',
+    'Grupa': 'Grupė',
+    'Zamień obraz…': 'Pakeisti vaizdą kitu…',
+    'Przytnij': 'Apkarpyti',
+    'Edytuj węzły': 'Redaguoti taškus',
+    'Otwórz grupę': 'Atidaryti grupę',
+    'Przywróć oryginał': 'Atkurti originalą',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Spustelėkite vaizdą, figūrą arba grupę puslapyje – juos galima perkelti, keisti ir naikinti.\n\nDukart spustelėjus – figūros taškai, vaizdo apkarpymas, grupės vidus.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Perkelkite taškus. Dukart spustelėjus liniją pridedamas taškas, Del naikina pažymėtą, Esc baigia.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Perkelkite rėmelio kraštus. Esc baigia. Nukirpta dalis lieka faile.',
+    # window.py
+    'Zmienione strony: {n}': 'Pakeista puslapių: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Šio puslapio turinio pakeisti negalima.',
+    'Tego obiektu nie da się tak zmienić.': 'Šio objekto taip pakeisti negalima.',
+    'Odczytywanie strony…': 'Nuskaitomas puslapis…',
+    'Usuń ze wszystkich stron': 'Naikinti iš visų puslapių',
+    'Treść': 'Turinys',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Keisti vaizdus ir piešinius, kurie jau yra puslapyje',
+    'Zmień tak samo na wszystkich stronach': 'Keisti taip pat visuose puslapiuose',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lapas', '{n} lapai', '{n} lapų'),
     # main_window.py
     'Zmień {n} stronę': ('Keisti {n} puslapį', 'Keisti {n} puslapius', 'Keisti {n} puslapių'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

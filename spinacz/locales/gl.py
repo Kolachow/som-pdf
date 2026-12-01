@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserir unha imaxe ou unha páxina doutro ficheiro',
     'Znak wodny na wybranych stronach': 'Marca de auga nas páxinas escollidas',
     'Nowy podpis…': 'Nova sinatura…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Degradado',
+    'Grupa': 'Grupo',
+    'Zamień obraz…': 'Substituír a imaxe…',
+    'Przytnij': 'Recortar',
+    'Edytuj węzły': 'Editar os puntos',
+    'Otwórz grupę': 'Abrir o grupo',
+    'Przywróć oryginał': 'Restaurar o orixinal',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Prema nunha imaxe, nunha forma ou nun grupo da páxina: pode movelos, cambialos e eliminalos.\n\nDobre clic: puntos da forma, recorte da imaxe, interior do grupo.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mova os puntos. Un dobre clic na liña engade un punto, Supr elimina o seleccionado, Esc remata.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mova os bordos do marco. Esc remata. A parte recortada queda no ficheiro.',
+    # window.py
+    'Zmienione strony: {n}': 'Páxinas modificadas: {n}',
+    'Treści tej strony nie da się zmieniać.': 'O contido desta páxina non se pode modificar.',
+    'Tego obiektu nie da się tak zmienić.': 'Este obxecto non se pode modificar deste xeito.',
+    'Odczytywanie strony…': 'Lendo a páxina…',
+    'Usuń ze wszystkich stron': 'Eliminar de todas as páxinas',
+    'Treść': 'Contido',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Cambiar as imaxes e os debuxos que xa están na páxina',
+    'Zmień tak samo na wszystkich stronach': 'Facer o mesmo cambio en todas as páxinas',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folla', '{n} follas'),
     # main_window.py
     'Zmień {n} stronę': ('Modificar {n} páxina', 'Modificar {n} páxinas'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

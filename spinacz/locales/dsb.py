@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Wobraz abo bok drugeje dataje zasajźiś',
     'Znak wodny na wybranych stronach': 'Wódowe znamje na wubranych bokach',
     'Nowy podpis…': 'Nowe pódpismo…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Barwowy pśeběg',
+    'Grupa': 'Kupka',
+    'Zamień obraz…': 'Wobraz wuměniś…',
+    'Przytnij': 'Pśirězaś',
+    'Edytuj węzły': 'Dypki wobźěłaś',
+    'Otwórz grupę': 'Kupku wócyniś',
+    'Przywróć oryginał': 'Original wótnowiś',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikniśo na wobraz, formu abo kupku na boku – móžośo je pśesunuś, změniś a lašowaś.\n\nDwójne kliknjenje – dypki formy, pśirězanje wobraza, wopśimjeśe kupki.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Pśesuniśo dypki. Dwójne kliknjenje na liniju pśidajo dypk, Entf lašujo wubrany, Esc skóńcyjo.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Pśesuniśo kšomy ramika. Esc skóńcyjo. Wótrězany źěl wóstanjo w dataji.',
+    # window.py
+    'Zmienione strony: {n}': 'Změnjone boki: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Wopśimjeśe toś togo boka njedajo se změniś.',
+    'Tego obiektu nie da się tak zmienić.': 'Toś ten objekt njedajo se tak změniś.',
+    'Odczytywanie strony…': 'Bok se cyta…',
+    'Usuń ze wszystkich stron': 'Ze wšych bokow lašowaś',
+    'Treść': 'Wopśimjeśe',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Wobraze a kreslanki změniś, kótarež su južo na boku',
+    'Zmień tak samo na wszystkich stronach': 'Na wšych bokach rowno tak změniś',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} łopjeno', '{n} łopjenje', '{n} łopjena', '{n} łopjenow'),
     # main_window.py
     'Zmień {n} stronę': ('{n} bok změniś', '{n} boka změniś', '{n} boki změniś', '{n} bokow změniś'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

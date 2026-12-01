@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Vendos një imazh ose një faqe të një skedari tjetër',
     'Znak wodny na wybranych stronach': 'Filigran në faqet e zgjedhura',
     'Nowy podpis…': 'Nënshkrim i ri…',
+    # props.py
+    'Kształt': 'Formë',
+    'Gradient': 'Gradient',
+    'Grupa': 'Grup',
+    'Zamień obraz…': 'Zëvendëso imazhin…',
+    'Przytnij': 'Prit anët',
+    'Edytuj węzły': 'Redakto pikat',
+    'Otwórz grupę': 'Hap grupin',
+    'Przywróć oryginał': 'Rikthe origjinalin',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikoni një imazh, një formë ose një grup në faqe – mund t’i zhvendosni, t’i ndryshoni dhe t’i fshini.\n\nKlikimi i dyfishtë – pikat e formës, prerja e anëve të imazhit, brendia e grupit.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Zhvendosni pikat. Klikimi i dyfishtë mbi vijë shton një pikë, Del fshin atë të zgjedhurën, Esc përfundon.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Zhvendosni anët e kornizës. Esc përfundon. Pjesa e prerë mbetet në skedar.',
+    # window.py
+    'Zmienione strony: {n}': 'Faqet e ndryshuara: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Përmbajtja e kësaj faqeje nuk mund të ndryshohet.',
+    'Tego obiektu nie da się tak zmienić.': 'Ky objekt nuk mund të ndryshohet kështu.',
+    'Odczytywanie strony…': 'Po lexohet faqja…',
+    'Usuń ze wszystkich stron': 'Fshi nga të gjitha faqet',
+    'Treść': 'Përmbajtja',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ndrysho imazhet dhe vizatimet që janë tashmë në faqe',
+    'Zmień tak samo na wszystkich stronach': 'Ndrysho njësoj në të gjitha faqet',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fletë', '{n} fletë'),
     # main_window.py
     'Zmień {n} stronę': ('Ndrysho {n} faqe', 'Ndrysho {n} faqe'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

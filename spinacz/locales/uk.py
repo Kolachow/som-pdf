@@ -768,6 +768,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Вставити зображення або сторінку іншого файлу',
     'Znak wodny na wybranych stronach': 'Водяний знак на вибраних сторінках',
     'Nowy podpis…': 'Новий підпис…',
+    # props.py
+    'Kształt': 'Фігура',
+    'Gradient': 'Градієнт',
+    'Grupa': 'Група',
+    'Zamień obraz…': 'Замінити зображення…',
+    'Przytnij': 'Обітнути',
+    'Edytuj węzły': 'Редагувати вузли',
+    'Otwórz grupę': 'Відкрити групу',
+    'Przywróć oryginał': 'Відновити оригінал',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Клацніть зображення, фігуру або групу на сторінці – їх можна переміщувати, змінювати й видаляти.\n\nПодвійне клацання – вузли фігури, обтинання зображення, вміст групи.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Переміщуйте вузли. Подвійне клацання лінії додає вузол, Del видаляє виділений, Esc завершує.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Перемістіть краї рамки. Esc завершує. Обітнута частина залишається у файлі.',
+    # window.py
+    'Zmienione strony: {n}': 'Змінені сторінки: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Вміст цієї сторінки не можна змінити.',
+    'Tego obiektu nie da się tak zmienić.': 'Цей об’єкт не можна змінити таким чином.',
+    'Odczytywanie strony…': 'Зчитування сторінки…',
+    'Usuń ze wszystkich stron': 'Видалити з усіх сторінок',
+    'Treść': 'Вміст',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Змінити зображення й малюнки, які вже є на сторінці',
+    'Zmień tak samo na wszystkich stronach': 'Змінити так само на всіх сторінках',
 }
 
 PLURALS: dict = {
@@ -841,4 +862,5 @@ PLURALS: dict = {
     '{n} kartka': ('{n} аркуш', '{n} аркуші', '{n} аркушів'),
     # main_window.py
     'Zmień {n} stronę': ('Змінити {n} сторінку', 'Змінити {n} сторінки', 'Змінити {n} сторінок'),
+
 }

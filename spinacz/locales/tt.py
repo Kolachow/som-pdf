@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Рәсем яки башка файлның битен кую',
     'Znak wodny na wybranych stronach': 'Сайланган битләрдә су билгесе',
     'Nowy podpis…': 'Яңа имза…',
+    # props.py
+    'Kształt': 'Фигура',
+    'Gradient': 'Градиент',
+    'Grupa': 'Төркем',
+    'Zamień obraz…': 'Рәсемне алыштыру…',
+    'Przytnij': 'Кисү',
+    'Edytuj węzły': 'Нокталарны мөхәррирләү',
+    'Otwórz grupę': 'Төркемне ачу',
+    'Przywróć oryginał': 'Төп нөсхәне кайтару',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Биттә рәсемгә, фигурага яки төркемгә басыгыз – аларны күчереп, үзгәртеп һәм бетереп була.\n\nИкеләтә басу – фигура нокталары, рәсемне кисү, төркемнең эче.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Нокталарны күчерегез. Сызыкка икеләтә басу нокта өсти, Del сайланганын бетерә, Esc тәмамлый.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Рамка кырыйларын күчерегез. Esc тәмамлый. Киселгән өлеш файлда кала.',
+    # window.py
+    'Zmienione strony: {n}': 'Үзгәртелгән битләр: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Бу битнең эчтәлеген үзгәртеп булмый.',
+    'Tego obiektu nie da się tak zmienić.': 'Бу объектны алай үзгәртеп булмый.',
+    'Odczytywanie strony…': 'Битне уку…',
+    'Usuń ze wszystkich stron': 'Барлык битләрдән бетерү',
+    'Treść': 'Эчтәлек',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Биттә булган рәсемнәрне һәм сызымнарны үзгәртү',
+    'Zmień tak samo na wszystkich stronach': 'Барлык битләрдә дә шулай үзгәртү',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} табак',),
     # main_window.py
     'Zmień {n} stronę': ('{n} битне үзгәртү',),
+
 }
 
 # nazwy klawiszy inne niż angielskie

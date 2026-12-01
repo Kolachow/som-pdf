@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Vložit obrázek nebo stránku z jiného souboru',
     'Znak wodny na wybranych stronach': 'Vodoznak na vybraných stránkách',
     'Nowy podpis…': 'Nový podpis…',
+    # props.py
+    'Kształt': 'Tvar',
+    'Gradient': 'Přechod',
+    'Grupa': 'Skupina',
+    'Zamień obraz…': 'Nahradit obrázek…',
+    'Przytnij': 'Oříznout',
+    'Edytuj węzły': 'Upravit body',
+    'Otwórz grupę': 'Otevřít skupinu',
+    'Przywróć oryginał': 'Obnovit originál',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikněte na obrázek, tvar nebo skupinu na stránce – můžete je přesouvat, měnit a odstraňovat.\n\nDvojité kliknutí – body tvaru, oříznutí obrázku, vnitřek skupiny.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Přesouvejte body. Dvojité kliknutí na čáru přidá bod, Del odstraní vybraný, Esc ukončí úpravy.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Posuňte okraje rámečku. Esc ukončí ořezávání. Odříznutá část zůstane v souboru.',
+    # window.py
+    'Zmienione strony: {n}': 'Změněné stránky: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Obsah této stránky nelze měnit.',
+    'Tego obiektu nie da się tak zmienić.': 'Tento objekt nelze takto změnit.',
+    'Odczytywanie strony…': 'Načítání stránky…',
+    'Usuń ze wszystkich stron': 'Odstranit ze všech stránek',
+    'Treść': 'Obsah',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Měnit obrázky a kresby, které už na stránce jsou',
+    'Zmień tak samo na wszystkich stronach': 'Změnit stejně na všech stránkách',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} list', '{n} listy', '{n} listů'),
     # main_window.py
     'Zmień {n} stronę': ('Změnit {n} stránku', 'Změnit {n} stránky', 'Změnit {n} stránek'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserați o imagine sau o pagină din alt fișier',
     'Znak wodny na wybranych stronach': 'Inscripționare pe paginile alese',
     'Nowy podpis…': 'Semnătură nouă…',
+    # props.py
+    'Kształt': 'Formă',
+    'Gradient': 'Gradient',
+    'Grupa': 'Grup',
+    'Zamień obraz…': 'Înlocuire imagine…',
+    'Przytnij': 'Trunchiere',
+    'Edytuj węzły': 'Editare puncte',
+    'Otwórz grupę': 'Deschidere grup',
+    'Przywróć oryginał': 'Restaurare original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Faceți clic pe o imagine, o formă sau un grup din pagină – le puteți muta, modifica și șterge.\n\nDublu clic – punctele formei, trunchierea imaginii, interiorul grupului.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mutați punctele. Dublu clic pe linie adaugă un punct, Del șterge punctul selectat, Esc încheie.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mutați marginile cadrului. Esc încheie. Partea tăiată rămâne în fișier.',
+    # window.py
+    'Zmienione strony: {n}': 'Pagini modificate: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Conținutul acestei pagini nu poate fi modificat.',
+    'Tego obiektu nie da się tak zmienić.': 'Acest obiect nu poate fi modificat astfel.',
+    'Odczytywanie strony…': 'Se citește pagina…',
+    'Usuń ze wszystkich stron': 'Ștergere din toate paginile',
+    'Treść': 'Conținut',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modificați imaginile și desenele care există deja pe pagină',
+    'Zmień tak samo na wszystkich stronach': 'Aceeași modificare pe toate paginile',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} foaie', '{n} foi', '{n} de foi'),
     # main_window.py
     'Zmień {n} stronę': ('Modificare {n} pagină', 'Modificare {n} pagini', 'Modificare {n} de pagini'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

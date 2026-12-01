@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Ensoc’hañ ur skeudenn pe ur bajenn eus ur restr all',
     'Znak wodny na wybranych stronach': 'Filigran war ar pajennoù dibabet',
     'Nowy podpis…': 'Sinadur nevez…',
+    # props.py
+    'Kształt': 'Stumm',
+    'Gradient': 'Ilrezenn',
+    'Grupa': 'Strollad',
+    'Zamień obraz…': 'Erlec’hiañ ar skeudenn…',
+    'Przytnij': 'Didroc’hañ',
+    'Edytuj węzły': 'Aozañ ar poentoù',
+    'Otwórz grupę': 'Digeriñ ar strollad',
+    'Przywróć oryginał': 'Adsevel an hini orin',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikit war ur skeudenn, ur stumm pe ur strollad war ar bajenn – gallout a rit o dilec’hiañ, o c’hemmañ hag o dilemel.\n\nDaouglik – poentoù ar stumm, didroc’hañ ar skeudenn, diabarzh ar strollad.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Dilec’hiit ar poentoù. Daouglikit war al linenn evit ouzhpennañ ur poent, Suppr a zilam an hini diuzet, Échap a echu.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Dilec’hiit bordoù ar framm. Échap a echu. Chom a ra al lodenn droc’het er restr.',
+    # window.py
+    'Zmienione strony: {n}': 'Pajennoù kemmet\xa0: {n}',
+    'Treści tej strony nie da się zmieniać.': 'N’haller ket kemmañ endalc’had ar bajenn-mañ.',
+    'Tego obiektu nie da się tak zmienić.': 'N’haller ket kemmañ an dra-mañ e-giz-se.',
+    'Odczytywanie strony…': 'O lenn ar bajenn…',
+    'Usuń ze wszystkich stron': 'Dilemel eus an holl bajennoù',
+    'Treść': 'Endalc’had',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Kemmañ ar skeudennoù hag an tresadennoù a zo war ar bajenn dija',
+    'Zmień tak samo na wszystkich stronach': 'Kemmañ en hevelep doare war an holl bajennoù',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} follenn', '{n} follenn', '{n} follenn', '{n} follenn'),
     # main_window.py
     'Zmień {n} stronę': ('Kemmañ {n} bajenn', 'Kemmañ {n} bajenn', 'Kemmañ {n} fajenn', 'Kemmañ {n} pajenn'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -755,6 +755,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': "Inserisci un'immagine o una pagina di un altro file",
     'Znak wodny na wybranych stronach': 'Filigrana sulle pagine scelte',
     'Nowy podpis…': 'Nuova firma…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Sfumatura',
+    'Grupa': 'Gruppo',
+    'Zamień obraz…': 'Sostituisci immagine…',
+    'Przytnij': 'Ritaglia',
+    'Edytuj węzły': 'Modifica punti',
+    'Otwórz grupę': 'Apri gruppo',
+    'Przywróć oryginał': 'Ripristina originale',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': "Fai clic su un'immagine, una forma o un gruppo nella pagina – puoi spostarli, modificarli ed eliminarli.\n\nDoppio clic – punti della forma, ritaglio dell'immagine, interno del gruppo.",
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Sposta i punti. Un doppio clic sulla linea aggiunge un punto, Canc elimina quello selezionato, Esc termina.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Sposta i bordi della cornice. Esc termina. La parte ritagliata rimane nel file.',
+    # window.py
+    'Zmienione strony: {n}': 'Pagine modificate: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Il contenuto di questa pagina non può essere modificato.',
+    'Tego obiektu nie da się tak zmienić.': 'Questo oggetto non può essere modificato in questo modo.',
+    'Odczytywanie strony…': 'Lettura della pagina…',
+    'Usuń ze wszystkich stron': 'Elimina da tutte le pagine',
+    'Treść': 'Contenuto',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modifica le immagini e i disegni già presenti nella pagina',
+    'Zmień tak samo na wszystkich stronach': 'Modifica allo stesso modo in tutte le pagine',
 }
 
 PLURALS: dict = {
@@ -828,4 +849,5 @@ PLURALS: dict = {
     '{n} kartka': ('{n} foglio', '{n} fogli'),
     # main_window.py
     'Zmień {n} stronę': ('Modifica {n} pagina', 'Modifica {n} pagine'),
+
 }

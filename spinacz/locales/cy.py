@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Mewnosod delwedd neu dudalen o ffeil arall',
     'Znak wodny na wybranych stronach': 'Dyfrnod ar dudalennau dethol',
     'Nowy podpis…': 'Llofnod newydd…',
+    # props.py
+    'Kształt': 'Siâp',
+    'Gradient': 'Graddiant',
+    'Grupa': 'Grŵp',
+    'Zamień obraz…': 'Amnewid y ddelwedd…',
+    'Przytnij': 'Tocio',
+    'Edytuj węzły': 'Golygu pwyntiau',
+    'Otwórz grupę': 'Agor y grŵp',
+    'Przywróć oryginał': 'Adfer y gwreiddiol',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliciwch ddelwedd, siâp neu grŵp ar y dudalen – gallwch eu symud, eu newid a’u dileu.\n\nClicio dwbl – pwyntiau’r siâp, tocio’r ddelwedd, y tu mewn i’r grŵp.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Symudwch y pwyntiau. Mae clicio dwbl ar y llinell yn ychwanegu pwynt, mae Del yn dileu’r un a ddewiswyd ac mae Esc yn gorffen.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Symudwch ymylon y ffrâm. Mae Esc yn gorffen. Mae’r rhan a dociwyd yn aros yn y ffeil.',
+    # window.py
+    'Zmienione strony: {n}': 'Tudalennau a newidiwyd: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Does dim modd newid cynnwys y dudalen hon.',
+    'Tego obiektu nie da się tak zmienić.': 'Does dim modd newid y gwrthrych hwn fel hyn.',
+    'Odczytywanie strony…': 'Yn darllen y dudalen…',
+    'Usuń ze wszystkich stron': 'Dileu o bob tudalen',
+    'Treść': 'Cynnwys',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Newid delweddau a lluniadau sydd eisoes ar y dudalen',
+    'Zmień tak samo na wszystkich stronach': 'Gwneud yr un newid ar bob tudalen',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} dalen', '{n} ddalen', '{n} ddalen', '{n} dalen', '{n} dalen', '{n} dalen'),
     # main_window.py
     'Zmień {n} stronę': ('Newid {n} tudalen', 'Newid {n} dudalen', 'Newid {n} dudalen', 'Newid {n} tudalen', 'Newid {n} thudalen', 'Newid {n} tudalen'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

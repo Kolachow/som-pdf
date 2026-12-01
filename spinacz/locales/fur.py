@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Inserìs une imagjin o une pagjine di un altri file',
     'Znak wodny na wybranych stronach': 'Filigrane su pagjinis sieltis',
     'Nowy podpis…': 'Gnove firme…',
+    # props.py
+    'Kształt': 'Forme',
+    'Gradient': 'Sfumadure',
+    'Grupa': 'Grup',
+    'Zamień obraz…': 'Sostituìs la imagjin…',
+    'Przytnij': 'Ritaie',
+    'Edytuj węzły': 'Modifiche i ponts',
+    'Otwórz grupę': 'Vierç il grup',
+    'Przywróć oryginał': 'Ripristine origjinâl',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Fâs clic suntune imagjin, suntune forme o suntun grup de pagjine – tu puedis movi, modificâ e eliminâ.\n\nDopli clic – ponts de forme, ritai de imagjin, interni dal grup.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Môf i ponts. Un dopli clic su la linie al zonte un pont, Canc al elimine chel selezionât, Esc al finìs.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Môf i ôrs dal ricuadri. Esc al finìs. La part taiade e reste tal file.',
+    # window.py
+    'Zmienione strony: {n}': 'Pagjinis modificadis: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Il contignût di cheste pagjine no si pues modificâ.',
+    'Tego obiektu nie da się tak zmienić.': 'Chest ogjet no si pues modificâ cussì.',
+    'Odczytywanie strony…': 'Daûr a lei la pagjine…',
+    'Usuń ze wszystkich stron': 'Elimine di dutis lis pagjinis',
+    'Treść': 'Contignût',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modifiche lis imagjins e i dissens che a son za su la pagjine',
+    'Zmień tak samo na wszystkich stronach': 'Modifiche compagn su dutis lis pagjinis',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} sfuei', '{n} sfueis'),
     # main_window.py
     'Zmień {n} stronę': ('Modifiche {n} pagjine', 'Modifiche {n} pagjinis'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

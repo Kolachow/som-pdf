@@ -27,8 +27,11 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
   tylko zaznaczone strony. Nazwy plików według wzorca `{nazwa}_{nr}` (także `{od}`, `{do}`).
 - **Edycja strony** – *Edytuj stronę* (`Ctrl+E`, ołówek nad nowym dokumentem): tekst, obraz albo strona innego pliku, linie,
   strzałki, ramki, rysowanie ręczne, **znak wodny** na wybranych stronach i **podpis** (narysowany, wpisany albo z obrazka).
-  Wszystko, co dopiszesz, można później przesunąć, zmienić i usunąć – także po zapisaniu pliku. Treść strony zostaje
-  nietknięta, więc zakrycie czegoś nie usuwa tego z pliku.
+  Wszystko, co dopiszesz, można później przesunąć, zmienić i usunąć – także po zapisaniu pliku.
+- **Zmiana treści strony** – narzędzie *Treść* w tym samym oknie: przesuwanie, zmiana wielkości, obrót, kolor i usuwanie
+  oryginalnych obrazów, kształtów i grup; zamiana i przycinanie obrazów, węzły kształtów, wnętrze grup (dwuklik), ta sama
+  zmiana na wszystkich stronach z tym samym obrazem lub grupą. Usunięty obiekt znika z pliku; zakrycie czegoś albo
+  przycięcie obrazu tylko go ukrywa. Tekstu strony jeszcze nie da się zmieniać.
   ![Okno edycji strony](docs/okno-edycji.png)
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
@@ -143,9 +146,11 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   (`raster.py`), SVG (`svg.py`), EPS/PostScript i PCL (`ghost.py`, GhostPDL w trybie SAFER, biblioteka ładowana tylko
   w procesie pomocniczym po sprawdzeniu sumy kontrolnej).
 - `spinacz/edit/` – `overlay.py`: obiekty dopisane do strony jako nowa wersja strony (osobne, oznaczone fragmenty; strumienie
-  oryginału zostają co do bajtu); reszta to prototyp edycji samej treści (jeszcze bez okna).
+  oryginału zostają co do bajtu); zmiana samej treści: spis obiektów strony (`interp.py`, `dom.py`), najmniejsze zmiany bajtów
+  (`patch.py`, `delta.py`), kolory w przestrzeni pliku (`colors.py`), osobny obraz wybranych obiektów (`isolate.py`).
 - `spinacz/editor/` – okno *Edytuj stronę*: obiekty (`objects.py`), skład tekstu i osadzanie potrzebnych znaków czcionek
-  (`typeset.py`), wspólne kształty ekranu i pliku (`draw.py`), płótno (`canvas.py`), cofanie (`session.py`), znak wodny, podpis.
+  (`typeset.py`), wspólne kształty ekranu i pliku (`draw.py`), płótno (`canvas.py`), oryginalna treść strony (`content.py`,
+  węzły: `nodes.py`), cofanie (`session.py`), znak wodny, podpis.
 - `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI
   (`gdi.py`), więc sterownik drukarki nie działa w oknie programu; okno *Drukuj*: `spinacz/print_dialog.py`.
 - `spinacz/sharing/` – arkusz *Udostępnij* Windows (`winshare.py`), poczta przez Simple MAPI w osobnym procesie (`mail.py`),

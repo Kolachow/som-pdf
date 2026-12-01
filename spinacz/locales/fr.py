@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Insérer une image ou une page d’un autre fichier',
     'Znak wodny na wybranych stronach': 'Filigrane sur les pages choisies',
     'Nowy podpis…': 'Nouvelle signature…',
+    # props.py
+    'Kształt': 'Forme',
+    'Gradient': 'Dégradé',
+    'Grupa': 'Groupe',
+    'Zamień obraz…': 'Remplacer l’image…',
+    'Przytnij': 'Rogner',
+    'Edytuj węzły': 'Modifier les points',
+    'Otwórz grupę': 'Ouvrir le groupe',
+    'Przywróć oryginał': 'Restaurer l’original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliquez sur une image, une forme ou un groupe de la page – vous pouvez les déplacer, les modifier et les supprimer.\n\nDouble-clic – points d’une forme, rognage d’une image, contenu d’un groupe.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Déplacez les points. Un double-clic sur la ligne ajoute un point, Suppr supprime le point sélectionné, Échap termine.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Déplacez les bords du cadre. Échap termine. La partie rognée reste dans le fichier.',
+    # window.py
+    'Zmienione strony: {n}': 'Pages modifiées\xa0: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Le contenu de cette page ne peut pas être modifié.',
+    'Tego obiektu nie da się tak zmienić.': 'Cet objet ne peut pas être modifié de cette façon.',
+    'Odczytywanie strony…': 'Lecture de la page…',
+    'Usuń ze wszystkich stron': 'Supprimer de toutes les pages',
+    'Treść': 'Contenu',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modifier les images et les dessins déjà présents sur la page',
+    'Zmień tak samo na wszystkich stronach': 'Modifier de la même façon sur toutes les pages',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} feuille', '{n} feuilles'),
     # main_window.py
     'Zmień {n} stronę': ('Modifier {n} page', 'Modifier {n} pages'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

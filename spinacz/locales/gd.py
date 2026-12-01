@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Cuir a-steach dealbh no duilleag à faidhle eile',
     'Znak wodny na wybranych stronach': 'Comharra-uisge air duilleagan a thagh thu',
     'Nowy podpis…': 'Ainm-sgrìobhte ùr…',
+    # props.py
+    'Kształt': 'Cumadh',
+    'Gradient': 'Caisead',
+    'Grupa': 'Buidheann',
+    'Zamień obraz…': 'Cuir dealbh eile na àite…',
+    'Przytnij': 'Beàrr',
+    'Edytuj węzły': 'Deasaich puingean',
+    'Otwórz grupę': 'Fosgail a’ bhuidheann',
+    'Przywróć oryginał': 'Aisig an tionndadh tùsail',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Briog air dealbh, cumadh no buidheann air an duilleag – faodaidh tu an gluasad, an atharrachadh is an sguabadh às.\n\nBriogadh dùbailte – puingean a’ chumaidh, bearradh an deilbh, taobh a-staigh na buidhne.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Gluais na puingean. Dèan briogadh dùbailte air an loidhne gus puing a chur ris, Del gus an tè a thagh thu a sguabadh às, Esc gus crìochnachadh.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Gluais oirean an fhrèama. Esc gus crìochnachadh. Fuirichidh am pàirt a chaidh a bhearradh san fhaidhle.',
+    # window.py
+    'Zmienione strony: {n}': 'Duilleagan air an atharrachadh: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Cha ghabh susbaint na duilleige seo atharrachadh.',
+    'Tego obiektu nie da się tak zmienić.': 'Cha ghabh an t-oibseact seo atharrachadh mar sin.',
+    'Odczytywanie strony…': 'A’ leughadh na duilleige…',
+    'Usuń ze wszystkich stron': 'Sguab às o gach duilleag',
+    'Treść': 'Susbaint',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Atharraich dealbhan is tarraingean a tha air an duilleag mu thràth',
+    'Zmień tak samo na wszystkich stronach': 'Dèan an t-atharrachadh ceudna air gach duilleag',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} siota', '{n} shiota', '{n} siotaichean', '{n} siota'),
     # main_window.py
     'Zmień {n} stronę': ('Atharraich {n} duilleag', 'Atharraich {n} dhuilleag', 'Atharraich {n} duilleagan', 'Atharraich {n} duilleag'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

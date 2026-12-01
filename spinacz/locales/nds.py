@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Bild oder Siet ut en anner Datei infögen',
     'Znak wodny na wybranych stronach': 'Waterteken op utwählte Sieden',
     'Nowy podpis…': 'Niege Ünnerschrift…',
+    # props.py
+    'Kształt': 'Form',
+    'Gradient': 'Klöörverloop',
+    'Grupa': 'Grupp',
+    'Zamień obraz…': 'Bild uttuschen…',
+    'Przytnij': 'Tosnieden',
+    'Edytuj węzły': 'Punkten bearbeiden',
+    'Otwórz grupę': 'Grupp opmaken',
+    'Przywróć oryginał': 'Original wedderhalen',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klick op en Bild, en Form oder en Grupp op de Siet, denn kannst du dat Deel schuven, ännern oder wegdoon.\n\nDubbelklick – Punkten vun de Form, Tosnieden vun dat Bild, Inholt vun de Grupp.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Schuuv de Punkten. Dubbelklick op de Lien föögt en Punkt to, Entf deit den utwählten weg, Esc maakt Sluss.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Schuuv de Kanten vun den Rahmen. Esc maakt Sluss. Wat afsneden is, blifft in de Datei.',
+    # window.py
+    'Zmienione strony: {n}': 'Ännerte Sieden: {n}',
+    'Treści tej strony nie da się zmieniać.': 'De Inholt vun düsse Siet lett sik nich ännern.',
+    'Tego obiektu nie da się tak zmienić.': 'Dit Deel lett sik so nich ännern.',
+    'Odczytywanie strony…': 'Siet warrt leest…',
+    'Usuń ze wszystkich stron': 'Vun all Sieden wegdoon',
+    'Treść': 'Inholt',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Biller un Teken ännern, de al op de Siet sünd',
+    'Zmień tak samo na wszystkich stronach': 'Op all Sieden liek so ännern',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} Blatt', '{n} Bläder'),
     # main_window.py
     'Zmień {n} stronę': ('{n} Siet ännern', '{n} Sieden ännern'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Һүрәт йәки башҡа файлдың битен ҡуйыу',
     'Znak wodny na wybranych stronach': 'Һайланған биттәрҙә һыу билдәһе',
     'Nowy podpis…': 'Яңы имза…',
+    # props.py
+    'Kształt': 'Фигура',
+    'Gradient': 'Градиент',
+    'Grupa': 'Төркөм',
+    'Zamień obraz…': 'Һүрәтте алмаштырыу…',
+    'Przytnij': 'Ҡырҡыу',
+    'Edytuj węzły': 'Нөктәләрҙе мөхәррирләү',
+    'Otwórz grupę': 'Төркөмдө асыу',
+    'Przywróć oryginał': 'Төп нөсхәне ҡайтарыу',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Биттә һүрәткә, фигураға йәки төркөмгә баҫығыҙ – уларҙы күсереп, үҙгәртеп һәм юйып була.\n\nИкеләтә баҫыу – фигура нөктәләре, һүрәтте ҡырҡыу, төркөмдөң эсе.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Нөктәләрҙе күсерегеҙ. Һыҙыҡҡа икеләтә баҫыу нөктә өҫтәй, Del һайланғанын юя, Esc тамамлай.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Рамка ҡырыйҙарын күсерегеҙ. Esc тамамлай. Ҡырҡылған өлөш файлда ҡала.',
+    # window.py
+    'Zmienione strony: {n}': 'Үҙгәртелгән биттәр: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Был биттең йөкмәткеһен үҙгәртеп булмай.',
+    'Tego obiektu nie da się tak zmienić.': 'Был объектты улай үҙгәртеп булмай.',
+    'Odczytywanie strony…': 'Битте уҡыу…',
+    'Usuń ze wszystkich stron': 'Бөтә биттәрҙән юйыу',
+    'Treść': 'Йөкмәтке',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Биттә булған һүрәттәрҙе һәм һыҙмаларҙы үҙгәртеү',
+    'Zmień tak samo na wszystkich stronach': 'Бөтә биттәрҙә шулай уҡ үҙгәртеү',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} табаҡ',),
     # main_window.py
     'Zmień {n} stronę': ('{n} битте үҙгәртеү',),
+
 }
 
 # nazwy klawiszy inne niż angielskie

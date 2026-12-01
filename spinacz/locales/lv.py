@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Ievietot attēlu vai cita faila lapu',
     'Znak wodny na wybranych stronach': 'Ūdenszīme izvēlētajās lapās',
     'Nowy podpis…': 'Jauns paraksts…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Gradients',
+    'Grupa': 'Grupa',
+    'Zamień obraz…': 'Aizstāt attēlu…',
+    'Przytnij': 'Apgriezt',
+    'Edytuj węzły': 'Rediģēt punktus',
+    'Otwórz grupę': 'Atvērt grupu',
+    'Przywróć oryginał': 'Atjaunot oriģinālu',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Noklikšķiniet uz attēla, formas vai grupas lapā – tos var pārvietot, mainīt un dzēst.\n\nDubultklikšķis – formas punkti, attēla apgriešana, grupas saturs.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Pārvietojiet punktus. Dubultklikšķis uz līnijas pievieno punktu, Del dzēš atlasīto, Esc pabeidz.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Pārvietojiet rāmja malas. Esc pabeidz. Nogrieztā daļa paliek failā.',
+    # window.py
+    'Zmienione strony: {n}': 'Mainītās lapas: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Šīs lapas saturu nevar mainīt.',
+    'Tego obiektu nie da się tak zmienić.': 'Šo objektu tā nevar mainīt.',
+    'Odczytywanie strony…': 'Nolasa lapu…',
+    'Usuń ze wszystkich stron': 'Dzēst no visām lapām',
+    'Treść': 'Saturs',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Mainīt attēlus un zīmējumus, kas jau ir lapā',
+    'Zmień tak samo na wszystkich stronach': 'Mainīt tāpat visās lapās',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lokšņu', '{n} loksne', '{n} loksnes'),
     # main_window.py
     'Zmień {n} stronę': ('Mainīt {n} lapu', 'Mainīt {n} lapu', 'Mainīt {n} lapas'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

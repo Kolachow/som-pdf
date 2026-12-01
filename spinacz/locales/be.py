@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Уставіць відарыс або старонку іншага файла',
     'Znak wodny na wybranych stronach': 'Вадзяны знак на выбраных старонках',
     'Nowy podpis…': 'Новы подпіс…',
+    # props.py
+    'Kształt': 'Фігура',
+    'Gradient': 'Градыент',
+    'Grupa': 'Група',
+    'Zamień obraz…': 'Замяніць відарыс…',
+    'Przytnij': 'Абрэзаць',
+    'Edytuj węzły': 'Рэдагаваць вузлы',
+    'Otwórz grupę': 'Адкрыць групу',
+    'Przywróć oryginał': 'Аднавіць арыгінал',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Націсніце відарыс, фігуру або групу на старонцы – іх можна перамяшчаць, змяняць і выдаляць.\n\nДвайны клік – вузлы фігуры, абразанне відарыса, змесціва групы.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Перамяшчайце вузлы. Двайны клік па лініі дадае вузел, Del выдаляе вылучаны, Esc завяршае.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Перамясціце краі рамкі. Esc завяршае. Абрэзаная частка застаецца ў файле.',
+    # window.py
+    'Zmienione strony: {n}': 'Змененыя старонкі: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Змесціва гэтай старонкі нельга змяніць.',
+    'Tego obiektu nie da się tak zmienić.': 'Гэты аб’ект нельга змяніць такім чынам.',
+    'Odczytywanie strony…': 'Чытанне старонкі…',
+    'Usuń ze wszystkich stron': 'Выдаліць з усіх старонак',
+    'Treść': 'Змесціва',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Змяніць відарысы і малюнкі, якія ўжо ёсць на старонцы',
+    'Zmień tak samo na wszystkich stronach': 'Змяніць гэтак жа на ўсіх старонках',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} аркуш', '{n} аркушы', '{n} аркушаў'),
     # main_window.py
     'Zmień {n} stronę': ('Змяніць {n} старонку', 'Змяніць {n} старонкі', 'Змяніць {n} старонак'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

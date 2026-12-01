@@ -760,6 +760,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Insert an image or a page of another file',
     'Znak wodny na wybranych stronach': 'Watermark on chosen pages',
     'Nowy podpis…': 'New signature…',
+    # props.py
+    'Kształt': 'Shape',
+    'Gradient': 'Gradient',
+    'Grupa': 'Group',
+    'Zamień obraz…': 'Replace image…',
+    'Przytnij': 'Crop',
+    'Edytuj węzły': 'Edit points',
+    'Otwórz grupę': 'Open group',
+    'Przywróć oryginał': 'Restore original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Click an image, shape or group on the page to move, change or delete it.\n\nDouble-click to edit the points of a shape, crop an image or open a group.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Move the points. Double-click the line to add a point, press Del to delete the selected one, Esc to finish.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Move the edges of the frame. Press Esc to finish. The cropped part stays in the file.',
+    # window.py
+    'Zmienione strony: {n}': 'Changed pages: {n}',
+    'Treści tej strony nie da się zmieniać.': 'The content of this page can’t be changed.',
+    'Tego obiektu nie da się tak zmienić.': 'This object can’t be changed in this way.',
+    'Odczytywanie strony…': 'Reading page…',
+    'Usuń ze wszystkich stron': 'Delete from all pages',
+    'Treść': 'Content',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Change the images and drawings already on the page',
+    'Zmień tak samo na wszystkich stronach': 'Make the same change on all pages',
 }
 
 PLURALS: dict = {
@@ -835,4 +856,5 @@ PLURALS: dict = {
     '{n} kartka': ('{n} sheet', '{n} sheets'),
     # main_window.py
     'Zmień {n} stronę': ('Change {n} page', 'Change {n} pages'),
+
 }

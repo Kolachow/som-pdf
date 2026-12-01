@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Gorra a-ji skeusen po folen a restren aral',
     'Znak wodny na wybranych stronach': 'Dowrnos war folennow dewisys',
     'Nowy podpis…': 'Sinans nowydh…',
+    # props.py
+    'Kształt': 'Shap',
+    'Gradient': 'Gradyent',
+    'Grupa': 'Bagas',
+    'Zamień obraz…': 'Gorra skeusen aral yn hy le…',
+    'Przytnij': 'Treghi',
+    'Edytuj węzły': 'Golegi poyntow',
+    'Otwórz grupę': 'Igeri an bagas',
+    'Przywróć oryginał': 'Restorya an furv dherowel',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klyckyewgh skeusen, shap po bagas war an folen – y hyllowgh aga movya, aga chanjya ha’ga dilea.\n\nKlyckya diwweyth – poyntow an shap, treghi an skeusen, an taklow y’n bagas.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Movyewgh an poyntow. Klyckyewgh diwweyth war an linen rag keworra poynt, Del a dhile an huni dewisys, Esc a worfen.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Movyewgh amalow an fram. Esc a worfen. An rann treghys a wra gortos y’n restren.',
+    # window.py
+    'Zmienione strony: {n}': 'Folennow chanjys: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ny yllir chanjya dalgh an folen ma.',
+    'Tego obiektu nie da się tak zmienić.': 'Ny yllir chanjya an dra ma yndella.',
+    'Odczytywanie strony…': 'Ow redya an folen…',
+    'Usuń ze wszystkich stron': 'Dilea a bub folen',
+    'Treść': 'Dalgh',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Chanjya skeusennow ha delinyansow usi war an folen seulabres',
+    'Zmień tak samo na wszystkich stronach': 'Gul an keth chanj war bub folen',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper'),
     # main_window.py
     'Zmień {n} stronę': ('Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

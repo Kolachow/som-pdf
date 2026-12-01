@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Infoga en bild eller en sida från en annan fil',
     'Znak wodny na wybranych stronach': 'Vattenstämpel på valda sidor',
     'Nowy podpis…': 'Ny signatur…',
+    # props.py
+    'Kształt': 'Form',
+    'Gradient': 'Toning',
+    'Grupa': 'Grupp',
+    'Zamień obraz…': 'Ersätt bild…',
+    'Przytnij': 'Beskär',
+    'Edytuj węzły': 'Redigera punkter',
+    'Otwórz grupę': 'Öppna gruppen',
+    'Przywróć oryginał': 'Återställ originalet',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klicka på en bild, form eller grupp på sidan för att flytta, ändra eller ta bort den.\n\nDubbelklicka – formens punkter, beskärning av bilden, gruppens innehåll.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Flytta punkterna. Dubbelklick på linjen lägger till en punkt, Del tar bort den markerade, Esc avslutar.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Flytta ramens kanter. Esc avslutar. Den bortskurna delen finns kvar i filen.',
+    # window.py
+    'Zmienione strony: {n}': 'Ändrade sidor: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Innehållet på den här sidan kan inte ändras.',
+    'Tego obiektu nie da się tak zmienić.': 'Det här objektet kan inte ändras på det sättet.',
+    'Odczytywanie strony…': 'Läser sidan…',
+    'Usuń ze wszystkich stron': 'Ta bort från alla sidor',
+    'Treść': 'Innehåll',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ändra bilder och teckningar som redan finns på sidan',
+    'Zmień tak samo na wszystkich stronach': 'Gör samma ändring på alla sidor',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ark'),
     # main_window.py
     'Zmień {n} stronę': ('Ändra {n} sida', 'Ändra {n} sidor'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

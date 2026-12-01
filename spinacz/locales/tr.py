@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Resim veya başka bir dosyanın sayfasını ekle',
     'Znak wodny na wybranych stronach': 'Seçilen sayfalarda filigran',
     'Nowy podpis…': 'Yeni imza…',
+    # props.py
+    'Kształt': 'Şekil',
+    'Gradient': 'Gradyan',
+    'Grupa': 'Grup',
+    'Zamień obraz…': 'Resmi değiştir…',
+    'Przytnij': 'Kırp',
+    'Edytuj węzły': 'Noktaları düzenle',
+    'Otwórz grupę': 'Grubu aç',
+    'Przywróć oryginał': 'Özgün hâline döndür',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Sayfadaki bir resme, şekle veya gruba tıklayın – bunları taşıyabilir, değiştirebilir ve silebilirsiniz.\n\nÇift tıklama – şeklin noktaları, resmi kırpma, grubun içi.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Noktaları taşıyın. Çizgiye çift tıklamak nokta ekler, Del seçili noktayı siler, Esc bitirir.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Çerçevenin kenarlarını taşıyın. Esc bitirir. Kırpılan kısım dosyada kalır.',
+    # window.py
+    'Zmienione strony: {n}': 'Değiştirilen sayfalar: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Bu sayfanın içeriği değiştirilemez.',
+    'Tego obiektu nie da się tak zmienić.': 'Bu nesne bu şekilde değiştirilemez.',
+    'Odczytywanie strony…': 'Sayfa okunuyor…',
+    'Usuń ze wszystkich stron': 'Tüm sayfalardan sil',
+    'Treść': 'İçerik',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Sayfada zaten bulunan resimleri ve çizimleri değiştir',
+    'Zmień tak samo na wszystkich stronach': 'Tüm sayfalarda aynı şekilde değiştir',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} yaprak', '{n} yaprak'),
     # main_window.py
     'Zmień {n} stronę': ('{n} sayfayı değiştir', '{n} sayfayı değiştir'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

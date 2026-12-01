@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Wstŏw ôbrŏzek abo strōnã inkszego zbioru',
     'Znak wodny na wybranych stronach': 'Wodny znak na ôbranych strōnach',
     'Nowy podpis…': 'Nowy podpis…',
+    # props.py
+    'Kształt': 'Kształt',
+    'Gradient': 'Gradiynt',
+    'Grupa': 'Grupa',
+    'Zamień obraz…': 'Zamiyń ôbrŏzek…',
+    'Przytnij': 'Przitnij',
+    'Edytuj węzły': 'Edytuj wynzły',
+    'Otwórz grupę': 'Ôtwōrz grupã',
+    'Przywróć oryginał': 'Prziwrōć ôryginał',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknij ôbrŏzek, kształt abo grupã na strōnie – idzie je przesuwać, zmiyniać i kasować.\n\nDwuklik – wynzły kształtu, przicinanie ôbrŏzka, strzodek grupy.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Przesuwej wynzły. Dwuklik na liniji przidŏwŏ wynzeł, Del kasuje zaznaczōny, Esc kōńczy.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Przesuń krawyndzie ramy. Esc kōńczy. Ôdciynty kōnsek ôstŏwŏ we zbiorze.',
+    # window.py
+    'Zmienione strony: {n}': 'Zmiyniōne strōny: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Treści tyj strōny niy idzie zmiyniać.',
+    'Tego obiektu nie da się tak zmienić.': 'Tego ôbiektu niy idzie tak zmiynić.',
+    'Odczytywanie strony…': 'Ôdczytowanie strōny…',
+    'Usuń ze wszystkich stron': 'Skasuj ze wszyjskich strōn',
+    'Treść': 'Treść',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Zmiyniej ôbrŏzki i rysōnki, kere już sōm na strōnie',
+    'Zmień tak samo na wszystkich stronach': 'Zmiyń tak samo na wszyjskich strōnach',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} kartka', '{n} kartki', '{n} kartek'),
     # main_window.py
     'Zmień {n} stronę': ('Zmiyń {n} strōnã', 'Zmiyń {n} strōny', 'Zmiyń {n} strōn'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

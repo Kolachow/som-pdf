@@ -755,6 +755,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Insertar una imagen o una página de otro archivo',
     'Znak wodny na wybranych stronach': 'Marca de agua en las páginas elegidas',
     'Nowy podpis…': 'Nueva firma…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Degradado',
+    'Grupa': 'Grupo',
+    'Zamień obraz…': 'Reemplazar imagen…',
+    'Przytnij': 'Recortar',
+    'Edytuj węzły': 'Editar puntos',
+    'Otwórz grupę': 'Abrir grupo',
+    'Przywróć oryginał': 'Restaurar el original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Haz clic en una imagen, una forma o un grupo de la página – puedes moverlos, modificarlos y eliminarlos.\n\nDoble clic – puntos de la forma, recorte de la imagen, interior del grupo.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mueve los puntos. Doble clic en la línea añade un punto, Supr elimina el seleccionado, Esc termina.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mueve los bordes del marco. Esc termina. La parte recortada se queda en el archivo.',
+    # window.py
+    'Zmienione strony: {n}': 'Páginas modificadas: {n}',
+    'Treści tej strony nie da się zmieniać.': 'El contenido de esta página no se puede modificar.',
+    'Tego obiektu nie da się tak zmienić.': 'Este objeto no se puede modificar de esta forma.',
+    'Odczytywanie strony…': 'Leyendo la página…',
+    'Usuń ze wszystkich stron': 'Eliminar de todas las páginas',
+    'Treść': 'Contenido',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modificar las imágenes y los dibujos que ya están en la página',
+    'Zmień tak samo na wszystkich stronach': 'Aplicar el mismo cambio en todas las páginas',
 }
 
 PLURALS: dict = {
@@ -828,4 +849,5 @@ PLURALS: dict = {
     '{n} kartka': ('{n} hoja', '{n} hojas'),
     # main_window.py
     'Zmień {n} stronę': ('Modificar {n} página', 'Modificar {n} páginas'),
+
 }

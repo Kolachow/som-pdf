@@ -19,8 +19,12 @@ A Windows program for **merging and splitting PDF files** with page previews –
   or at the cut marks you place.
 - **Edit a page** (`Ctrl+E`) – add text, pictures (or a page of another file), lines, arrows, boxes, freehand drawing,
   a **watermark** on chosen pages and your **signature** (drawn, typed or from a picture). Everything you add can be
-  moved, changed or removed later, also after saving. The original content of the page stays untouched – which also
-  means that covering something does not remove it from the file.
+  moved, changed or removed later, also after saving.
+- **Change what is already on the page** – the *Content* tool of the same window moves, resizes, turns, recolours and
+  deletes original pictures, shapes and groups; pictures can be replaced and cropped, shapes have editable nodes, groups
+  open with a double click, and a change can be repeated on every page with the same picture or group. A deleted object
+  is removed from the file; covering something or cropping a picture only hides it. The text of the page cannot be
+  changed yet.
   ![The page editing window](docs/edit-window.png)
 - **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
   grey, with a preview of the sheet and access to every option of the printer.

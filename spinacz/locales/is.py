@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Setja inn mynd eða síðu úr annarri skrá',
     'Znak wodny na wybranych stronach': 'Vatnsmerki á völdum síðum',
     'Nowy podpis…': 'Ný undirskrift…',
+    # props.py
+    'Kształt': 'Form',
+    'Gradient': 'Litastigull',
+    'Grupa': 'Hópur',
+    'Zamień obraz…': 'Skipta um mynd…',
+    'Przytnij': 'Skera',
+    'Edytuj węzły': 'Breyta punktum',
+    'Otwórz grupę': 'Opna hóp',
+    'Przywróć oryginał': 'Endurheimta upprunalegt',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Smelltu á mynd, form eða hóp á síðunni til að færa, breyta eða eyða.\n\nTvísmelltu til að breyta punktum forms, skera mynd eða opna hóp.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Færðu punktana. Tvísmellur á línuna bætir við punkti, Del eyðir völdum punkti, Esc lýkur.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Færðu brúnir rammans. Esc lýkur. Hlutinn sem skorinn er af verður áfram í skránni.',
+    # window.py
+    'Zmienione strony: {n}': 'Breyttar síður: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Ekki er hægt að breyta efni þessarar síðu.',
+    'Tego obiektu nie da się tak zmienić.': 'Ekki er hægt að breyta þessum hlut á þennan hátt.',
+    'Odczytywanie strony…': 'Les síðu…',
+    'Usuń ze wszystkich stron': 'Eyða af öllum síðum',
+    'Treść': 'Efni',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Breyta myndum og teikningum sem eru þegar á síðunni',
+    'Zmień tak samo na wszystkich stronach': 'Gera sömu breytingu á öllum síðum',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} blað', '{n} blöð'),
     # main_window.py
     'Zmień {n} stronę': ('Breyta {n} síðu', 'Breyta {n} síðum'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Daħħal stampa jew paġna ta’ fajl ieħor',
     'Znak wodny na wybranych stronach': 'Watermark fuq paġni magħżula',
     'Nowy podpis…': 'Firma ġdida…',
+    # props.py
+    'Kształt': 'Forma',
+    'Gradient': 'Gradjent',
+    'Grupa': 'Grupp',
+    'Zamień obraz…': 'Issostitwixxi l-istampa…',
+    'Przytnij': 'Aqta’ t-truf',
+    'Edytuj węzły': 'Editja l-punti',
+    'Otwórz grupę': 'Iftaħ il-grupp',
+    'Przywróć oryginał': 'Ġib lura l-oriġinal',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Ikklikkja stampa, forma jew grupp fuq il-paġna – tista’ tmexxihom, tibdilhom u tħassarhom.\n\nKlikk doppju – il-punti tal-forma, il-qtugħ tat-truf tal-istampa, in-naħa ta’ ġewwa tal-grupp.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mexxi l-punti. Klikk doppju fuq il-linja jżid punt, Del iħassar dak magħżul, Esc itemm.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mexxi t-truf tal-qafas. Esc itemm. Il-parti maqtugħa tibqa’ fil-fajl.',
+    # window.py
+    'Zmienione strony: {n}': 'Paġni mibdula: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Il-kontenut ta’ din il-paġna ma jistax jinbidel.',
+    'Tego obiektu nie da się tak zmienić.': 'Dan l-oġġett ma jistax jinbidel b’dan il-mod.',
+    'Odczytywanie strony…': 'Qed tinqara l-paġna…',
+    'Usuń ze wszystkich stron': 'Ħassar mill-paġni kollha',
+    'Treść': 'Kontenut',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ibdel l-istampi u t-tpinġijiet li diġà jinsabu fuq il-paġna',
+    'Zmień tak samo na wszystkich stronach': 'Ibdel bl-istess mod fil-paġni kollha',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folja', '{n} folji', '{n} folji', '{n}-il folja', '{n} folja'),
     # main_window.py
     'Zmień {n} stronę': ('Ibdel {n} paġna', 'Ibdel {n} paġni', 'Ibdel {n} paġni', 'Ibdel {n}-il paġna', 'Ibdel {n} paġna'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

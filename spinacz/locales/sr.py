@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Уметни слику или страницу друге датотеке',
     'Znak wodny na wybranych stronach': 'Водени жиг на изабраним страницама',
     'Nowy podpis…': 'Нови потпис…',
+    # props.py
+    'Kształt': 'Облик',
+    'Gradient': 'Градијент',
+    'Grupa': 'Група',
+    'Zamień obraz…': 'Замени слику…',
+    'Przytnij': 'Опсеци',
+    'Edytuj węzły': 'Уреди тачке',
+    'Otwórz grupę': 'Отвори групу',
+    'Przywróć oryginał': 'Врати оригинал',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Кликните на слику, облик или групу на страници – можете да их померате, мењате и бришете.\n\nДвоклик – тачке облика, опсецање слике, унутрашњост групе.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Померајте тачке. Двоклик на линију додаје тачку, Del брише изабрану, Esc завршава уређивање.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Померите ивице оквира. Esc завршава опсецање. Одсечени део остаје у датотеци.',
+    # window.py
+    'Zmienione strony: {n}': 'Измењене странице: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Садржај ове странице не може да се мења.',
+    'Tego obiektu nie da się tak zmienić.': 'Овај објекат не може тако да се промени.',
+    'Odczytywanie strony…': 'Читање странице…',
+    'Usuń ze wszystkich stron': 'Избриши са свих страница',
+    'Treść': 'Садржај',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Мењајте слике и цртеже који су већ на страници',
+    'Zmień tak samo na wszystkich stronach': 'Промени исто на свим страницама',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа', '{n} листова'),
     # main_window.py
     'Zmień {n} stronę': ('Промени {n} страницу', 'Промени {n} странице', 'Промени {n} страница'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

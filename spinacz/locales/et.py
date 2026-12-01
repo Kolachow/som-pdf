@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Lisa pilt või mõne teise faili lehekülg',
     'Znak wodny na wybranych stronach': 'Vesimärk valitud lehekülgedel',
     'Nowy podpis…': 'Uus allkiri…',
+    # props.py
+    'Kształt': 'Kujund',
+    'Gradient': 'Värviüleminek',
+    'Grupa': 'Rühm',
+    'Zamień obraz…': 'Asenda pilt…',
+    'Przytnij': 'Kärbi',
+    'Edytuj węzły': 'Redigeeri punkte',
+    'Otwórz grupę': 'Ava rühm',
+    'Przywróć oryginał': 'Taasta originaal',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klõpsake leheküljel pilti, kujundit või rühma – seda saab nihutada, muuta ja kustutada.\n\nTopeltklõps – kujundi punktid, pildi kärpimine, rühma sisu.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Nihutage punkte. Topeltklõps joonel lisab punkti, Del kustutab valitud punkti, Esc lõpetab.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Nihutage raami servi. Esc lõpetab. Ära lõigatud osa jääb faili alles.',
+    # window.py
+    'Zmienione strony: {n}': 'Muudetud leheküljed: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Selle lehekülje sisu ei saa muuta.',
+    'Tego obiektu nie da się tak zmienić.': 'Seda objekti ei saa nii muuta.',
+    'Odczytywanie strony…': 'Lehekülje lugemine…',
+    'Usuń ze wszystkich stron': 'Kustuta kõigilt lehekülgedelt',
+    'Treść': 'Sisu',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Muutke pilte ja jooniseid, mis on juba leheküljel',
+    'Zmień tak samo na wszystkich stronach': 'Muuda samamoodi kõigil lehekülgedel',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} leht', '{n} lehte'),
     # main_window.py
     'Zmień {n} stronę': ('Muuda {n} lehekülg', 'Muuda {n} lehekülge'),
+
 }
 
 # nazwy klawiszy inne niż angielskie

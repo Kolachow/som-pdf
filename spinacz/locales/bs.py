@@ -505,6 +505,27 @@ MESSAGES: dict = {
     'Wstaw obraz albo stronę innego pliku': 'Umetni sliku ili stranicu druge datoteke',
     'Znak wodny na wybranych stronach': 'Vodeni žig na odabranim stranicama',
     'Nowy podpis…': 'Novi potpis…',
+    # props.py
+    'Kształt': 'Oblik',
+    'Gradient': 'Gradijent',
+    'Grupa': 'Grupa',
+    'Zamień obraz…': 'Zamijeni sliku…',
+    'Przytnij': 'Izreži',
+    'Edytuj węzły': 'Uredi tačke',
+    'Otwórz grupę': 'Otvori grupu',
+    'Przywróć oryginał': 'Vrati original',
+    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite na sliku, oblik ili grupu na stranici – možete ih pomjerati, mijenjati i brisati.\n\nDvoklik – tačke oblika, izrezivanje slike, unutrašnjost grupe.',
+    'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Pomjerajte tačke. Dvoklik na liniju dodaje tačku, Del briše odabranu, Esc završava uređivanje.',
+    'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Pomjerite ivice okvira. Esc završava izrezivanje. Odrezani dio ostaje u datoteci.',
+    # window.py
+    'Zmienione strony: {n}': 'Promijenjene stranice: {n}',
+    'Treści tej strony nie da się zmieniać.': 'Sadržaj ove stranice se ne može mijenjati.',
+    'Tego obiektu nie da się tak zmienić.': 'Ovaj objekat se ne može tako promijeniti.',
+    'Odczytywanie strony…': 'Čitanje stranice…',
+    'Usuń ze wszystkich stron': 'Izbriši sa svih stranica',
+    'Treść': 'Sadržaj',
+    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Mijenjajte slike i crteže koji su već na stranici',
+    'Zmień tak samo na wszystkich stronach': 'Promijeni isto na svim stranicama',
 }
 
 PLURALS: dict = {
@@ -549,6 +570,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} list', '{n} lista', '{n} listova'),
     # main_window.py
     'Zmień {n} stronę': ('Izmijeni {n} stranicu', 'Izmijeni {n} stranice', 'Izmijeni {n} stranica'),
+
 }
 
 # nazwy klawiszy inne niż angielskie
