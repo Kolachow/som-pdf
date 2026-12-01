@@ -165,7 +165,7 @@ def test_changed_document_is_rebuilt(tmp_path, change):
     assert d.get_sigflags() <= 0
     if change != "image":
         assert pdfcore.lost_claims([it], reg) == (["PDF/A-2b"], True)
-        assert [w.field_name for w in d[[x.page for x in it].index(0)].widgets()] == ["Podpis1"]      # pole zostaje
+        assert not [w for p in d for w in p.widgets()]         # po podpisie zostaje najwyżej jego znak
         assert b"ByteRange" not in d.tobytes(expand=255)
     else:
         assert pdfcore.lost_claims([it], reg) == ([], False)
