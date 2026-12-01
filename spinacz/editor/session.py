@@ -247,11 +247,13 @@ class Session:
         return tuple(n for n in changed.values() if n != old.get(n.id) and not (n.removed and n.index < 0))
 
     def fill(self, items: "tuple[PageItem, ...]", item: PageItem, note: Note, value: str) -> None:
-        """Wartość pola – na wszystkich stronach dokumentu, na których jest to samo pole."""
+        """Wartość pola – na wszystkich stronach dokumentu, na których jest to samo pole. Powtórzona strona to osobny
+        egzemplarz (zapis robi z jej pól osobne pola): pierwszy łączy się z pierwszymi, drugi z drugimi."""
         here, places = self.page(item), {w.num for w in note.field.widgets if w.num}
+        copy = pdfcore.copies(items, {it.sid: self.ws.source(it.sid) for it in items})
         out = {}
         for it in items:
-            if it.sid != item.sid or it.uid != item.uid and not note.field.key:
+            if it.sid != item.sid or it.uid != item.uid and (not note.field.key or copy[it.uid] != copy.get(item.uid, 0)):
                 continue
             if it.uid != item.uid and self.page(it).base != here.base:
                 if len(note.field.widgets) < 2:

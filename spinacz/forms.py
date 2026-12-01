@@ -8,13 +8,16 @@ from typing import Callable
 import pymupdf as fitz
 from pymupdf import mupdf
 
-from .edit.annots import INHERITED, MAX_ANNOTS, MAX_DEPTH, _dest_page, _name, _num, _pdf, _text
+from .edit.annots import INHERITED, MAX_DEPTH, _chain, _dest_page, _escaped, _name, _num, _pdf, _text, put
+from .edit.overlay import _parse
 from .edit.resources import get, keys
 
 # czynności, które nie wskazują stron ani innych obiektów pliku
 _ACTIONS = ("JavaScript", "URI", "Named", "SubmitForm", "ResetForm", "Hide", "GoToR", "Launch", "ImportData", "SetOCGState")
 _FIELDS_IN = {"SubmitForm": "Fields", "ResetForm": "Fields", "Hide": "T"}
 _DA_FONT = re.compile(r"/([^\s/\[\]()<>{}%]+)(\s+[-+.\d]+\s+Tf)")
+_HEX = re.compile(r"#([0-9A-Fa-f]{2})")
+MAX_ACTIONS = 200                                           # czynności jednego pola
 
 
 class _Level:
@@ -24,26 +27,19 @@ class _Level:
         self.ref = ref
         self.kids: "dict[str, _Level | None]" = {}
         self.last: "dict[str, int]" = {}                    # numer dopisany ostatnio polu o tej nazwie
+        self.given: "dict[tuple, str]" = {}                 # (egzemplarz pliku, czy gałąź, nazwa) → nazwa w wyniku
         self.fields: list = []
 
-    def free(self, name: str, branch: bool) -> str:
-        """Nazwa wolna na tym poziomie (gałąź może już istnieć)."""
-        made = name
-        while made in self.kids and not (branch and self.kids[made] is not None):
-            n = self.last[name] = self.last.get(name, 1) + 1
-            made = f"{name} [{n}]"
+    def free(self, name: str, branch: bool, owner: tuple) -> str:
+        """Nazwa wolna na tym poziomie (gałąź może już istnieć; pola jednego pliku mogą mieć tę samą nazwę, jak w źródle)."""
+        made = self.given.get((owner, branch, name))
+        if made is None:
+            made = name
+            while made in self.kids and not (branch and self.kids[made] is not None):
+                n = self.last[name] = self.last.get(name, 1) + 1
+                made = f"{name} [{n}]"
+            self.given[owner, branch, name] = made
         return made
-
-
-def _chain(ref) -> list:
-    """Pole i jego rodzice: od miejsca na stronie w górę."""
-    out, seen, obj = [], set(), ref
-    while obj is not None and mupdf.pdf_is_dict(obj) and len(out) < MAX_DEPTH and _num(obj) not in seen:
-        if _num(obj):
-            seen.add(_num(obj))
-        out.append(obj)
-        obj = get(obj, "Parent")
-    return out
 
 
 def _parts(chain: list) -> "list[str]":
@@ -57,6 +53,20 @@ def _set(obj, key: str, value) -> None:
         mupdf.pdf_dict_puts(obj, key, value)
 
 
+def _worth(obj):
+    """Wartość pola do porównania (nieznana: numer obiektu)."""
+    if obj is None or mupdf.pdf_is_null(obj):
+        return None
+    if mupdf.pdf_is_name(obj):
+        return "/" + _name(obj)
+    if mupdf.pdf_is_string(obj):
+        return _text(obj)
+    if mupdf.pdf_is_array(obj) and mupdf.pdf_array_len(obj) <= 1000:
+        return tuple(_worth(mupdf.pdf_array_get(obj, i)) if not mupdf.pdf_is_array(mupdf.pdf_array_get(obj, i)) else i
+                     for i in range(mupdf.pdf_array_len(obj)))
+    return _num(obj)
+
+
 def _form_of(doc):
     form = mupdf.pdf_dict_getp(mupdf.pdf_trailer(_pdf(doc)), "Root/AcroForm")
     return form if mupdf.pdf_is_dict(form) else None
@@ -67,7 +77,7 @@ class Forms:
         self.out = out
         self.pdf = _pdf(out)
         self.root = _Level()
-        self.made: "dict[tuple, object]" = {}               # (plik, kopia, pole źródła) → pole wyniku
+        self.made: "dict[tuple, object]" = {}               # (plik, egzemplarz strony, pole źródła) → pole wyniku
         self.named: "dict[tuple, object]" = {}              # … i według nazwy (kolejność obliczeń)
         self.docs: "dict[tuple[int, int], fitz.Document]" = {}
         self.fonts: "dict[int, dict[str, str]]" = {}        # czcionki przemianowane, bo pliki nazwały tak samo różne
@@ -76,15 +86,15 @@ class Forms:
         self.redraw = False
         self.jumps: "list[tuple[int, tuple[int, int], str]]" = []       # przyciski prowadzące do strony
 
-    def copy(self, start: int, src_doc: fitz.Document, sid: int, pages: "list[int]", graft, epoch: int,
+    def copy(self, start: int, src_doc: fitz.Document, sid: int, pages: "list[tuple[int, int]]", graft,
              origin: "Callable[[int], int]", log: "Callable[[str], None]") -> None:
-        """Pola stron wstawionych od numeru start (wywołać, zanim zamknie się mapa przeszczepów)."""
+        """Pola stron (numer, który egzemplarz) wstawionych od numeru start. Wywołać, zanim zamknie się mapa przeszczepów."""
         src = _pdf(src_doc)
-        for k, pno in enumerate(pages):
+        for k, (pno, epoch) in enumerate(pages):
             annots = get(mupdf.pdf_lookup_page_obj(src, pno), "Annots")
             if annots is None or not mupdf.pdf_is_array(annots):
                 continue
-            for i in range(min(MAX_ANNOTS, mupdf.pdf_array_len(annots))):
+            for i in range(mupdf.pdf_array_len(annots)):
                 ref = mupdf.pdf_array_get(annots, i)
                 if not mupdf.pdf_is_dict(ref) or _name(get(ref, "Subtype")) != "Widget":
                     continue
@@ -101,23 +111,25 @@ class Forms:
                 any(get(o, "V") is not None for o in chain):
             self._stamp(pno, ref, graft)
             return
-        at = next((i for i, obj in enumerate(chain) if get(obj, "T") is not None), 0)
+        at = next((i for i, obj in enumerate(chain) if _text(get(obj, "T"))), 0)
         top, up = chain[at], chain[at:]
         key = (sid, epoch, _num(top)) if _num(top) else None
         if (sid, epoch) not in self.docs:
             self.docs[sid, epoch] = doc
             self._source(doc, sid, graft)
-        if at == 0:                                         # pole i jego miejsce to jeden obiekt
+        if at == 0 and key in self.made:                    # ten sam obiekt na kilku stronach
+            new = made = self.made[key]
+        elif at == 0:                                       # pole i jego miejsce to jeden obiekt
             new = made = self._field(doc, sid, up, graft, widget=True)
-            self._place(made, _parts(up))
+            self._place(made, _parts(up), (sid, epoch))
         else:
             made = self.made.get(key) if key else None
             if made is None:
                 made = self._field(doc, sid, up, graft, widget=False)
                 mupdf.pdf_dict_puts(made, "Kids", mupdf.pdf_new_array(self.pdf, 2))
-                self._place(made, _parts(up))
+                self._place(made, _parts(up), (sid, epoch))
             copy = mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(ref))
-            for k in ("Parent", "Kids", "P"):
+            for k in ("Parent", "Kids", "P", "T"):
                 mupdf.pdf_dict_dels(copy, k)
             self._clean(doc, sid, copy)
             new = mupdf.pdf_add_object(self.pdf, mupdf.pdf_graft_mapped_object(graft, copy))
@@ -179,17 +191,26 @@ class Forms:
         if extra is not None:
             new = mupdf.pdf_new_dict(_pdf(doc), 4)
             for k in keys(extra):
-                _set(new, k, self._action(doc, get(extra, k)))
+                if k.isascii():
+                    _set(new, k, self._action(doc, get(extra, k)))
             _set(copy, "AA", new if keys(new) else None)
         renamed, da = self.fonts.get(sid), get(copy, "DA")
         if renamed and da is not None and mupdf.pdf_is_string(da):
-            text = _DA_FONT.sub(lambda m: "/" + renamed.get(m[1], m[1]) + m[2], mupdf.pdf_to_str_buf(da))
-            mupdf.pdf_dict_puts(copy, "DA", mupdf.pdf_new_text_string(text))
+            def font(m) -> str:
+                name = _HEX.sub(lambda h: bytes.fromhex(h[1]).decode("utf-8", "surrogateescape"), m[1])
+                name = name.encode("utf-8", "surrogateescape").decode("utf-8", "surrogateescape")
+                return "/" + _escaped(renamed[name]) + m[2] if name in renamed else m[0]
 
-    def _action(self, doc, action, depth: int = 0):
+            text = _DA_FONT.sub(font, mupdf.pdf_to_str_buf(da)).encode("utf-8", "surrogateescape")
+            mupdf.pdf_dict_puts(copy, "DA", _parse(f"<{text.hex()}>", _pdf(doc)))
+
+    def _action(self, doc, action, path: "tuple[int, ...]" = (), left: "list[int] | None" = None):
         """Kopia czynności bez odwołań w głąb źródła (None: nie da się jej przenieść)."""
-        if action is None or depth > 16 or not mupdf.pdf_is_dict(action) or _name(get(action, "S")) not in _ACTIONS:
+        left = [MAX_ACTIONS] if left is None else left
+        if action is None or len(path) > 16 or _num(action) and _num(action) in path or not left[0] or \
+                not mupdf.pdf_is_dict(action) or _name(get(action, "S")) not in _ACTIONS:
             return None
+        left[0] -= 1
         copy = mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(action))
         key = _FIELDS_IN.get(_name(get(action, "S")))
         if key and get(copy, key) is not None:
@@ -198,7 +219,7 @@ class Forms:
         if follow is not None:
             parts = [follow] if mupdf.pdf_is_dict(follow) else \
                 [mupdf.pdf_array_get(follow, i) for i in range(min(50, mupdf.pdf_array_len(follow)))]
-            parts = [p for p in (self._action(doc, p, depth + 1) for p in parts) if p is not None]
+            parts = [p for p in (self._action(doc, p, (*path, _num(action)), left) for p in parts) if p is not None]
             arr = mupdf.pdf_new_array(_pdf(doc), len(parts))
             for p in parts:
                 mupdf.pdf_array_push(arr, p)
@@ -232,11 +253,11 @@ class Forms:
         good = view and view[0] in ("/XYZ", "/Fit", "/FitH", "/FitV", "/FitR", "/FitB", "/FitBH", "/FitBV")
         self.jumps.append((_num(new), (sid, origin(page)), " ".join(view) if good else "/Fit"))
 
-    def _place(self, made, parts: "list[str]") -> None:
-        """Pole w drzewie nazw wyniku; zajęta nazwa dostaje numer."""
+    def _place(self, made, parts: "list[str]", owner: tuple) -> None:
+        """Pole w drzewie nazw wyniku; nazwa zajęta przez pole innego pliku albo egzemplarza dostaje numer."""
         level = self.root
         for part in parts[:-1][:MAX_DEPTH]:
-            name = level.free(part, True)
+            name = level.free(part, True, owner)
             if name not in level.kids:
                 obj = mupdf.pdf_new_dict(self.pdf, 3)
                 mupdf.pdf_dict_puts(obj, "T", mupdf.pdf_new_text_string(name))
@@ -245,7 +266,8 @@ class Forms:
                 self._hang(level, ref)
                 level.kids[name] = _Level(ref)
             level = level.kids[name]
-        name = level.free(parts[-1] if parts else "Field", False)
+        same = (owner, _worth(get(made, "FT")), _worth(get(made, "V"))) if parts else (owner, _num(made))
+        name = level.free(parts[-1] if parts else "Field", False, same)
         mupdf.pdf_dict_puts(made, "T", mupdf.pdf_new_text_string(name))
         level.kids[name] = None
         self._hang(level, made)
@@ -279,10 +301,10 @@ class Forms:
             theirs, ours = get(new, category), get(self.resources, category)
             if not mupdf.pdf_is_dict(theirs):
                 if ours is None:
-                    mupdf.pdf_dict_puts(self.resources, category, theirs)
+                    put(self.pdf, self.resources, category, theirs)
                 continue
             if ours is None:
-                mupdf.pdf_dict_puts(self.resources, category, mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(theirs)))
+                put(self.pdf, self.resources, category, mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(theirs)))
                 continue
             for name in keys(theirs):
                 value, old = get(theirs, name), get(ours, name)
@@ -292,7 +314,7 @@ class Forms:
                     made = f"{name}_{n}"
                     old = get(ours, made)
                 if old is None:
-                    mupdf.pdf_dict_puts(ours, made, value)
+                    put(self.pdf, ours, made, value)
                 if made != name:
                     self.fonts[sid][name] = made
 

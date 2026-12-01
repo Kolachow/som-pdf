@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pymupdf as fitz
 import pytest
@@ -53,6 +54,11 @@ def mid(n):
     return n.x + n.w / 2, n.y + n.h / 2
 
 
+def write_in(box, text):
+    box.selectAll()
+    box.insertPlainText(text)
+
+
 def type_in(box, text):
     box.selectAll()
     QTest.keyClicks(box, text)                              # tylko ASCII
@@ -97,15 +103,15 @@ def test_link_to_page_and_mail(notes_of):
     box = e.d.notes
     e.drag((150, 300), (200, 310), (260, 330))
     box.kinds.button(2).click()
-    assert listed(e, A.LINK)[-1].target.endswith(":0") and listed(e, A.LINK)[-1].target.startswith("to:")
+    assert listed(e, A.LINK)[-1].target == f"to:{e.d.items[0].sid}:0:{e.d.items[0].uid}"
     box.page.setValue(2)
-    assert listed(e, A.LINK)[-1].target.endswith(":1")
+    assert listed(e, A.LINK)[-1].target == f"to:{e.d.items[1].sid}:1:{e.d.items[1].uid}"
     box.kinds.button(1).click()
     type_in(box.address, "ktos@example.com")
     box.commit()
     assert listed(e, A.LINK)[-1].target == "uri:mailto:ktos@example.com"
     e.d.undo()
-    assert listed(e, A.LINK)[-1].target.endswith(":1") and box.page.isVisible() and box.page.value() == 2
+    assert listed(e, A.LINK)[-1].target.split(":")[2] == "1" and box.page.isVisible() and box.page.value() == 2
     src = e.d.ws.source(e.d.item.sid)
     doc, n = result(e)
     out = built([(0, 1), (0, n)], src)
@@ -213,8 +219,8 @@ def test_sticky_and_panel(notes_of):
     e.click(250, 300)
     made = listed(e, A.NOTE)[-1]
     assert near((made.x, made.y), (250, 300)) and box.text.isVisible()
-    box.text.setPlainText("Sprawdź to\ni tamto")
-    box.author.setText("Ewa")
+    write_in(box.text, "Sprawdź to\ni tamto")
+    type_in(box.author, "Ewa")
     box.author.textEdited.emit("Ewa")
     box.commit()
     assert (listed(e, A.NOTE)[-1].text, listed(e, A.NOTE)[-1].author) == ("Sprawdź to\ni tamto", "Ewa") and e.d.layer.author == "Ewa"
@@ -241,7 +247,7 @@ def test_existing_comments(notes_of):
     note = listed(e, A.NOTE)[0]
     e.click(*mid(note))
     assert box.text.toPlainText() == "Uwaga" and box.author.text() == "Anna" and "02.01.2026" in box.comment_note.text()
-    box.text.setPlainText("Zmieniona uwaga")
+    write_in(box.text, "Zmieniona uwaga")
     e.click(350, 480)                                                   # zaznaczenie czego innego zapisuje wpis
     assert listed(e, A.NOTE)[0].text == "Zmieniona uwaga"
     square = next(n for n in listed(e) if n.subtype == "Square")
@@ -259,7 +265,7 @@ def test_typing_is_one_step(notes_of):
     box = e.d.notes
     e.click(*mid(listed(e, A.NOTE)[0]))
     for text in ("U", "Uw", "Uwa", "Uwag"):
-        box.text.setPlainText(text)
+        write_in(box.text, text)
         box.commit()
     e.d.undo()
     assert listed(e, A.NOTE)[0].text == "Uwaga" and not e.d.btn_undo.isEnabled()
@@ -330,6 +336,76 @@ def test_fill_checks_and_lists(notes_of):
     doc, n = result(e)
     got = {i.field.name: i.field.value for i in A.read(doc, n) if i.field is not None}
     assert (got["zgoda"], got["plec"], got["lista"], got["kraj"], got["golas"]) == ("Off", "M", "a\nc", "", "Yes")
+
+
+def one_page(path, *entries):
+    """Pola albo inne adnotacje (z podanym Subtype) jedna pod drugą."""
+    d = fitz.open()
+    d.new_page(width=400, height=500)
+    xs = []
+    for i, e in enumerate(entries):
+        kind = "" if "/Subtype" in e else "/Subtype/Widget/DA(/Helv 10 Tf 0 g)"
+        xs.append(d.get_new_xref())
+        d.update_object(xs[-1], f"<</Type/Annot{kind}{e}/Rect[20 {400 - 60 * i} 220 {430 - 60 * i}]/F 4>>")
+    refs = " ".join(f"{x} 0 R" for x in xs)
+    d.xref_set_key(d[0].xref, "Annots", f"[{refs}]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{refs}]/DA(/Helv 0 Tf 0 g)>>")
+    d.save(str(path))
+    d.close()
+    return str(path)
+
+
+@pytest.mark.parametrize("entries", [
+    "/FT/Tx/Ff 4096/V(" + "abcde fghi " * 545 + ")", "/FT/Tx/Ff 4096/V<FEFF0031003000A0007A0142>", "/FT/Tx/Ff 4096/MaxLen 5/V(dluga wartosc)",
+    r"/FT/Tx/V(ulica 1\r00-001 Warszawa)", "/FT/Tx/V(" + "x" * 5000 + ")", "/FT/Tx/MaxLen 5/V(dluga wartosc)", "/FT/Ch/V(Inne)/Opt[(a)(b)]",
+    "/FT/Ch/V(Polska)/Opt[[(PL)(Polska)][(CZ)(Czechy)]]", "/FT/Ch/Ff 393216/V(2)/Opt[[(1)(Tak)][(2)(Tak)]]",
+    "/FT/Ch/Ff 393216/V(Polska)/Opt[[(PL)(Polska)][(CZ)(Czechy)]]", "/FT/Ch/Ff 131072/V(Inne)/Opt[(a)(b)]"],
+    ids=["wiersze-6000", "wiersze-spacja", "wiersze-maxlen", "wiersz-enter", "wiersz-5000", "wiersz-maxlen", "lista-spoza", "lista-napis",
+         "wpis-dwa-jednakowe", "wpis-napis", "rozwijana-spoza"])
+def test_visiting_a_field_changes_nothing(editor, tmp_path, entries):
+    e = editor(path=one_page(tmp_path / "x.pdf", "/T(p)" + entries, "/FT/Tx/T(q)"))
+    e.v.set_tool(FORM)
+    before = by_name(e, "p").value
+    for key in (None, Qt.Key.Key_Tab):
+        e.click(*mid(by_name(e, "p")))
+        assert e.d.layer._entry is not None
+        if key:
+            QTest.keyClick(e.d.layer._entry, key)
+        e.click(390, 10)
+        assert by_name(e, "p").value == before and not e.d.session.changed()
+
+
+@pytest.mark.parametrize("entries", [
+    "/Contents(" + "abcd " * 1000 + ")/T(Anna)", "/Contents<FEFF0031003000A0007A0142>/T(Anna)", "/Contents(tekst)/T(Anna )",
+    "/Contents(tekst)/T(" + "A" * 120 + ")", "/Contents<FEFF006120280062>/T(Anna)", r"/Contents(tekst \r)/T(Anna)"],
+    ids=["5000", "spacja", "autor-spacja", "autor-120", "u2028", "enter"])
+def test_visiting_a_comment_changes_nothing(editor, tmp_path, entries):
+    e = editor(path=one_page(tmp_path / "x.pdf", "/Subtype/Text/M(D:20200101000000Z)" + entries, "/Subtype/Text/Contents(drugi)/T(B)"))
+    e.v.set_tool(COMMENT)
+    author = e.d.layer.author
+    a, b = listed(e, A.NOTE)
+    for n in (a, b, a):
+        e.click(*mid(n))
+        assert e.d.layer.selected().id == n.id
+    e.d._finish()
+    assert [(n.text, n.author) for n in listed(e, A.NOTE)] == [(a.text, a.author), (b.text, b.author)]
+    assert not e.d.session.changed() and e.d.layer.author == author
+
+
+def test_copies_of_a_page_are_filled_separately(notes_of):
+    e = notes_of(FORM)
+    s, a = e.d.session, e.d.items[0]
+    b = replace(a, uid=max(i.uid for i in e.d.items) + 1)
+    both = (*e.d.items, b)
+
+    def wpis(it):
+        return next(n for n in s.notes(it) if n.kind == A.FIELD and n.field.name == "wpis")
+    s.fill(both, a, wpis(a), "Jan")
+    s.fill(both, b, wpis(b), "Anna")
+    assert (wpis(a).value, wpis(b).value) == ("Jan", "Anna")
+    done = s.result()
+    out = built([(0, done[a.uid]), (0, done[b.uid])], e.d.ws.source(a.sid))
+    assert [next(w.field_value for w in p.widgets() if w.field_name.startswith("wpis")) for p in out] == ["Jan", "Anna"]
 
 
 def test_shared_field_on_both_pages(notes_of):
@@ -453,7 +529,7 @@ def test_style_is_remembered(app, win, notes_of):
     e = notes_of(COMMENT)
     e.d.notes.styles[UNDERLINE].click()
     e.d.notes.color.picked.emit("#123456")
-    e.d.notes.author.setText("Ola")
+    type_in(e.d.notes.author, "Ola")
     e.d.notes.commit()
     e.drag((21, 36), (80, 40), (150, 36))
     e.d.accept()

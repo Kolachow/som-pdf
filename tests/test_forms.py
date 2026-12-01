@@ -248,9 +248,8 @@ def test_damaged_fields(tmp_path, opened):
     out = built([(0, 0), (0, 0)], s)
     got = names(out)
     assert len(got[0]) == len(got[1]) == 8
-    assert got[0][:1] == ["petla"] and "a.b" in got[0] and "a.b [2]" in got[0]
-    flat_names = got[0] + got[1]
-    assert len(set(flat_names)) == len(flat_names)                      # każde pole ma inną nazwę
+    assert got[0][:1] == ["petla"] and got[0].count("a.b") == 2         # dwa pola o tej nazwie, jak w źródle
+    assert not set(got[0]) & set(got[1])                                # druga kopia strony ma własne nazwy
 
 
 def test_no_form_stays_without_form(tmp_path, opened):
@@ -264,5 +263,107 @@ def test_no_form_stays_without_form(tmp_path, opened):
 def test_field_names_are_numbered_fast():
     level = forms._Level()
     for _ in range(5000):
-        level.kids[level.free("pole", False)] = None
+        level.kids[level.free("pole", False, (1, _))] = None
     assert len(level.kids) == 5000 and "pole [5000]" in level.kids
+
+
+def widgets(path, *entries, font="", pages=1):
+    """Pola jedno pod drugim na pierwszej stronie."""
+    d = fitz.open()
+    for _ in range(pages):
+        d.new_page(width=400, height=500)
+    xs = [obj(d, f"<</Type/Annot/Subtype/Widget/F 4/Rect[20 {400 - 30 * i} 120 {420 - 30 * i}]{e}>>") for i, e in enumerate(entries)]
+    refs = " ".join(f"{x} 0 R" for x in xs)
+    d.xref_set_key(d[0].xref, "Annots", f"[{refs}]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{refs}]/DA(/Helv 0 Tf 0 g){font}>>")
+    return saved(d, path)
+
+
+def test_one_widget_on_two_pages_stays_one(tmp_path, opened):
+    path = widgets(tmp_path / "a.pdf", "/FT/Tx/T(a)/V(x)", pages=2)
+    d = fitz.open(path)
+    d.xref_set_key(d[1].xref, "Annots", d.xref_get_key(d[0].xref, "Annots")[1])
+    d.saveIncr()
+    d.close()
+    out = built([(0, 0), (0, 1)], opened(path))
+    assert names(out) == [["a"], ["a"]] and len({w.xref for p in out for w in p.widgets()}) == 1
+    out = built([(0, 0), (0, 1), (0, 0)], opened(path))                 # druga kopia strony – osobne pole
+    assert names(out) == [["a"], ["a"], ["a [2]"]]
+
+
+def test_empty_name_is_no_name(tmp_path, opened):
+    """Kółka grupy z pustym T() zostają jedną grupą."""
+    d = fitz.open()
+    d.new_page(width=400, height=500)
+    radio = obj(d, "<</FT/Btn/Ff 49152/T(plec)/V/K>>")
+    xs = [obj(d, f"<</Type/Annot/Subtype/Widget/Parent {radio} 0 R/T()/AS/{s}/Rect[{20 + 30 * i} 400 {40 + 30 * i} 420]/F 4>>")
+          for i, s in enumerate(("K", "Off"))]
+    refs = " ".join(f"{x} 0 R" for x in xs)
+    d.xref_set_key(radio, "Kids", f"[{refs}]")
+    d.xref_set_key(d[0].xref, "Annots", f"[{refs}]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{radio} 0 R]>>")
+    out = built([(0, 0)], opened(saved(d, tmp_path / "a.pdf")))
+    assert names(out) == [["plec", "plec"]]
+    assert all(out.xref_get_key(w.xref, "T")[0] == "null" for w in out[0].widgets())
+
+
+def test_same_name_in_one_file(tmp_path, opened):
+    """Osobne obiekty o tej samej nazwie to dla czytnika jedno pole – chyba że mają różne wartości albo rodzaje."""
+    s = opened(widgets(tmp_path / "a.pdf", "/FT/Tx/T(imie)/V(Jan)", "/FT/Tx/T(imie)/V(Jan)", "/FT/Tx/T(imie)/V(Ewa)", "/FT/Btn/T(imie)",
+                       "/FT/Tx/T(imie)/V(Jan)"))
+    assert names(built([(0, 0)], s)) == [["imie", "imie", "imie [2]", "imie [3]", "imie"]]
+    t = opened(widgets(tmp_path / "b.pdf", "/FT/Tx/T(imie)/V(Jan)", "/FT/Tx/T(imie)/V(Jan)"))
+    t.sid = 1
+    assert names(built([(0, 0), (1, 0)], s, t))[1] == ["imie [4]", "imie [4]"]
+
+
+def test_branch_number_is_shared(tmp_path, opened):
+    s = opened(widgets(tmp_path / "a.pdf", "/FT/Tx/T(a)"))
+    path = nested(tmp_path / "b.pdf", 2)
+    d = fitz.open(path)
+    d.xref_set_key(next(x for x in range(1, d.xref_length()) if d.xref_get_key(x, "T")[1] == "gora"), "T", "(a)")
+    d.saveIncr()
+    d.close()
+    t = opened(path)
+    t.sid = 1
+    assert names(built([(0, 0), (1, 0), (1, 1)], s, t)) == [["a"], ["a [2].strona0.wpis"], ["a [2].strona1.wpis"]]
+
+
+def test_names_outside_utf8(tmp_path, opened):
+    """Nazwy czcionek (Shift-JIS) i pól, które nie są poprawnym tekstem."""
+    def font(kind):
+        return f"/DR<</Font<</#82l#82r <</Type/Font/Subtype/Type1/BaseFont/{kind}>>>>>>"
+    s = opened(widgets(tmp_path / "a.pdf", "/FT/Tx/T(jeden)/DA(/#82l#82r 10 Tf 0 g)", font=font("Courier")))
+    t = opened(widgets(tmp_path / "b.pdf", "/FT/Tx/T(dwa)/DA(/#82l#82r 10 Tf 0 g)", "/FT/Tx/T<FEFFD800>/DA(/Helv 10 Tf 0 g)",
+                       font=font("Helvetica")))
+    t.sid = 1
+    out = built([(0, 0), (1, 0)], s, t)
+    assert [len(n) for n in names(out)] == [1, 2] and names(out)[1][0] == "dwa"
+    fonts = out.xref_get_key(out.pdf_catalog(), "AcroForm/DR/Font")[1]
+    assert fonts.count("/#82l#82r") == 2 and "/#82l#82r_2" in fonts
+    assert [out.xref_get_key(w.xref, "DA")[1].split()[0] for w in out[1].widgets()][0] == "/#82l#82r_2"
+
+
+def test_looping_actions(tmp_path, opened):
+    """Czynność wskazująca kilka razy samą siebie nie zatrzymuje zapisu."""
+    d = fitz.open()
+    d.new_page(width=400, height=500)
+    a = obj(d, "<</S/JavaScript/JS(a)>>")
+    d.xref_set_key(a, "Next", f"[{a} 0 R {a} 0 R {a} 0 R]")
+    chain = [obj(d, "<</S/JavaScript/JS(b)>>") for _ in range(6)]
+    for x, y in zip(chain, chain[1:]):
+        d.xref_set_key(x, "Next", "[" + f"{y} 0 R " * 20 + "]")
+    xs = [obj(d, f"<</Type/Annot/Subtype/Widget/FT/Btn/T(p{i})/Rect[20 {400 - 30 * i} 40 {420 - 30 * i}]/F 4/A {n} 0 R>>")
+          for i, n in enumerate((a, chain[0]))]
+    refs = " ".join(f"{x} 0 R" for x in xs)
+    d.xref_set_key(d[0].xref, "Annots", f"[{refs}]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{refs}]>>")
+    out = built([(0, 0)], opened(saved(d, tmp_path / "a.pdf")))
+    assert names(out) == [["p0", "p1"]] and len(dump(out)) < 100000
+
+
+def test_more_fields_than_listed(tmp_path, opened, monkeypatch):
+    from spinacz.edit import annots
+    monkeypatch.setattr(annots, "MAX_LISTED", 5)
+    s = opened(widgets(tmp_path / "a.pdf", *[f"/FT/Tx/T(p{i})" for i in range(12)]))
+    assert len(annots.read(s.doc, 0)) == 5 and len(names(built([(0, 0)], s))[0]) == 12

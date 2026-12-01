@@ -157,7 +157,7 @@ class SignDialog(QDialog):
         title.setObjectName("DialogTitle")
         title.setWordWrap(True)
         lay.addWidget(title)
-        sub = QLabel(tr("Podpis pokazuje, kto podpisał plik, i czy ktoś go potem zmienił."))
+        sub = QLabel(tr("Podpis pokazuje, kto podpisał plik i czy ktoś go potem zmienił."))
         sub.setObjectName("Muted")
         sub.setWordWrap(True)
         lay.addWidget(sub)

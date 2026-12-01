@@ -217,10 +217,12 @@ class NoteBox(QWidget):
                     self._edit({"target": target}, "target")
             return
         values = {}
-        if self.text.isVisibleTo(self) and not self.text.isReadOnly() and self.text.toPlainText()[:nt.MAX_TEXT] != n.text:
-            values["text"] = self.text.toPlainText()[:nt.MAX_TEXT]
+        if self.text.isVisibleTo(self) and not self.text.isReadOnly() and self.text.document().isModified():
+            text = nt.plain(self.text.document())[:max(nt.MAX_TEXT, len(n.text))]
+            if text != n.text:
+                values["text"] = text
         author = self.author.text().strip()
-        if not self.author.isReadOnly() and author != n.author:
+        if not self.author.isReadOnly() and self.author.isModified() and author != n.author:
             values["author"] = author
             self.authored.emit(author)
         if values:
@@ -285,12 +287,13 @@ class NoteBox(QWidget):
         self.text.setReadOnly(locked)
         self.author.setReadOnly(locked)
         wanted = n.author if n is not None else author
-        if not (same and self.author.hasFocus()) and self.author.text() != wanted:
+        if n is not None and not same or not self.author.hasFocus() and self.author.text() != wanted:
+            self.author.setMaxLength(max(100, len(wanted)))
             self.author.setText(wanted)
         for w in (self.author, self.author_label):
             w.setVisible(n is None or own or bool(n.author))
-        if n is not None and not (same and self.text.hasFocus()) and self.text.toPlainText() != n.text:
-            self.text.setPlainText(n.text)
+        if n is not None and (not same or not self.text.hasFocus() and nt.plain(self.text.document()) != n.text):
+            self.text.setPlainText(n.text)                  # od tej chwili „niezmieniony”
         note = ""
         if n is not None:
             note = nt.date_text(n.date)

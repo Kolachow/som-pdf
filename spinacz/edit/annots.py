@@ -16,8 +16,8 @@ from .resources import get, keys, present
 LINK, MARK, NOTE, FIELD, OTHER = "link", "mark", "note", "field", "other"
 MARKS = ("Highlight", "Underline", "StrikeOut", "Squiggly")
 TEXT, CHECK, RADIO, CHOICE, PUSH, SIGN = "text", "check", "radio", "choice", "push", "sign"     # rodzaje pól
-TARGET = "SoMTo"                                            # cel odnośnika: [numer pliku, strona] – rozwiązuje go pdfcore
-MAX_ANNOTS = 5000
+TARGET = "SoMTo"                                            # cel odnośnika: [numer pliku, strona, uid] – rozwiązuje go pdfcore
+MAX_LISTED = 5000                                           # ile adnotacji strony pokazuje edytor
 MAX_KIDS = 2000
 MAX_DEPTH = 32
 INHERITED = ("FT", "Ff", "V", "DV", "DA", "Q", "MaxLen", "Opt", "TU", "TM", "I", "TI", "DS", "AA")
@@ -72,7 +72,7 @@ class Item(NamedTuple):
     author: str = ""
     date: str = ""
     color: str = ""
-    target: str = ""                                        # odnośnik: "uri:…", "page:n", "to:plik:n", "other:…"
+    target: str = ""                                        # odnośnik: "uri:…", "page:n", "to:plik:n:uid", "other:…"
     locked: bool = False
     field: "Field | None" = None
 
@@ -122,9 +122,10 @@ def _numbers(obj) -> "tuple[float, ...]":
 
 def _text(obj) -> str:
     try:
-        return mupdf.pdf_to_text_string(obj) if obj is not None and mupdf.pdf_is_string(obj) else ""
+        text = mupdf.pdf_to_text_string(obj) if obj is not None and mupdf.pdf_is_string(obj) else ""
     except Exception:                                       # błędny zapis
         return ""
+    return text.encode("utf-8", "replace").decode("utf-8")  # bez połówek znaków UTF-16
 
 
 def _lines(obj) -> str:
@@ -158,20 +159,21 @@ def _annots(doc: fitz.Document, pno: int) -> list:
     arr = get(mupdf.pdf_lookup_page_obj(_pdf(doc), pno), "Annots")
     if arr is None or not mupdf.pdf_is_array(arr):
         return []
-    return [mupdf.pdf_array_get(arr, i) for i in range(min(MAX_ANNOTS, mupdf.pdf_array_len(arr)))]
+    return [mupdf.pdf_array_get(arr, i) for i in range(mupdf.pdf_array_len(arr))]
 
 
 def fingerprint(doc: fitz.Document, pno: int) -> str:
+    """Bez numerów obiektów: po nieudanej zmianie w programie i w procesie rysującym bywają różne."""
     h = hashlib.sha256()
     for ref in _annots(doc, pno):
-        h.update(repr((mupdf.pdf_to_num(ref), _name(get(ref, "Subtype")), _rect(ref))).encode())
+        h.update(repr((_name(get(ref, "Subtype")), _rect(ref), _text(get(ref, "T")), _text(get(ref, "NM")))).encode("utf-8", "replace"))
     return h.hexdigest()[:32]
 
 
 def read(doc: fitz.Document, pno: int) -> "tuple[Item, ...]":
     """Adnotacje strony, z którymi da się coś zrobić. Wywołujący trzyma FITZ_LOCK."""
     out = []
-    for i, ref in enumerate(_annots(doc, pno)):
+    for i, ref in enumerate(_annots(doc, pno)[:MAX_LISTED]):
         try:
             item = _item(doc, i, ref)
         except Exception:                                   # uszkodzona adnotacja zostaje taka, jaka jest
@@ -207,9 +209,9 @@ def _item(doc, i: int, ref) -> "Item | None":
 
 
 def _target(doc, ref) -> str:
-    mine = _numbers(get(ref, TARGET))
-    if len(mine) == 2:
-        return f"to:{int(mine[0])}:{int(mine[1])}"
+    mine = own_target(ref)
+    if mine is not None:
+        return "to:%d:%d" % mine[:2] + (f":{mine[2]}" if mine[2] else "")
     action = get(ref, "A")
     kind = _name(get(action, "S")) if action is not None else ""
     if kind == "URI":
@@ -223,12 +225,10 @@ def _target(doc, ref) -> str:
     return "other:" + kind
 
 
-def page_target(doc, xref: int) -> "tuple[int, int] | None":
-    """(numer pliku, strona) odnośnika do strony wybranej w edytorze."""
-    if not xref or doc.xref_get_key(xref, TARGET)[0] != "array":
-        return None
-    n = [int(v) for v in doc.xref_get_key(xref, TARGET)[1].strip("[] ").split()]
-    return (n[0], n[1]) if len(n) == 2 else None
+def own_target(ref) -> "tuple[int, int, int] | None":
+    """(numer pliku, strona, uid w układzie) odnośnika do strony wybranej w edytorze."""
+    n = _numbers(get(ref, TARGET))
+    return (int(n[0]), int(n[1]), int(n[2]) if len(n) > 2 else 0) if len(n) in (2, 3) else None
 
 
 def _dest_page(doc, dest) -> int:
@@ -250,26 +250,36 @@ def _num(obj) -> int:
     return mupdf.pdf_to_num(obj) if obj is not None else 0
 
 
-def _terminal(ref) -> "_Node | None":
-    """Pole, do którego należy to miejsce: samo albo jego rodzic z listą miejsc."""
-    top = ref
-    if get(ref, "T") is None:
-        up = get(ref, "Parent")
-        if up is None or not mupdf.pdf_is_dict(up):
-            return None
-        top = up
-    chain, obj, seen = [], top, set()
-    while obj is not None and mupdf.pdf_is_dict(obj) and len(chain) < MAX_DEPTH and _num(obj) not in seen:
+def _chain(ref) -> list:
+    """Pole i jego rodzice: od miejsca na stronie w górę."""
+    out, seen, obj = [], set(), ref
+    while obj is not None and mupdf.pdf_is_dict(obj) and len(out) < MAX_DEPTH and _num(obj) not in seen:
         if _num(obj):
             seen.add(_num(obj))
-        chain.append(obj)
+        out.append(obj)
         obj = get(obj, "Parent")
-    kids = get(top, "Kids")
+    return out
+
+
+def _top(ref):
+    """Pole, do którego należy to miejsce: samo albo jego rodzic (pusta nazwa to brak nazwy)."""
+    if get(ref, "T") is not None and (_text(get(ref, "T")) or get(ref, "Parent") is None):
+        return ref
+    up = get(ref, "Parent")
+    return up if up is not None and mupdf.pdf_is_dict(up) else None
+
+
+def _terminal(ref) -> "_Node | None":
+    """Pole, do którego należy to miejsce, razem z listą jego miejsc."""
+    top = _top(ref)
+    if top is None:
+        return None
+    chain, kids = _chain(top), get(top, "Kids")
     if top is ref or kids is None or not mupdf.pdf_is_array(kids):
         return _Node(top, [ref], chain)
     found = [mupdf.pdf_array_get(kids, k) for k in range(min(MAX_KIDS, mupdf.pdf_array_len(kids)))]
     found = [k for k in found if mupdf.pdf_is_dict(k)]
-    if not any(_num(k) == _num(ref) for k in found):        # niespójny plik
+    if not _num(ref) or not any(_num(k) == _num(ref) for k in found):       # niespójny plik
         return None
     return _Node(top, found, chain)
 
@@ -321,6 +331,30 @@ def _value_text(v) -> str:
 
 
 def _field(doc, ref) -> "Field | None":
+    """Pole miejsca na stronie. Odczyt jest wspólny dla wszystkich jego miejsc: pola nigdy nie zmieniamy w pliku na miejscu."""
+    known = doc.__dict__.setdefault("_som_read", {})        # numer pola → (numer miejsca: które to miejsce; pole)
+    top = _top(ref)
+    num, at = _num(top), _num(ref)
+    if not num or not at:                                   # pole zapisane wprost na liście strony
+        return _read_field(doc, ref)
+    if num not in known:
+        if len(known) > 20000:
+            known.clear()
+        kids, listed = get(top, "Kids"), [ref]
+        if num != at and kids is not None and mupdf.pdf_is_array(kids):
+            listed = [mupdf.pdf_array_get(kids, k) for k in range(min(MAX_KIDS, mupdf.pdf_array_len(kids)))]
+            listed = [k for k in listed if mupdf.pdf_is_dict(k)]
+        first = next((k for k in listed if _num(k)), None)
+        try:
+            found = _read_field(doc, first) if first is not None else None
+        except Exception:                                   # uszkodzone pole
+            found = None
+        known[num] = {_num(k): i for i, k in reversed(list(enumerate(listed)))}, found
+    places, found = known[num]
+    return found._replace(this=places[at]) if found is not None and at in places else None
+
+
+def _read_field(doc, ref) -> "Field | None":
     node = _terminal(ref)
     if node is None:
         return None
@@ -397,6 +431,7 @@ def apply(doc: fitz.Document, base: int, notes: Notes) -> int:
         out: "list" = list(refs)
         added = []
         swapped: "dict[int, object]" = {}                   # numer dawnego miejsca pola → nowe
+        direct: "dict[int, object]" = {}                    # … miejsca bez numeru: kolejność na liście → nowe
         for c in notes.changes:
             if c.action == "add":
                 added.append(_made(doc, pdf, mupdf.pdf_new_dict(pdf, 8), c))
@@ -405,7 +440,10 @@ def apply(doc: fitz.Document, base: int, notes: Notes) -> int:
             elif c.action == "delete":
                 gone.add(c.index)
             elif c.action == "value":
-                swapped.update(_valued(doc, pdf, refs[c.index], c))
+                made = _valued(doc, pdf, refs[c.index], c)
+                if 0 in made:
+                    direct[c.index] = made.pop(0)
+                swapped.update(made)
             else:
                 copy = mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(refs[c.index]))
                 out[c.index] = _made(doc, pdf, copy, c)
@@ -415,7 +453,7 @@ def apply(doc: fitz.Document, base: int, notes: Notes) -> int:
             if i in gone or any(_num(get(ref, k)) in numbers for k in ("IRT", "Parent")
                                 if get(ref, k) is not None and _name(get(ref, "Subtype")) != "Widget"):
                 continue                                    # z komentarzem znika jego okienko i odpowiedzi
-            mupdf.pdf_array_push(arr, swapped.get(_num(ref), ref) if out[i] is refs[i] else ref)
+            mupdf.pdf_array_push(arr, direct.get(i, swapped.get(_num(ref), ref)) if out[i] is refs[i] else ref)
         for ref in added:
             mupdf.pdf_array_push(arr, ref)
         mupdf.pdf_dict_puts(obj, "Annots", mupdf.pdf_add_object(pdf, arr))
@@ -493,7 +531,7 @@ def _valued(doc, pdf, ref, c: Change) -> "dict[int, object]":
             obj = mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(old))
             mupdf.pdf_dict_puts(obj, "Parent", top_ref)
             mupdf.pdf_dict_dels(obj, "P")
-            for k in ("V", "T", "RV") if get(old, "T") is None else ("V", "RV"):
+            for k in ("V", "T", "RV"):
                 mupdf.pdf_dict_dels(obj, k)
             new = None
         look = c.looks[i] if i < len(c.looks) else None
@@ -507,7 +545,7 @@ def _valued(doc, pdf, ref, c: Change) -> "dict[int, object]":
                 mupdf.pdf_dict_puts(ap, "N", n)
                 mupdf.pdf_dict_puts(obj, "AP", ap)
                 state = c.value if c.value == "Yes" else "Off"
-            mupdf.pdf_dict_puts(obj, "AS", mupdf.pdf_new_name(state))
+            mupdf.pdf_dict_puts(obj, "AS", name_obj(pdf, state))
         elif look is not None:
             ap = mupdf.pdf_new_dict(pdf, 1)
             mupdf.pdf_dict_puts(ap, "N", _form(doc, pdf, look))
@@ -521,6 +559,16 @@ def _valued(doc, pdf, ref, c: Change) -> "dict[int, object]":
     if key[0]:
         known[key] = made
     return {old: mupdf.pdf_new_indirect(pdf, new, 0) for old, new in made}
+
+
+def name_obj(pdf, name: str):
+    """Nazwa PDF, także taka, która nie jest poprawnym UTF-8."""
+    return _parse("/" + _escaped(name), pdf)
+
+
+def put(pdf, d, name: str, value) -> None:
+    """Wpis słownika o nazwie z pliku."""
+    mupdf.pdf_dict_put(d, name_obj(pdf, name), value)
 
 
 def _escaped(name: str) -> str:

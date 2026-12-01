@@ -271,11 +271,15 @@ class _Store:
 
     def __iter__(self) -> "Iterable":
         c, ctx = crypt32(), None
-        while self.handle:
-            ctx = c.CertEnumCertificatesInStore(self.handle, ctx)
-            if not ctx:
-                return
-            yield ctx                                       # ważny do następnego obrotu
+        try:
+            while self.handle:
+                ctx = c.CertEnumCertificatesInStore(self.handle, ctx)
+                if not ctx:
+                    return
+                yield ctx                                   # ważny do następnego obrotu
+        finally:
+            if ctx:                                         # przerwane wcześniej
+                c.CertFreeCertificateContext(ctx)
 
     def __exit__(self, *_exc) -> None:
         if self.handle:

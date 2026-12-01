@@ -168,6 +168,7 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   węzły: `nodes.py`, czcionki zastępcze: `fallback.py`), odnośniki, komentarze i pola (`notes.py`, `notes_view.py`; zmiany
   w pliku: `spinacz/edit/annots.py`), cofanie (`session.py`), znak wodny, podpis.
 - `spinacz/forms.py` – przenoszenie pól formularzy do nowego dokumentu: wszystkie pola raz, bez treści innych stron.
+- `spinacz/links.py` – przenoszenie odnośników: miejsce, wygląd i adres bez zmian, cele przeliczone na strony nowego dokumentu.
 - `spinacz/esign/` – podpis cyfrowy przez CryptoAPI Windows: certyfikaty i CMS (`cms.py`), dopisanie podpisu do pliku
   (`pdf.py`), znak (`mark.py`), okno (`dialog.py`). Magazyn certyfikatów jest tylko czytany.
 - `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI

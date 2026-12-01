@@ -389,8 +389,9 @@ class NotesLayer(QObject):
             box.setPlainText(n.value)
             box.selectAll()
         elif f.type == A.TEXT:
-            box = QLineEdit(n.value.replace("\n", " "))
-            box.setMaxLength(f.max_len or nt.MAX_TEXT)
+            box = QLineEdit()
+            box.setMaxLength(max(f.max_len or nt.MAX_TEXT, len(n.value)))
+            box.setText(n.value.replace("\n", " "))
             box.setAlignment({1: Qt.AlignHCenter, 2: Qt.AlignRight}.get(f.align, Qt.AlignLeft) | Qt.AlignVCenter)
             box.selectAll()
         elif f.flags & A.COMBO:
@@ -419,6 +420,7 @@ class NotesLayer(QObject):
         if isinstance(box, QFrame) and not isinstance(box, QComboBox):
             box.setFrameShape(QFrame.Box)
         self._entry, self._entry_note = box, n
+        self._entry_was = self._entered()                   # kontrolka nie odda każdej wartości dokładnie
         box.installEventFilter(self)
         if isinstance(box, QComboBox) and box.isEditable():
             box.lineEdit().installEventFilter(self)
@@ -457,11 +459,12 @@ class NotesLayer(QObject):
         if isinstance(box, QLineEdit):
             return box.text()
         if isinstance(box, QPlainTextEdit):
-            text = box.toPlainText()[:f.max_len or nt.MAX_TEXT]
-            return text
+            return nt.plain(box.document())[:max(f.max_len or nt.MAX_TEXT, len(self._entry_note.value))]
         if isinstance(box, QComboBox):
             if box.isEditable():
                 text = box.currentText()
+                if box.currentIndex() >= 0 and box.itemText(box.currentIndex()) == text:
+                    return box.currentData()
                 return next((v for v, t in f.options if t == text), text)
             return box.currentData() if box.currentIndex() >= 0 else self._entry_note.value
         return "\n".join(box.item(k).data(Qt.UserRole) for k in range(box.count()) if box.item(k).isSelected())
@@ -472,6 +475,8 @@ class NotesLayer(QObject):
         if box is None:
             return
         value = self._entered() if keep else n.value
+        if value == self._entry_was:                        # nic nie wpisano
+            value = n.value
         self._entry = self._entry_note = None
         box.removeEventFilter(self)
         focused = box.isAncestorOf(box.window().focusWidget() or box.window()) or box.hasFocus()

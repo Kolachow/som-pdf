@@ -621,14 +621,18 @@ class EditorDialog(QDialog):
         """Numer strony nowego dokumentu, do której prowadzi odnośnik."""
         kind, _, rest = target.partition(":")
         try:
-            place = (self.item.sid, int(rest)) if kind == "page" else tuple(map(int, rest.split(":"))) if kind == "to" else None
+            place = (self.item.sid, int(rest)) if kind == "page" else tuple(map(int, rest.split(":"))) if kind == "to" else ()
         except ValueError:
             return None
-        return next((i + 1 for i, it in enumerate(self.items) if (it.sid, self.ws.source(it.sid).origin(it.page)) == place), None)
+        if len(place) == 3:
+            for i, it in enumerate(self.items):
+                if it.uid == place[2] and it.sid == place[0]:
+                    return i + 1
+        return next((i + 1 for i, it in enumerate(self.items) if (it.sid, self.ws.source(it.sid).origin(it.page)) == place[:2]), None)
 
     def _target_of(self, number: int) -> str:
         it = self.items[min(max(number, 1), len(self.items)) - 1]
-        return f"to:{it.sid}:{self.ws.source(it.sid).origin(it.page)}"
+        return f"to:{it.sid}:{self.ws.source(it.sid).origin(it.page)}:{it.uid}"
 
     def _show_note(self) -> None:
         tool, n = self.view.tool, self.layer.selected()

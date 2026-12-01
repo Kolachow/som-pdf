@@ -411,9 +411,21 @@ def strip(doc: fitz.Document, base: int) -> int:
     return append_page(doc, base, change)
 
 
+def _transform(doc: fitz.Document, pno: int):
+    """Bez wczytywania strony – wczytując ją, MuPDF dopisuje wygląd niektórym adnotacjom."""
+    box, ctm = mupdf.FzRect(), mupdf.FzMatrix()
+    mupdf.pdf_page_obj_transform(mupdf.pdf_lookup_page_obj(_pdf(doc), pno), box, ctm)
+    return box, fitz.Matrix(ctm)
+
+
+def page_size(doc: fitz.Document, pno: int) -> "tuple[float, float]":
+    """Wymiary strony na ekranie (punkty)."""
+    box, ctm = _transform(doc, pno)
+    r = fitz.Rect(box.x0, box.y0, box.x1, box.y1) * ctm
+    return r.width, r.height
+
+
 def page_matrix(doc: fitz.Document, pno: int) -> "tuple[float, ...]":
     """Układ strony na ekranie (punkty, y w dół, po obrocie strony) → układ treści PDF."""
-    page = mupdf.pdf_load_page(_pdf(doc), pno)
-    box, ctm = mupdf.FzRect(), mupdf.FzMatrix()
-    mupdf.pdf_page_transform(page, box, ctm)
-    return tuple(~fitz.Matrix(ctm))
+    _, ctm = _transform(doc, pno)
+    return tuple(~ctm)

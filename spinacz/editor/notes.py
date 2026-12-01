@@ -3,6 +3,7 @@ zmiany (edit.annots). Położenie – układ strony na ekranie, tak jak w object
 from __future__ import annotations
 
 import datetime
+import functools
 import itertools
 import math
 import re
@@ -285,6 +286,11 @@ def sticky(x: float, y: float, color: str, author: str = "") -> Note:
 
 # ---- zmiany -----------------------------------------------------------------------------------
 
+def plain(document) -> str:
+    """Tekst pola wielowierszowego (toPlainText zamienia twarde spacje na zwykłe)."""
+    return document.toRawText().replace("\u2029", "\n").replace("\u2028", "\n")
+
+
 def _pdf_text(s: str) -> str:
     return fitz.get_pdf_str(s.replace("\n", "\r"))
 
@@ -313,8 +319,8 @@ def target_entries(target: str) -> "tuple[tuple[str, str], ...]":
     if target.startswith("uri:"):
         return ("A", f"<</S/URI/URI{_ascii(target[4:])}>>"), ("Dest", "null"), (A.TARGET, "null")
     if target.startswith("to:"):                            # strona nowego dokumentu: numer zna dopiero zapis
-        _, sid, page = target.split(":")
-        return ("A", "null"), ("Dest", "[0/Fit]"), (A.TARGET, f"[{int(sid)} {int(page)}]")
+        numbers = " ".join(str(int(v)) for v in target.split(":")[1:])
+        return ("A", "null"), ("Dest", "[0/Fit]"), (A.TARGET, f"[{numbers}]")
     return ()
 
 
@@ -441,6 +447,11 @@ def field_size(f: A.Field, value: str, w: float, h: float) -> float:
 
 def field_looks(f: A.Field, value: str) -> "tuple[A.Look | None, ...]":
     """Wygląd każdego miejsca pola z tą wartością (kratka bez własnego wyglądu dostaje zwykły znak)."""
+    return _field_looks(f._replace(this=0), value)          # pole na wielu stronach: raz dla wszystkich
+
+
+@functools.lru_cache(maxsize=32)
+def _field_looks(f: A.Field, value: str) -> "tuple[A.Look | None, ...]":
     if f.type in (A.CHECK, A.RADIO):
         return tuple(None if w.on else _tick(w, f) for w in f.widgets)
     return tuple(_text_look(f, value, w) for w in f.widgets)

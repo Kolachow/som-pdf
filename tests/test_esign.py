@@ -209,6 +209,47 @@ def test_mark_stands_upright_in_the_corner(tmp_path, rsa, look, rotation, corner
     d.close()
 
 
+def test_mark_on_page_with_user_unit(tmp_path, rsa, look):
+    path = make(tmp_path / "a.pdf")
+    d = fitz.open(path)
+    d.xref_set_key(d[0].xref, "UserUnit", "2")
+    d.saveIncr()
+    d.close()
+    sign(path, rsa, mark=pdf.Mark(look))
+    (x0, y0, x1, y1), page, _text = _blue(path)
+    assert abs(x1 - x0 - mark.SIZE[0]) < 2 and abs(y1 - y0 - mark.SIZE[1]) < 2 and abs(page.width - pdf.MARGIN - x1) < 2
+    assert len(signatures(path)) == 1
+
+
+def test_signing_leaves_other_annotations(tmp_path, rsa, look):
+    """Adnotacja wpisana wprost w /Annots, bez wyglądu: wczytanie strony dopisałoby jej wygląd wskazujący obcy obiekt."""
+    path = make(tmp_path / "a.pdf")
+    entry = "<</Type/Annot/Subtype/Highlight/Rect[20 100 120 120]/QuadPoints[20 120 120 120 20 100 120 100]/C[1 1 0]/F 4>>"
+    d = fitz.open(path)
+    d.xref_set_key(d[0].xref, "Annots", f"[{entry}]")
+    d.saveIncr()
+    d.close()
+    size = os.path.getsize(path)
+    sign(path, rsa, mark=pdf.Mark(look))
+    assert entry.encode() in open(path, "rb").read()[size:]
+
+
+def test_shared_list_of_annotations(tmp_path, rsa, look):
+    path = make(tmp_path / "a.pdf", 2)
+    d = fitz.open(path)
+    x = d.get_new_xref()
+    d.update_object(x, "[<</Type/Annot/Subtype/Link/Rect[10 10 20 20]>>]")
+    for i in range(2):
+        d.xref_set_key(d[i].xref, "Annots", f"{x} 0 R")
+    d.saveIncr()
+    d.close()
+    sign(path, rsa, mark=pdf.Mark(look))
+    d = fitz.open(path)
+    assert [len(list(p.widgets())) for p in d] == [1, 0]
+    d.close()
+    assert len(signatures(path)) == 1
+
+
 def test_marks_do_not_cover_each_other(tmp_path, rsa, look):
     path = make(tmp_path / "a.pdf")
     for _ in range(3):
@@ -448,6 +489,26 @@ def test_real_store_is_only_read():
     """Prawdziwy magazyn: lista się czyta i nic się w nim nie zmienia."""
     a = cms.certificates()
     assert [c.thumb for c in cms.certificates()] == [c.thumb for c in a]
+
+
+def test_certificate_found_is_released(rsa, monkeypatch):
+    """Przerwane przeglądanie magazynu zwalnia bieżący certyfikat (magazyn tylko w pamięci)."""
+    c = cms.crypt32()
+    c.CertAddCertificateLinkToStore.argtypes = [ctypes.c_void_p, cms._PContext, wintypes.DWORD, ctypes.c_void_p]
+    handle = c.CertOpenStore(2, 0, None, 0x2000, None)                  # CERT_STORE_PROV_MEMORY
+    assert c.CertAddCertificateLinkToStore(handle, rsa.ctx, 4, None)
+
+    class Memory(cms._Store):
+        def __enter__(self):
+            self.handle = handle
+            return self
+
+        def __exit__(self, *_exc):
+            pass
+    monkeypatch.setattr(cms, "_Store", Memory)
+    with cms.Signer.of(rsa.cert):
+        pass
+    assert c.CertCloseStore(handle, 2)                                  # CERT_CLOSE_STORE_CHECK_FLAG
 
 
 def test_missing_certificate(rsa):

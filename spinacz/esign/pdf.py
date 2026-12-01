@@ -12,7 +12,7 @@ from pymupdf import mupdf
 
 from ..edit import annots as A
 from ..edit.dom import apply
-from ..edit.overlay import _parse, page_matrix
+from ..edit.overlay import _parse, page_matrix, page_size
 from ..edit.resources import get
 from ..pdfcore import FITZ_LOCK
 from . import cms
@@ -61,7 +61,7 @@ def free_fields(doc: fitz.Document, pno: int) -> "list[FreeField]":
 def _free(doc, pno: int) -> list:
     out = []
     for ref in A._annots(doc, pno):
-        if A._name(get(ref, "Subtype")) == "Widget":
+        if A._name(get(ref, "Subtype")) == "Widget" and any(A._name(get(o, "FT")) == "Sig" for o in A._chain(ref)):
             node = A._terminal(ref)
             if node is not None and A._name(A._inherited(node, "FT")) == "Sig" and A._inherited(node, "V") is None and \
                     not A._int(A._inherited(node, "Ff")) & A.READ_ONLY:
@@ -145,28 +145,34 @@ def _lock(pdf, field, value, root) -> None:
 
 def _appearance(doc, pdf, look: A.Look, matrix):
     ap = mupdf.pdf_new_dict(pdf, 1)
-    mupdf.pdf_dict_puts(ap, "N", A._form(doc, pdf, look._replace(matrix=tuple(round(v) for v in matrix[:4]) + (0.0, 0.0))))
+    mupdf.pdf_dict_puts(ap, "N", A._form(doc, pdf, look._replace(matrix=matrix[:4] + (0.0, 0.0))))
     return ap
 
 
 def _mark_rect(doc, pno: int, mark: Mark) -> "tuple[tuple[float, float, float, float], tuple[float, ...]]":
     """(prostokąt w układzie strony PDF, macierz wyglądu): znak stoi prosto i nie zasłania wcześniejszych podpisów."""
-    page, m = doc[pno].rect, page_matrix(doc, pno)
+    (width, height), m = page_size(doc, pno), page_matrix(doc, pno)
     _, _, w, h = mark.look.box
-    k = min(1.0, max(0.1, (page.width - 2 * MARGIN) / w), max(0.1, (page.height - 2 * MARGIN) / h))
+    k = min(1.0, max(0.1, (width - 2 * MARGIN) / w), max(0.1, (height - 2 * MARGIN) / h))
     w, h = w * k, h * k
-    x = MARGIN if mark.corner in (TL, BL) else page.width - MARGIN - w
-    y = MARGIN if mark.corner in (TL, TR) else page.height - MARGIN - h
+    x = MARGIN if mark.corner in (TL, BL) else width - MARGIN - w
+    y = MARGIN if mark.corner in (TL, TR) else height - MARGIN - h
     step = (h + GAP) * (1 if mark.corner in (TL, TR) else -1)
     others = [fitz.Rect(A._rect(r)) for r in A._annots(doc, pno) if A._name(get(r, "Subtype")) == "Widget"
               and A._name(get(r, "FT")) == "Sig"]
     for _ in range(20):
         pts = [apply(m, *p) for p in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
         raw = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
-        if not any(fitz.Rect(raw).intersects(o) for o in others if not o.is_empty) or not 0 <= y + step <= page.height - h:
+        if not any(fitz.Rect(raw).intersects(o) for o in others if not o.is_empty) or not 0 <= y + step <= height - h:
             break
         y += step
-    return raw, (m[0], m[1], -m[2], -m[3])
+    return raw, tuple(float((v > 1e-6) - (v < -1e-6)) for v in (m[0], m[1], -m[2], -m[3]))     # obrót o wielokrotność 90°
+
+
+def _shared(pdf, count: int, pno: int, arr) -> bool:
+    """Czy listę adnotacji strony ma też inna strona (pole podpisu byłoby na obu)."""
+    num = A._num(arr)
+    return bool(num) and any(i != pno and A._num(get(mupdf.pdf_lookup_page_obj(pdf, i), "Annots")) == num for i in range(count))
 
 
 def _add(doc: fitz.Document, room: int, name: str, mark: "Mark | None", reason: str, when: datetime.datetime) -> None:
@@ -209,6 +215,9 @@ def _add(doc: fitz.Document, room: int, name: str, mark: "Mark | None", reason: 
         arr = get(owner, key)
         if arr is None or not mupdf.pdf_is_array(arr):
             mupdf.pdf_dict_puts(owner, key, mupdf.pdf_new_array(pdf, 2))
+            arr = get(owner, key)
+        elif key == "Annots" and _shared(pdf, doc.page_count, pno, arr):
+            mupdf.pdf_dict_puts(owner, key, mupdf.pdf_copy_array(mupdf.pdf_resolve_indirect(arr)))
             arr = get(owner, key)
         mupdf.pdf_array_push(arr, ref)
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import pickle
+import time
 from dataclasses import replace
 
 import pymupdf as fitz
@@ -361,6 +362,111 @@ def test_places_on_rotated_and_cropped_pages(tmp_path, app, rotate, crop):
         assert red(out[0], (x, y, x + w, y + h)) > 50 and red(out[0], (100, 100, 120, 120)) > 50
     finally:
         src.close()
+
+
+def simple(path, *entries):
+    """Strona z podanymi adnotacjami; napis zaczynający się od < – wpisana wprost do /Annots."""
+    d = fitz.open()
+    d.new_page(width=400, height=500)
+    refs = [e if e.startswith("<") else f"{obj(d, '<</Type/Annot' + e + '>>')} 0 R" for e in entries]
+    d.xref_set_key(d[0].xref, "Annots", "[" + " ".join(refs) + "]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{' '.join(r for r in refs if r.endswith('R'))}]/DA(/Helv 0 Tf 0 g)>>")
+    d.save(str(path))
+    d.close()
+    return str(path)
+
+
+def test_state_name_outside_utf8(tmp_path, app):
+    """Kratka ze stanem /M#E4nnlich (zwykła nazwa z Acrobata w językach z ogonkami)."""
+    d = fitz.open()
+    d.new_page(width=400, height=500)
+    on, off = form(d, b"q 1 0 0 rg 2 2 16 16 re f Q"), form(d, b"")
+    x = obj(d, "<</Type/Annot/Subtype/Widget/FT/Btn/T(plec)/V/Off/AS/Off/Rect[60 240 80 260]/F 4"
+               f"/AP<</N<</M#E4nnlich {on} 0 R/Off {off} 0 R>>>>>>")
+    d.xref_set_key(d[0].xref, "Annots", f"[{x} 0 R]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{x} 0 R]>>")
+    d.save(str(tmp_path / "a.pdf"))
+    d.close()
+    s = open_source(str(tmp_path / "a.pdf"), 0)
+    n = notes(s)[0]
+    out = built(s, version(s, replace(n, value=n.field.widgets[0].on)))
+    assert red(out[0], (60, 240, 80, 260)) > 100
+    [w] = [w.xref for w in out[0].widgets()]
+    assert out.xref_get_key(w, "AS")[1] == out.xref_get_key(w, "V")[1] == "/M\udce4nnlich"
+    s.close()
+
+
+def test_direct_annotations(tmp_path, app):
+    """Adnotacje wpisane wprost w /Annots (bez numeru obiektu): zmiana jednej zostawia pozostałe."""
+    field = "<</Type/Annot/Subtype/Widget/FT/Tx/T(%s)/V(%s)/DA(/Helv 10 Tf 0 g)/Rect[20 %d 120 %d]/F 4/AP<<>>>>"
+    s = open_source(simple(tmp_path / "a.pdf", field % ("p1", "a", 400, 420), field % ("p2", "b", 360, 380),
+                           "<</Type/Annot/Subtype/Link/Rect[20 300 120 320]/A<</S/URI/URI(http://x.pl)>>>>"), 0)
+    first = next(n for n in notes(s).values() if n.kind == A.FIELD and n.field.name == "p1")
+    v = version(s, replace(first, value="nowe"))
+    after = A.read(s.doc, v)
+    assert {n.field.name: n.field.value for n in after if n.field is not None} == {"p1": "nowe", "p2": "b"}
+    assert len(after) == 3 and [n["uri"] for n in s.doc[v].get_links()] == ["http://x.pl"]
+    s.close()
+
+
+def test_long_list_of_annotations_is_kept(tmp_path, app, monkeypatch):
+    monkeypatch.setattr(A, "MAX_LISTED", 10)
+    s = open_source(simple(tmp_path / "a.pdf", *[f"/Subtype/Link/Rect[20 {10 + i} 30 {20 + i}]/A<</S/URI/URI(http://x.pl/{i})>>"
+                                                 for i in range(25)]), 0)
+    assert len(A.read(s.doc, 0)) == 10
+    out = built(s, version(s, nt.sticky(20, 20, "#FFD24D")))
+    assert len(out[0].get_links()) == 25 and len(list(out[0].annots())) == 1
+    s.close()
+
+
+def test_fingerprint_without_object_numbers(tmp_path, app):
+    """Proces rysujący ma inne numery obiektów po zmianie, która w programie się nie udała."""
+    link = "<</Type/Annot/Subtype/Link/Rect[20 300 120 320]>>"
+    path = simple(tmp_path / "a.pdf", "/Subtype/Text/Rect[20 400 40 420]/Contents(x)", link)
+    a, b = fitz.open(path), fitz.open(path)
+    old = int(b.xref_get_key(b[0].xref, "Annots")[1][1:].split()[0])
+    obj(b, "<</Cos 1>>")
+    b.xref_set_key(b[0].xref, "Annots", f"[{obj(b, b.xref_object(old))} 0 R{link}]")
+    assert A.fingerprint(a, 0) == A.fingerprint(b, 0)
+    b.xref_set_key(b[0].xref, "Annots", f"[{link}]")
+    assert A.fingerprint(a, 0) != A.fingerprint(b, 0)
+    a.close()
+    b.close()
+
+
+def repeated(d, pages, per_page):
+    """Jedno pole z miejscami na każdej stronie."""
+    for _ in range(pages):
+        d.new_page(width=300, height=300)
+    up = obj(d, "<</FT/Tx/T(imie)/DA(/Helv 10 Tf 0 g)>>")
+    kids = [obj(d, f"<</Type/Annot/Subtype/Widget/Parent {up} 0 R/Rect[60 100 180 120]/F 4>>") for _ in range(pages * per_page)]
+    for i in range(pages):
+        d.xref_set_key(d[i].xref, "Annots", "[" + " ".join(f"{k} 0 R" for k in kids[i * per_page:(i + 1) * per_page]) + "]")
+    d.xref_set_key(up, "Kids", "[" + " ".join(f"{k} 0 R" for k in kids) + "]")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{up} 0 R]/DA(/Helv 0 Tf 0 g)>>")
+
+
+def test_field_repeated_on_every_page_is_fast(tmp_path, app):
+    d = fitz.open()
+    repeated(d, 200, 1)
+    d.save(str(tmp_path / "a.pdf"))
+    d.close()
+    s = open_source(str(tmp_path / "a.pdf"), 0)
+    start = time.perf_counter()
+    made = [version(s, replace(notes(s, i)[0], value="Jan"), page=i) for i in range(200)]
+    assert time.perf_counter() - start < 12
+    assert {v for p in made for v in values(s.doc[p]).values()} == {"Jan"}
+    s.close()
+
+
+def test_huge_field_does_not_hang():
+    from spinacz.esign import pdf as sign_pdf
+    d = fitz.open()
+    repeated(d, 1, 1500)
+    start = time.perf_counter()
+    assert len(A.read(d, 0)) == 1500 and sign_pdf._free(d, 0) == []
+    assert time.perf_counter() - start < 3
+    d.close()
 
 
 def test_wrong_page(src, app):
