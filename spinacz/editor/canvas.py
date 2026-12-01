@@ -133,6 +133,7 @@ class EditView(PageView):
         self._waiting: "dict[int, Obj]" = {}                # przesunięte, a strona jeszcze ich tam nie narysowała
         self._was: "dict[int, Obj]" = {}                    # te same obiekty tam, gdzie strona jeszcze je pokazuje
         self._ghosts: "dict[int, QImage]" = {}
+        self._sinking: "set[int]" = set()                   # obiekty pod treścią, których strona jeszcze tam nie pokazuje
         self._index: "tuple[tuple, dict[int, Obj]]" = ((), {})
         self.stale = False                                  # nowa wersja strony jeszcze nie jest zamówiona
         self.setDragMode(QGraphicsView.NoDrag)
@@ -201,7 +202,7 @@ class EditView(PageView):
 
     def _arrived(self) -> None:
         """Strona pokazuje już wszystko tam, gdzie ma być."""
-        self._waiting, self._was, self._ghosts = {}, {}, {}
+        self._waiting, self._was, self._ghosts, self._sinking = {}, {}, {}, set()
 
     # ------------------------------------------------------------- stan
     def load(self, objs: "tuple[Obj, ...]", selection: "tuple[int, ...]" = ()) -> None:
@@ -284,6 +285,8 @@ class EditView(PageView):
         objs = tuple(objs)
         self._stop_drag()
         if objs != self.objs:
+            old = self.changed()
+            self._sinking.update(o.id for o in objs if o.under and old.get(o.id) != o)
             self.objs = objs
             # łączą się tylko zmiany tych samych obiektów
             self.committed.emit(objs, f"{merge} {self.selection}" if merge else "")
@@ -408,36 +411,31 @@ class EditView(PageView):
             dx, dy = shift + x - (x0 + x1) / 2, shift + y - (y0 + y1) / 2
         self.add(*(replace(o, id=new_id(), x=o.x + dx, y=o.y + dy) for o in objs))
 
-    def reorder(self, to_front: bool) -> None:
-        """Na wierzch albo na spód; obiekt treści staje się dopisanym (nad treścią albo pod nią)."""
+    def reorder(self, to_front: bool, content: "Content | None" = None) -> None:
+        """Na wierzch albo na spód strony: nad całą jej treść albo pod nią; obiekt treści staje się przy tym dopisanym.
+        content – spis treści, gdy wybrane jest inne narzędzie niż „Treść”."""
         sel = self.selected()
+        if not sel:
+            return
+        content = self.content or content
         parts = [o for o in sel if o.kind == PART]
         ids = {o.id for o in sel if o.kind != PART}
-        own = [o for o in self.objs if o.id in ids]
+        own = [replace(o, under=not to_front) for o in self.objs if o.id in ids]
         rest = [o for o in self.objs if o.id not in ids]
-        if not parts:
-            self.commit([*rest, *own] if to_front else [*own, *rest])
-            return
-        sheets = [] if to_front else self.content.sheets()
+        sheets = [] if to_front or content is None else content.sheets()
         if sheets is None:                                  # biała kartka w środku treści zakryłaby obiekt
             self.refused.emit()
             return
-        lifted = self._lifted(parts, True)
+        lifted = self._lifted(parts, True) if parts else {}
         if lifted is None:
             return
         free = [replace(o, under=not to_front) for o in dict.fromkeys(lifted.values())]
-        self.selection = tuple(o.id for o in (*own, *free))
+        gone = {o.id: self._without(o) for o in parts}
+        gone.update((id_of(i), content.sheet(i)) for i in sheets if id_of(i) not in self.changed())
+        rest = [gone.pop(o.id, o) for o in rest]
         self._leave_mode()
-        self.objs, before = tuple([*rest, *own] if to_front else [*own, *rest]), self.objs
-        new = {o.id: self._without(o) for o in parts}
-        new.update((id_of(i), self.content.sheet(i)) for i in sheets if id_of(i) not in self.changed())
-        if to_front:
-            self.put(new, extra=tuple(free))
-        else:
-            self.objs = (*free, *self.objs)
-            self.put(new)
-        if self.objs == before:
-            return
+        self.selection = tuple(o.id for o in (*own, *free))
+        self.commit([*gone.values(), *rest, *own, *free] if to_front else [*free, *own, *gone.values(), *rest])
         self.selectionChanged.emit()
 
     # ------------------------------------------------------------- treść strony
@@ -648,8 +646,10 @@ class EditView(PageView):
         self._draw_content(p)
         for o in self.objs:
             live = self._live.get(o.id)
-            if o.kind == PART or (o.under and live is None) or (self._editing is not None and o.id == self._editing.id):
+            if o.kind == PART or (self._editing is not None and o.id == self._editing.id):
                 continue
+            if o.under and live is None and o.id not in self._sinking:
+                continue                                    # rysuje go już strona
             draw.paint(p, live or o, self.images)
         for o in self._live.values():
             if o.kind != PART and all(x.id != o.id for x in self.objs):

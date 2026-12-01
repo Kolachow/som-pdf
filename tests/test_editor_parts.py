@@ -240,6 +240,45 @@ def test_object_sent_to_back_is_not_hidden_by_the_sheet(editor, tmp_path):
     assert pix(doc, n, 60, 240) == (255, 0, 0) and pix(doc, n, 125, 175) == (0, 0, 255)
 
 
+def added(e, o):
+    from spinacz.editor.canvas import SELECT
+    e.v.set_tool(SELECT)
+    e.v.add(o)
+
+
+@pytest.mark.parametrize("tool", ["select", "content"])
+def test_added_object_goes_under_the_page_content_and_back(editor, tmp_path, tool):
+    """Decyzja użytkownika (1.9): „na spód” chowa obiekt dopisany także pod oryginalną treść."""
+    e = opened(editor, tmp_path, raw(b"1 1 1 rg 0 0 300 300 re f 0 0 1 rg 100 100 100 100 re f"))
+    added(e, Obj(RECT, 50, 50, 100, 100, fill="#FF0000", stroke=""))
+    i = e.v.selection
+    if tool == "content":
+        e.v.set_tool(CONTENT)
+        e.v.select(i)
+    e.d._command("back")
+    assert e.v.selection == i and len(e.d.session._undo) == 3           # dodanie i jeden krok
+    red = next(o for o in e.objs if o.id == i[0])
+    assert red.under
+    doc, n = result(e)
+    assert pix(doc, n, 60, 60) == (255, 0, 0) and pix(doc, n, 125, 125) == (0, 0, 255)
+    e.d.undo()
+    assert not e.objs[0].under and len(e.objs) == 1
+    e.d.redo()
+    e.click(60, 60)
+    assert e.v.selection == i                                           # da się go zaznaczyć
+    e.d._command("front")
+    doc, n = result(e)
+    assert pix(doc, n, 60, 60) == (255, 0, 0) and pix(doc, n, 125, 125) == (255, 0, 0)
+
+
+def test_unreadable_content_still_lets_the_object_go_under(editor, tmp_path, monkeypatch):
+    e = opened(editor, tmp_path, raw(b"0 0 1 rg 100 100 100 100 re f"))
+    added(e, Obj(RECT, 50, 50, 100, 100, fill="#FF0000"))
+    monkeypatch.setattr(e.d, "_page_content", lambda: None)
+    e.d._command("back")
+    assert e.objs[0].under
+
+
 def test_white_sheet_in_the_middle_refuses_send_to_back(editor, tmp_path, said):
     e = opened(editor, tmp_path, raw(b"1 0 0 rg 50 50 100 100 re f 1 1 1 rg 0 0 300 300 re f 0 0 1 rg 60 60 20 20 re f"))
     e.click(70, 230)

@@ -270,7 +270,7 @@ class EditorDialog(QDialog):
         self.session.set({self.item.uid: tuple(objs)}, merge)
         if parts or [o for o in objs if o.under] != [o for o in old if o.under]:
             self.view.stale = True
-            self._settle.start((200 if merge else 60) if parts else 250)
+            self._settle.start(200 if merge else 60)
         self._buttons()
 
     def _refuse(self) -> None:
@@ -472,7 +472,7 @@ class EditorDialog(QDialog):
 
     def _command(self, name: str) -> None:
         self.view.finish_text()
-        {"front": lambda: self.view.reorder(True), "back": lambda: self.view.reorder(False),
+        {"front": lambda: self._reorder(True), "back": lambda: self._reorder(False),
          "duplicate": self.view.duplicate_selected, "delete": self.view.delete_selected,
          "replace": self._replace_image, "restore": self.view.restore_selected,
          "crop": lambda: self.view.set_mode("" if self.view.mode == CROP else CROP),
@@ -480,6 +480,12 @@ class EditorDialog(QDialog):
          "open": lambda: self.view.open_group(self.view.selected()[0])}[name]()
         self._refresh()
         self.view.setFocus()
+
+    def _reorder(self, to_front: bool) -> None:
+        if self._busy:
+            return
+        # pod treścią może leżeć biała kartka, która zasłoniłaby obiekt
+        self.view.reorder(to_front, None if to_front or not self.view.selected() else self._page_content())
 
     def undo(self) -> None:
         if self._busy:
@@ -692,8 +698,8 @@ class EditorDialog(QDialog):
         add(tr("Kopiuj"), "copy", self.copy, "Ctrl+C", bool(sel))
         add(tr("Wklej"), "", self.paste, "Ctrl+V")
         m.addSeparator()
-        add(tr("Przenieś na wierzch"), "bring-to-front", lambda: self.view.reorder(True), "", bool(sel))
-        add(tr("Przenieś na spód"), "send-to-back", lambda: self.view.reorder(False), "", bool(sel))
+        add(tr("Przenieś na wierzch"), "bring-to-front", lambda: self._reorder(True), "", bool(sel))
+        add(tr("Przenieś na spód"), "send-to-back", lambda: self._reorder(False), "", bool(sel))
         m.addSeparator()
         add(tr("Usuń"), "trash-2", self.view.delete_selected, "Del", bool(sel))
         m.exec(self.view.viewport().mapToGlobal(pos))
