@@ -17,6 +17,8 @@ from ..edit.dom import apply, inverse
 from ..preview import PageView
 from . import draw, fallback, nodes, typeset
 from .content import MAX_NODES, Content, id_of, node_of, qt_path
+from .notes import FORM
+from .notes_view import NotesLayer
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, anchored,
                       cropped, ink, inks, new_id, normalized, part_matrix, part_scale, placed)
 
@@ -232,6 +234,7 @@ class EditView(PageView):
         self._sinking: "set[int]" = set()                   # obiekty pod treścią, których strona jeszcze tam nie pokazuje
         self._index: "tuple[tuple, dict[int, Obj]]" = ((), {})
         self.stale = False                                  # nowa wersja strony jeszcze nie jest zamówiona
+        self.layer = NotesLayer(self)                       # odnośniki, komentarze, pola formularza
         self.setDragMode(QGraphicsView.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -299,6 +302,7 @@ class EditView(PageView):
     def _arrived(self) -> None:
         """Strona pokazuje już wszystko tam, gdzie ma być."""
         self._waiting, self._was, self._ghosts, self._sinking = {}, {}, {}, set()
+        self.layer.arrived()
 
     # ------------------------------------------------------------- stan
     def load(self, objs: "tuple[Obj, ...]", selection: "tuple[int, ...]" = ()) -> None:
@@ -368,6 +372,8 @@ class EditView(PageView):
         self.finish_text()
         self._stop_drag()
         if tool != self.tool:
+            if self.layer.active:
+                self.layer.left()
             if CONTENT in (tool, self.tool):
                 self.group = None
                 self.select(i for i in self.selection if i > 0 and tool in PICKING)
@@ -1031,6 +1037,7 @@ class EditView(PageView):
         p.resetTransform()
         p.setRenderHint(QPainter.Antialiasing)
         self._draw_selection(p)
+        self.layer.paint(p)
         p.restore()
         self._paint_caret(p)
 
@@ -1261,6 +1268,11 @@ class EditView(PageView):
                 super().mousePressEvent(e)
                 return
             self.finish_text()
+        if self.layer.active:
+            self.setFocus(Qt.MouseFocusReason)
+            self.layer.press(e)
+            e.accept()
+            return
         if e.button() != Qt.LeftButton:
             if e.button() == Qt.RightButton and self.tool in PICKING and not self.mode:
                 o = self._hit(pos)
@@ -1333,6 +1345,9 @@ class EditView(PageView):
             super().mouseMoveEvent(e)
             self._update_cursor(pos)
             return
+        if self.layer.active and not (self._space or self.locked):
+            self.layer.move(e)
+            return
         d = self._drag
         if d is None:
             self._update_cursor(pos)
@@ -1390,6 +1405,9 @@ class EditView(PageView):
             super().mouseReleaseEvent(e)
             self._update_cursor(e.position())
             return
+        if self.layer.active:
+            self.layer.release(e)
+            return
         if self._drag is None or e.button() != Qt.LeftButton:
             return
         d, live = self._drag, self._live
@@ -1411,6 +1429,10 @@ class EditView(PageView):
     def mouseDoubleClickEvent(self, e) -> None:
         if self.editing:
             super().mouseDoubleClickEvent(e)
+            return
+        if self.layer.active and not self.locked:
+            self.layer.double(e)
+            e.accept()
             return
         if self.mode == NODES and not self.locked and e.button() == Qt.LeftButton:
             self._drag = None
@@ -1472,6 +1494,9 @@ class EditView(PageView):
                 shape = Qt.IBeamCursor
         elif self._space or self.locked:
             shape = Qt.OpenHandCursor
+        elif self.layer.active:
+            self.layer.cursor(pos)
+            return
         elif self.tool == TEXT:
             shape = Qt.IBeamCursor
         elif self.tool not in PICKING:
@@ -1625,7 +1650,9 @@ class EditView(PageView):
 
     # ------------------------------------------------------------- klawiatura
     def focusNextPrevChild(self, forward: bool) -> bool:
-        return False if self.editing else super().focusNextPrevChild(forward)     # Tab w tekście to odstęp
+        if self.editing or self.tool == FORM and not self.locked and self.layer.fields():
+            return False                                    # Tab w tekście to odstęp, w formularzu – następne pole
+        return super().focusNextPrevChild(forward)
 
     def keyPressEvent(self, e) -> None:
         if self.editing:
@@ -1640,9 +1667,13 @@ class EditView(PageView):
         if self.locked and key not in (Qt.Key_PageUp, Qt.Key_PageDown):
             e.ignore()
             return
-        if key == Qt.Key_Space and not e.isAutoRepeat():
+        if key == Qt.Key_Space and not e.isAutoRepeat() and not (self.tool == FORM and self.layer.selected() is not None):
             self._space = True
             self._update_cursor()
+        elif self.layer.active and key not in (Qt.Key_PageUp, Qt.Key_PageDown) and not e.matches(QKeySequence.Paste):
+            if not self.layer.key(e):
+                e.ignore()
+                return
         elif key == Qt.Key_Escape:
             if self._drag is not None:
                 self._drag, self._live, self._guides = None, {}, []

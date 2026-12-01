@@ -438,7 +438,7 @@ QListWidget#FileList::item:selected {{
 }}
 
 /* ---------- pola ---------- */
-QLineEdit, QSpinBox, QComboBox {{
+QLineEdit, QSpinBox, QComboBox, QPlainTextEdit {{
     background: {t.surface};
     border: 1px solid {t.border};
     border-radius: 8px;
@@ -447,15 +447,25 @@ QLineEdit, QSpinBox, QComboBox {{
     selection-color: {t.accent_text};
     min-height: 20px;
 }}
-QLineEdit:hover, QSpinBox:hover, QComboBox:hover {{
+QLineEdit:hover, QSpinBox:hover, QComboBox:hover, QPlainTextEdit:hover {{
     border-color: {t.border_strong};
 }}
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{
     border-color: {t.accent};
 }}
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{
     color: {t.faint};
     background: {t.surface2};
+}}
+QLineEdit#FieldEntry, QComboBox#FieldEntry, QPlainTextEdit#FieldEntry, QListWidget#FieldEntry {{
+    background: #FFFFFF;
+    color: #000000;
+    border: 2px solid #3B73B9;
+    border-radius: 2px;
+    padding: 0px 2px;
+    min-height: 0px;
+    selection-background-color: #3B73B9;
+    selection-color: #FFFFFF;
 }}
 QLineEdit[error="true"] {{
     border-color: {t.danger};

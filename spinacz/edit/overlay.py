@@ -71,10 +71,11 @@ class CannotEdit(ValueError):
 
 class Version(NamedTuple):
     """Jak powstała dodatkowa strona dokumentu: z której strony i co na niej zrobiono (None = zdjęto dopisane obiekty
-    albo – z delta – zmieniono oryginalną treść)."""
+    albo – z delta – zmieniono oryginalną treść, albo – z notes – adnotacje)."""
     base: int
     overlay: "Overlay | None"
     delta: "object | None" = None                           # delta.Delta
+    notes: "object | None" = None                           # annots.Notes
 
 
 def _pdf(doc: fitz.Document):
@@ -115,6 +116,9 @@ def add_version(doc: fitz.Document, pno: int, version: Version) -> None:
         if version.delta is not None:
             from .delta import apply_delta
             apply_delta(doc, version.base, version.delta)
+        elif version.notes is not None:
+            from .annots import apply as apply_notes
+            apply_notes(doc, version.base, version.notes)
         elif version.overlay is None:
             strip(doc, version.base)
         else:

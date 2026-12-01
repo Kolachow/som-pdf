@@ -3,24 +3,29 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from dataclasses import replace
 
+import pymupdf as fitz
 from PySide6.QtCore import QByteArray, QEventLoop, QMimeData, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon, QImage, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLineEdit, QMenu,
                                QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 from .. import APP_NAME, icons, pdfcore
+from ..edit import annots as A
 from ..edit import dom as D
 from ..i18n import keys, tr
 from ..pdfcore import FITZ_LOCK, PageItem, PdfError
 from ..preview import PreviewEntry, PreviewPanel
 from ..theme import Theme
 from ..widgets import BusyOverlay, apply_titlebar, set_prop
-from . import signature, typeset
+from . import notes as nt, signature, typeset
 from .canvas import CONTENT, CROP, NODES, SELECT, EditView, plain
+from .note_props import FIELD_NAMES, MARK_NAMES, NoteBox
+from .notes import COMMENT, FORM, LINK as HYPERLINK, NOTE_TOOLS
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, PART, RECT, TEXT, WATERMARK, WHOLE, Obj, from_json, new_id,
                       part_scale)
 from .props import KIND_NAMES, LineInfo, Props
@@ -86,6 +91,11 @@ class EditorDialog(QDialog):
         self.view.setLayoutDirection(Qt.LeftToRight)
         self.panel = PreviewPanel(render, ws, theme, parent=self, view=self.view)
         self.props = Props(theme, self)
+        self.layer = self.view.layer
+        self.notes = NoteBox(theme)
+        self.props.add(self.notes)
+        if self.settings is not None:
+            self._load_notes_style(self.settings.value("edit/notes", "", type=str))
         self._build()
         self.overlay = BusyOverlay(self, theme)
         self.overlay.cancelRequested.connect(self._stop_loading)
@@ -111,6 +121,15 @@ class EditorDialog(QDialog):
         self.props.chosen.connect(self.view.resume_text, Qt.QueuedConnection)
         self.props.command.connect(self._command)
         self.props.unlock.connect(self._unlock)
+        self.layer.text = self._page_text
+        self.layer.changed.connect(self._notes_changed)
+        self.layer.filled.connect(self._filled)
+        self.layer.picked.connect(self._refresh)
+        self.notes.edited.connect(self.layer.edit)
+        self.notes.styled.connect(self._note_styled)
+        self.notes.authored.connect(self._note_author)
+        self.notes.removed.connect(self._remove_note)
+        self.notes.cleared.connect(self.layer.clear)
         self._settle = QTimer(self)
         self._settle.setSingleShot(True)
         self._settle.setInterval(250)
@@ -171,6 +190,13 @@ class EditorDialog(QDialog):
         row.addSpacing(6)
         tool("watermark", "stamp", tr("Znak wodny"), tr("Znak wodny na wybranych stronach"), False).clicked.connect(self._watermark)
         tool("signature", "signature", tr("Podpis"), tr("Wstaw podpis"), False).clicked.connect(self._signature)
+        row.addSpacing(6)
+        row.addWidget(self._vdiv())
+        row.addSpacing(6)
+        for name, icon, text, tip in ((HYPERLINK, "link", tr("Odnośnik"), tr("Odnośniki na stronie")),
+                                      (COMMENT, "message-square-text", tr("Komentarz"), tr("Zakreślenia i notatki")),
+                                      (FORM, "text-cursor-input", tr("Formularz"), tr("Wypełnij pola formularza"))):
+            tool(name, icon, text, tip).clicked.connect(lambda _=False, n=name: self.view.set_tool(n))
         row.addStretch(1)
         self.btn_undo = self._small("undo-2", f"{tr('Cofnij')} ({keys('Ctrl+Z')})")
         self.btn_redo = self._small("redo-2", f"{tr('Ponów')} ({keys('Ctrl+Y')})")
@@ -223,6 +249,7 @@ class EditorDialog(QDialog):
 
     def show_page(self, row: int, selection=()) -> None:
         self._settle.stop()                                 # czekała poprzednia strona
+        here = row == self.row and self.view.entry is not None
         self.row = row
         it = self.item
         self.session.current = it.uid
@@ -230,17 +257,30 @@ class EditorDialog(QDialog):
         objs = self.session.objs(it)
         detail = tr("{name}, s. {page}", name=src.name, page=src.origin(it.page) + 1)
         self._label = (tr("Strona {n} z {count}", n=row + 1, count=len(self.items)), detail)
-        self.view.locked = self._locked(it)
+        self._lock()
         self.view.set_content(self._page_content() if self.view.tool == CONTENT else None)
         self.view.load(objs, selection)
+        self.layer.load(self.session.notes(it) if self.layer.active else (), here)
         self._show_under()
-        self.view.locked = self._locked(it)                 # dopiero wyświetlanie mogło pokazać, że strona jest uszkodzona
+        self._lock()                                        # dopiero wyświetlanie mogło pokazać, że strona jest uszkodzona
         if self.view.locked:
             self.view.set_tool(SELECT)
             self.view.select(())
-        for b in self.tools.values():
-            b.setEnabled(not self.view.locked)
+        locked, spared = self._locked(it), self._spared(it)
+        for name, b in self.tools.items():
+            b.setEnabled(not locked or name in spared)
         self._refresh()
+
+    def _lock(self) -> None:
+        self.view.locked = self._locked(self.item) and self.view.tool not in self._spared(self.item)
+
+    def _spared(self, item: PageItem) -> "tuple[str, ...]":
+        """Na co pozwala właściciel pliku, który nie pozwala zmieniać treści."""
+        if self.session.page(item).broken:
+            return ()
+        with FITZ_LOCK:
+            allowed = self.ws.source(item.sid).doc.permissions
+        return ((COMMENT, FORM) if allowed & fitz.PDF_PERM_ANNOTATE else ()) + ((FORM,) if allowed & fitz.PDF_PERM_FORM else ())
 
     def _show_under(self) -> None:
         self._settle.stop()
@@ -255,8 +295,14 @@ class EditorDialog(QDialog):
     def _navigate(self, delta: int) -> None:
         row = min(max(self.row + delta, 0), len(self.items) - 1)
         if row != self.row:
-            self.view.finish_text()
+            self._finish()
             self.show_page(row)
+
+    def _finish(self) -> None:
+        """Kończy rozpoczęte wpisy."""
+        self.view.finish_text()
+        self.layer.finish()
+        self.notes.commit()
 
     # ------------------------------------------------------------- zmiany
     def _committed(self, objs, merge: str) -> None:
@@ -390,6 +436,8 @@ class EditorDialog(QDialog):
             broken = self.session.page(self.item).broken
             self.props.show_locked(tr("Tej strony nie da się zmieniać.") if broken else
                                    tr("Właściciel pliku „{name}” nie pozwala go zmieniać.", name=src.name), not broken)
+        elif self.layer.active:
+            self._show_note()
         else:
             sel = self.view.selected()
             tool = self.view.styles.get(self.view.tool) if not sel else None
@@ -454,6 +502,8 @@ class EditorDialog(QDialog):
         else:
             self.tools["figure"].setIcon(icons.icon("shapes", self.theme, size=20))
         self._check_tool(tool)
+        self._lock()
+        self.layer.load(self.session.notes(self.item) if self.layer.active else ())
         if tool == CONTENT:
             self._start_content()
         else:
@@ -525,13 +575,16 @@ class EditorDialog(QDialog):
     def undo(self) -> None:
         if self._busy:
             return
-        self.view.finish_text()
+        self._finish()
+        if self.layer.draft is not None:                    # narysowany właśnie odnośnik
+            self.layer.select(None)
+            return
         self._travel(self.session.undo())
 
     def redo(self) -> None:
         if self._busy:
             return
-        self.view.finish_text()
+        self._finish()
         self._travel(self.session.redo())
 
     def _travel(self, uid: "int | None") -> None:
@@ -539,6 +592,99 @@ class EditorDialog(QDialog):
         self.session.stop_merging()
         # ujemne numery to obiekty treści – na innej stronie znaczą coś innego
         self.show_page(row, self.view.selection if row == self.row else tuple(i for i in self.view.selection if i > 0))
+
+    # ------------------------------------------------------------- odnośniki, komentarze, pola
+    def _page_text(self) -> "nt.PageText | None":
+        entry = self.view.entry
+        try:
+            with FITZ_LOCK:
+                return nt.PageText(self.ws.source(entry.sid).doc[entry.page])
+        except Exception:                                   # uszkodzona treść
+            return None
+
+    def _notes_changed(self, notes, merge: str) -> None:
+        was = {n.id: n for n in self.session.notes(self.item)}
+        self.session.set_notes(self.item, notes, merge)
+        if any(n.kind != A.LINK and (n.removed or n.id not in was or nt.looks(was[n.id]) != nt.looks(n)) for n in notes):
+            self.view.stale = True
+            self._settle.start(60)
+        self._refresh()
+
+    def _filled(self, note, value: str) -> None:
+        self.session.fill(self.items, self.item, note, value)
+        self.layer.load(self.session.notes(self.item), True)
+        self.view.stale = True
+        self._settle.start(60)
+        self._refresh()
+
+    def _position(self, target: str) -> "int | None":
+        """Numer strony nowego dokumentu, do której prowadzi odnośnik."""
+        kind, _, rest = target.partition(":")
+        try:
+            place = (self.item.sid, int(rest)) if kind == "page" else tuple(map(int, rest.split(":"))) if kind == "to" else None
+        except ValueError:
+            return None
+        return next((i + 1 for i, it in enumerate(self.items) if (it.sid, self.ws.source(it.sid).origin(it.page)) == place), None)
+
+    def _target_of(self, number: int) -> str:
+        it = self.items[min(max(number, 1), len(self.items)) - 1]
+        return f"to:{it.sid}:{self.ws.source(it.sid).origin(it.page)}"
+
+    def _show_note(self) -> None:
+        tool, n = self.view.tool, self.layer.selected()
+        title, hint = "", ""
+        if tool == HYPERLINK:
+            title = tr("Odnośnik")
+            if n is None:
+                hint = tr("Narysuj ramkę w miejscu, które ma prowadzić do strony WWW, adresu e-mail albo innej strony.\n\n"
+                          "Ramki pokazują odnośniki, które już tu są.")
+            elif not n.target:
+                hint = tr("Podaj, dokąd prowadzi odnośnik – bez tego ramka zniknie.")
+        elif tool == COMMENT:
+            title = tr("Komentarz") if n is None or n.subtype not in MARK_NAMES else tr(MARK_NAMES[n.subtype])
+            if n is None:
+                hint = tr("Kliknij miejsce na stronie.") if self.layer.style == nt.STICKY else \
+                    tr("Przeciągnij po tekście strony albo kliknij dwukrotnie słowo.")
+        else:
+            title = tr("Formularz") if n is None else tr(FIELD_NAMES[n.field.type])
+            if n is None and not self.layer.fields():
+                hint = tr("Na tej stronie nie ma pól do wypełnienia.")
+            elif n is None:
+                hint = tr("Kliknij pole i wpisz tekst albo wybierz. Tab – następne pole, spacja – zaznacz.")
+                with FITZ_LOCK:
+                    if A.calculates(self.ws.source(self.item.sid).doc):
+                        hint += "\n\n" + tr("Ten formularz wylicza część pól skryptem. Program skryptów nie uruchamia – sprawdź te pola.")
+        self.props.show_note(title, hint)
+        self.notes.count, self.notes.target_of = len(self.items), self._target_of
+        subtype = n.subtype if n is not None and n.subtype in self.layer.colors else self.layer.style
+        self.notes.show_note(tool, n, self.layer.style, self.layer.colors[subtype], self.layer.author,
+                             self._position(n.target) if n is not None and n.kind == A.LINK else None)
+
+    def _note_styled(self, style: str, color: str) -> None:
+        if style:
+            self.layer.style = style
+        if color:
+            n = self.layer.selected()
+            self.layer.colors[n.subtype if n is not None and n.subtype in self.layer.colors else self.layer.style] = color
+        self._refresh()
+
+    def _note_author(self, author: str) -> None:
+        self.layer.author = author
+
+    def _remove_note(self) -> None:
+        self.layer.remove()
+        self.view.setFocus()
+
+    def _load_notes_style(self, data: str) -> None:
+        try:
+            saved = json.loads(data or "{}")
+            self.layer.author = str(saved.get("author", ""))[:100]
+            self.layer.colors.update((k, v) for k, v in saved.get("colors", {}).items()
+                                     if k in self.layer.colors and isinstance(v, str) and re.fullmatch("#[0-9A-Fa-f]{6}", v))
+            if saved.get("style") in self.layer.colors:
+                self.layer.style = saved["style"]
+        except (AttributeError, TypeError, ValueError):
+            pass
 
     # ------------------------------------------------------------- obrazy i schowek
     def _ask_image(self, parent=None) -> str:
@@ -660,8 +806,10 @@ class EditorDialog(QDialog):
             self.view.delete_selected()
 
     def paste(self) -> None:
-        if self.view.locked:
+        if self.view.locked or self._locked(self.item):
             return
+        if self.layer.active:
+            self.view.set_tool(SELECT)
         mime = QGuiApplication.clipboard().mimeData()
         if mime is None:
             return
@@ -699,6 +847,14 @@ class EditorDialog(QDialog):
 
     def _menu(self, pos) -> None:
         if self.view.editing or self.view.locked:
+            return
+        if self.layer.active:
+            n = self.layer.selected()
+            if n is not None and n.kind != A.FIELD and not n.locked:
+                m = QMenu(self)
+                m.addAction(icons.icon("trash-2", self.theme), f"{tr('Usuń')}\t{keys('Del')}").triggered.connect(self._remove_note)
+                m.exec(self.view.viewport().mapToGlobal(pos))
+                m.deleteLater()
             return
         m = QMenu(self)
         sel = self.view.selected()
@@ -746,7 +902,7 @@ class EditorDialog(QDialog):
 
     # ------------------------------------------------------------- znak wodny i podpis
     def _watermark(self) -> None:
-        self.view.finish_text()
+        self._finish()
         dlg = WatermarkDialog(self.session, self.ws, self.render_, self.theme, self.items, self.row, self._picked_image,
                               self._locked, self)
         try:
@@ -770,7 +926,7 @@ class EditorDialog(QDialog):
         self.show_page(self.row)
 
     def _signature(self) -> None:
-        self.view.finish_text()
+        self._finish()
         have = signature.saved()
         if not have:
             self._new_signature()
@@ -829,7 +985,7 @@ class EditorDialog(QDialog):
         if self._busy:
             return
         self.view.setFocus()                                # wartość wpisywana właśnie w panelu
-        self.view.finish_text()
+        self._finish()
         started, self._busy = time.monotonic(), True
         QApplication.setOverrideCursor(Qt.WaitCursor)
 
@@ -860,12 +1016,14 @@ class EditorDialog(QDialog):
     def _remember_styles(self) -> None:
         if self.settings is not None:
             self.settings.setValue("edit/styles", dump_styles(self.view.styles))
+            self.settings.setValue("edit/notes", json.dumps({"author": self.layer.author, "colors": self.layer.colors,
+                                                             "style": self.layer.style}))
 
     def reject(self) -> None:
         if self._busy:
             self._cancel = True
             return
-        self.view.finish_text()
+        self._finish()
         if self.session.changed():
             box = QMessageBox(QMessageBox.Question, APP_NAME, tr("Odrzucić zmiany wprowadzone w tym oknie?"),
                               QMessageBox.NoButton, self)

@@ -243,7 +243,13 @@ class Props(QFrame):
         self._build_text()
         self._build_figure()
         self._build_common()
+        self.extra: "QWidget | None" = None                 # panel odnośnika, komentarza, pola
         self.lay.addStretch(1)
+
+    def add(self, box: QWidget) -> None:
+        self.extra = box
+        self.lay.insertWidget(self.lay.count() - 1, box)
+        box.hide()
 
     # ------------------------------------------------------------- budowa
     def _group(self) -> "tuple[QWidget, QVBoxLayout]":
@@ -458,16 +464,28 @@ class Props(QFrame):
         self.hint.setText(text)
         self.btn_unlock.setVisible(password)
 
+    def show_note(self, title: str, hint: str) -> None:
+        """Panel odnośnika, komentarza, pola; hint – podpowiedź pod nazwą."""
+        self.show_objects([], None, note=True)
+        self.title.setText(title)
+        self.hint.setText(hint)
+        self.hint.setVisible(bool(hint))
+
     def show_objects(self, objs: "list[Obj]", tool: "Obj | None", content: bool = False, mode: str = "",
-                     shapes: bool = False, opens: bool = False, changed: bool = False, line: "LineInfo | None" = None) -> None:
+                     shapes: bool = False, opens: bool = False, changed: bool = False, line: "LineInfo | None" = None,
+                     note: bool = False) -> None:
         """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź. content – wybiera się obiekty
         oryginalnej treści, mode – węzły albo przycinanie; shapes, opens, changed – co da się zrobić z zaznaczonym; line – same
         wiersze tekstu."""
         shown = objs or ([tool] if tool is not None else [])
         self._filling = True
         self.btn_unlock.hide()
+        if self.extra is not None:
+            self.extra.setVisible(note)
         try:
-            if not shown:
+            if note:
+                pass
+            elif not shown:
                 self.title.setText(tr("Właściwości"))
                 self.hint.setText(tr("Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\n"
                                      "Dwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.") if content else

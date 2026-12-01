@@ -688,11 +688,19 @@ def _to_pdf_space(page) -> "fitz.Matrix":
     return page.derotation_matrix * fitz.Matrix(1, 0, 0, -1, cb.x0, mb.y1 - cb.y0)
 
 
+def _first_pages(items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> "dict[tuple[int, int], int]":
+    """Gdzie w wyniku leży (pierwszy raz) strona pliku."""
+    first: dict[tuple[int, int], int] = {}
+    for k, it in enumerate(items):
+        first.setdefault((it.sid, _origin(it, sources)), k)
+    return first
+
+
 def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> None:
     """Odtwarza linki (także wewnętrzne, z przeliczonymi numerami stron)."""
-    first_pos: dict[tuple[int, int], int] = {}
-    for k, it in enumerate(items):
-        first_pos.setdefault((it.sid, _origin(it, sources)), k)
+    from .edit import annots
+
+    first_pos = _first_pages(items, sources)
     for k, it in enumerate(items):
         src = sources.get(it.sid)
         if src is None:
@@ -704,9 +712,19 @@ def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int
             continue
         for lnk in links:
             try:
+                xref = lnk.get("xref", 0)
                 lnk = {key: v for key, v in lnk.items() if key not in ("xref", "id")}
                 kind = lnk.get("kind")
                 named = False
+                mine = annots.page_target(src.doc, xref)
+                if mine is not None:                      # cel wybrany w edytorze: strona dowolnego pliku nowego dokumentu
+                    tgt = first_pos.get(mine)
+                    if tgt is None:
+                        continue
+                    lnk = {"kind": fitz.LINK_GOTO, "page": tgt, "to": fitz.Point(0, 0),
+                           "from": fitz.Rect(lnk["from"]) * _to_pdf_space(spg) * out[k].transformation_matrix}
+                    out[k].insert_link(lnk)
+                    continue
                 if kind == fitz.LINK_NAMED and lnk.get("page", -1) is not None and lnk.get("page", -1) >= 0:
                     kind = lnk["kind"] = fitz.LINK_GOTO
                     named = True              # cel nazwany: „to” jest już w surowych współrzędnych PDF
@@ -730,9 +748,7 @@ def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int
 
 
 def _copy_outline(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> None:
-    first_pos: dict[tuple[int, int], int] = {}
-    for k, it in enumerate(items):
-        first_pos.setdefault((it.sid, _origin(it, sources)), k)
+    first_pos = _first_pages(items, sources)
     toc, seen = [], set()
     for it in items:
         if it.sid in seen:
@@ -982,6 +998,8 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                    base_done: int = 0, total: "int | None" = None,
                    attach_sids: "set[int] | None" = None) -> fitz.Document:
     """Składa nowy dokument z listy stron. Wywołujący trzyma FITZ_LOCK."""
+    from . import forms
+
     total = total if total is not None else len(items)
     out = fitz.open()
     done = base_done
@@ -998,7 +1016,9 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
         next_same[i] = last_seen.get(sid)
         last_seen[sid] = i
     epoch_pages: dict[int, set[int]] = {}
+    epoch: dict[int, int] = {}                # która z kolei kopia obiektów pliku
     layers = _Layers(out)
+    fields = forms.Forms(out)
     own_cache: dict[tuple[int, int], bool] = {}
 
     def needs_own_copy(src: SourceDoc, pno: int) -> bool:
@@ -1033,12 +1053,14 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                 start_count = out.page_count
                 try:
                     out.insert_pdf(src.doc, from_page=part[0].page, to_page=part[-1].page,
-                                   links=False, annots=True, final=0)
+                                   links=False, annots=True, widgets=False, final=0)
                 except RuntimeError as exc:
                     _log(f"insert_pdf {src.name}: {exc!r}")
                     raise PdfError(tr("Nie udało się skopiować stron z „{name}”.", name=src.name))
                 graft = out.Graftmaps[src.doc._graft_id].this
                 _copy_page_keys(out, start_count, src, [it.page for it in part], graft)
+                fields.copy(start_count, src.doc, sid, [it.page for it in part], graft, epoch.get(sid, 0), src.origin,
+                            lambda text, name=src.name: _log(f"{name}: {text}"))
                 rot = run[0].rotation
                 if rot:
                     for pno in range(start_count, out.page_count):
@@ -1053,12 +1075,19 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
                 except Exception as exc:
                     _log(f"layers {src.name}: {exc!r}")
                 out.Graftmaps[src.doc._graft_id] = None
+                epoch[sid] = epoch.get(sid, 0) + 1
         if cancelled and cancelled():
             raise Cancelled()
         try:
             layers.write()
         except Exception as exc:
             _log(f"layers: {exc!r}")
+        try:
+            fields.write(_first_pages(items, sources))
+            if any(own_cache.values()):
+                forms.drop_stray_pages(out)
+        except Exception as exc:
+            _log(f"forms: {exc!r}")
         _copy_links(out, items, sources)
         _copy_outline(out, items, sources)
         _copy_catalog_extras(out, items, sources, attach_sids)

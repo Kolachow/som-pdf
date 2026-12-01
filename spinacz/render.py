@@ -164,6 +164,9 @@ class RenderService(QObject):
             v = v._replace(overlay=v.overlay._replace(resources=slim(v.overlay.resources)))
         if v.delta is not None:
             v = v._replace(delta=replace(v.delta, resources=slim(v.delta.resources)))
+        if v.notes is not None:
+            v = v._replace(notes=v.notes._replace(changes=tuple(
+                c._replace(looks=tuple(x and x._replace(resources=slim(x.resources)) for x in c.looks)) for c in v.notes.changes)))
         return "version", src.sid, src.page_count + k, v
 
     def forget_source(self, sid: int) -> None:

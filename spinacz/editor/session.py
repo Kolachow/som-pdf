@@ -5,12 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from .. import pdfcore
+from ..edit import annots
 from ..edit import overlay as ov
 from ..edit.dom import Matrix
 from ..edit.interp import interpret
 from ..pdfcore import FITZ_LOCK, PageItem
-from . import draw, typeset
+from . import draw, notes as nt, typeset
 from .content import Content
+from .notes import Note
 from .objects import IMAGE, PART, TEXT, Obj, from_json
 
 Objs = "tuple[Obj, ...]"
@@ -30,6 +32,10 @@ class Page:
     broken: bool = False                                    # tej strony nie da się zmienić
     content: "Content | None" = None                        # spis jej oryginalnych obiektów
     made: "tuple | None" = None                             # (zmienione obiekty treści, delta)
+    listed: "tuple[annots.Item, ...] | None" = None         # adnotacje z pliku
+    notes: "tuple[Note, ...]" = ()                          # one same jako obiekty edytora
+    stamp: str = ""                                         # odcisk ich listy
+    noted: "tuple | None" = None                            # (zmienione adnotacje, zapis zmian)
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,7 @@ class Step:
     uid: "int | None"                                       # strona, na której zaszła zmiana (None = wiele)
     objs: "dict[int, tuple[Obj, ...]]"                      # obiekty zmienionych stron (pozostałe: jak na początku)
     merge: str = ""
+    notes: "dict[int, tuple[Note, ...]]" = field(default_factory=dict)   # zmienione, dodane i usunięte adnotacje
 
 
 class PageError(Exception):
@@ -161,12 +168,14 @@ class Session:
         changed = self._undo[-1].objs.get(item.uid)
         return changed if changed is not None else self.page(item).objs
 
-    def set(self, changes: "dict[int, tuple[Obj, ...]]", merge: str = "") -> None:
+    def set(self, changes: "dict[int, tuple[Obj, ...]]", merge: str = "", notes: "dict[int, tuple[Note, ...]] | None" = None) -> None:
         last = self._undo[-1]
         changes = {uid: objs for uid, objs in changes.items() if objs != last.objs.get(uid, self.pages[uid].objs if uid in self.pages else ())}
-        if not changes:
+        notes = {uid: new for uid, new in (notes or {}).items() if new != last.notes.get(uid, ())}
+        if not changes and not notes:
             return
-        step = Step(next(iter(changes)) if len(changes) == 1 else None, {**last.objs, **changes}, merge)
+        touched = list(dict.fromkeys((*changes, *notes)))
+        step = Step(touched[0] if len(touched) == 1 else None, {**last.objs, **changes}, merge, {**last.notes, **notes})
         if merge and last.merge == merge and last.uid == step.uid and len(self._undo) > 1 and not self._redo:
             self._undo[-1] = step
         else:
@@ -200,12 +209,73 @@ class Session:
         self._undo[-1] = replace(self._undo[-1], merge="")
 
     def changed(self) -> "list[Page]":
-        out = []
-        for uid, objs in self._undo[-1].objs.items():
+        out, last = [], self._undo[-1]
+        for uid in dict.fromkeys((*last.objs, *last.notes)):
             page = self.pages[uid]
-            if objs != page.objs:
+            if last.objs.get(uid, page.objs) != page.objs or last.notes.get(uid):
                 out.append(page)
         return out
+
+    # ------------------------------------------------------------- odnośniki, komentarze, pola
+    def _list(self, page: Page) -> None:
+        if page.listed is None:
+            doc = self.ws.source(page.item.sid).doc
+            try:
+                with FITZ_LOCK:
+                    page.listed, page.stamp = annots.read(doc, page.base), annots.fingerprint(doc, page.base)
+            except Exception:                               # np. uszkodzona lista adnotacji
+                page.listed = ()
+            page.notes = tuple(nt.from_item(i, page.matrix) for i in page.listed)
+
+    def notes(self, item: PageItem) -> "tuple[Note, ...]":
+        """Adnotacje strony ze wszystkimi zmianami."""
+        page = self.page(item)
+        self._list(page)
+        changed = {n.id: n for n in self._undo[-1].notes.get(item.uid, ())}
+        return tuple(n for n in (*(changed.pop(n.id, n) for n in page.notes), *changed.values()) if not n.removed)
+
+    def set_notes(self, item: PageItem, new, merge: str = "") -> None:
+        """new – zmienione, dodane albo usunięte (removed) adnotacje strony."""
+        self.set({}, merge, {item.uid: self._with(item, new)})
+
+    def _with(self, item: PageItem, new) -> "tuple[Note, ...]":
+        page = self.page(item)
+        self._list(page)
+        old = {n.id: n for n in page.notes}
+        changed = {n.id: n for n in self._undo[-1].notes.get(item.uid, ())}
+        changed.update((n.id, n) for n in new)
+        return tuple(n for n in changed.values() if n != old.get(n.id) and not (n.removed and n.index < 0))
+
+    def fill(self, items: "tuple[PageItem, ...]", item: PageItem, note: Note, value: str) -> None:
+        """Wartość pola – na wszystkich stronach dokumentu, na których jest to samo pole."""
+        here, places = self.page(item), {w.num for w in note.field.widgets if w.num}
+        out = {}
+        for it in items:
+            if it.sid != item.sid or it.uid != item.uid and not note.field.key:
+                continue
+            if it.uid != item.uid and self.page(it).base != here.base:
+                if len(note.field.widgets) < 2:
+                    continue
+                with FITZ_LOCK:
+                    doc = self.ws.source(it.sid).doc
+                    if not places & annots.field_numbers(doc, self.page(it).base):
+                        continue
+            same = [replace(n, value=value) for n in self.notes(it) if n.field is not None and
+                    (n.id == note.id or note.field.key and n.field.key == note.field.key)]
+            if same:
+                out[it.uid] = self._with(it, same)
+        self.set({}, "", out)
+
+    def _noted(self, page: Page, base: int) -> int:
+        """Strona ze zmienionymi adnotacjami."""
+        notes = self._undo[-1].notes.get(page.item.uid, ())
+        if not notes:
+            return base
+        if page.noted is None or page.noted[0] != notes:
+            page.noted = notes, annots.Notes(page.stamp, nt.changes(page.listed, notes, page.matrix))
+        if not page.noted[1].changes:
+            return base
+        return self.version(self.ws.source(page.item.sid), ov.Version(base, None, None, page.noted[1]))
 
     # ------------------------------------------------------------- wynik
     def _overlay(self, page: Page, objs: "tuple[Obj, ...]") -> ov.Overlay:
@@ -225,7 +295,7 @@ class Session:
         objs = self.objs(item) if objs is None else objs
         overlay = self._overlay(page, tuple(o for o in objs if o.under))
         try:
-            base = self._changed_content(page, objs)
+            base = self._noted(page, self._changed_content(page, objs))
             return base if not overlay.pieces else self.version(self.ws.source(item.sid), ov.Version(base, overlay))
         except Exception:
             page.broken = True
@@ -240,9 +310,9 @@ class Session:
                 progress(i, len(pages))
             src = self.ws.source(page.item.sid)
             try:
-                objs = self._undo[-1].objs[page.item.uid]
+                objs = self._undo[-1].objs.get(page.item.uid, page.objs)
                 overlay = self._overlay(page, objs)
-                base = self._changed_content(page, objs)
+                base = self._noted(page, self._changed_content(page, objs))
                 out[page.item.uid] = base if not overlay.pieces else self.version(src, ov.Version(base, overlay))
             except Exception as exc:
                 raise PageError(page.item.uid, str(exc)) from exc
