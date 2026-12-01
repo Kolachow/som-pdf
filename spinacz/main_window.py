@@ -22,6 +22,7 @@ from .importers import ConvertError
 from .importers.service import ConvertCancelled, ConvertService
 from .language_popup import LanguagePopup
 from .models import PagesModel, SourcePagesModel, Workspace
+from .outputs import Outputs, ShareButton
 from .pdfcore import Cancelled, PageItem, PasswordCancelled, PdfError, RangeError
 from .preview import PreviewDialog, PreviewEntry, PreviewPanel
 from .render import RenderService
@@ -114,6 +115,7 @@ class MainWindow(QMainWindow):
         self._preview_dialog: "PreviewDialog | None" = None
         self._saved_scroll = 0
         self._saved_items: tuple = ()
+        self.saved_path = ""                     # plik ostatniego zapisu całego dokumentu
         self._icon_buttons: list[tuple[QWidget, str, str]] = []
         self._split_settings: dict = {}
         self._toast_undo_index: "int | None" = None
@@ -125,6 +127,7 @@ class MainWindow(QMainWindow):
         self._update_items: tuple = ()
         self._launch_dialog = None
         self._converter = ConvertService()       # zamienia inne formaty na PDF (osobny proces, nie blokuje okna)
+        self.outputs = Outputs(self)             # druk i udostępnianie
         self._range_selecting = False
         # stałe teksty okna – ustawiane ponownie po zmianie języka (apply_language)
         self._rt = Retranslator()
@@ -217,7 +220,7 @@ class MainWindow(QMainWindow):
         tv.addWidget(t2)
         tv.addStretch(1)
         hl.addLayout(tv)
-        hl.addSpacing(22)
+        hl.addSpacing(14)
         self.btn_add = self._button(N_("Dodaj pliki"), "file-plus", tip=N_("Dodaj pliki PDF lub obrazy (Ctrl+O)"))
         hl.addWidget(self.btn_add)
         hl.addSpacing(4)
@@ -231,17 +234,21 @@ class MainWindow(QMainWindow):
         hl.addStretch(1)
         self.btn_lang = self._build_lang_button()
         self.btn_theme = self._tool("moon", "")            # podpowiedź zależy od motywu (apply_theme)
-        self.btn_help = self._tool("keyboard", N_("Skróty klawiszowe (F1)"))
         self.btn_settings = self._tool("settings", N_("Ustawienia"))
         self.btn_panel = self._tool("panel-right", N_("Pokaż / ukryj podgląd"), checkable=True)
         hl.addWidget(self.btn_lang)
         hl.addWidget(self.btn_theme)
-        hl.addWidget(self.btn_help)
         hl.addWidget(self.btn_settings)
         hl.addWidget(self.btn_panel)
-        hl.addSpacing(6)
+        hl.addSpacing(2)
         hl.addWidget(_vdiv(26))
-        hl.addSpacing(6)
+        hl.addSpacing(2)
+        self.btn_print = self._tool("printer", N_("Drukuj (Ctrl+P)"))
+        self.btn_share = self._tool("share-2", N_("Udostępnij – kliknij albo przeciągnij, aby upuścić plik w innym programie"),
+                                    button=ShareButton())
+        hl.addWidget(self.btn_print)
+        hl.addWidget(self.btn_share)
+        hl.addSpacing(2)
         self.btn_split = self._button(N_("Podziel…"), "scissors", kind="soft",
                                       tip=N_("Podziel na osobne pliki (Ctrl+Shift+S)"))
         self.btn_save = self._button(N_("Zapisz PDF"), "file-down", kind="primary",
@@ -540,12 +547,12 @@ class MainWindow(QMainWindow):
         self._icon_buttons.append((b, icon_name, role))
         return b
 
-    def _tool(self, icon_name: str, tip, checkable: bool = False) -> QToolButton:
+    def _tool(self, icon_name: str, tip, checkable: bool = False, button: "QToolButton | None" = None) -> QToolButton:
         """tip: msgid oznaczony N_() albo funkcja; "" – podpowiedź ustawiana osobno (zależy od stanu)."""
-        b = QToolButton()
+        b = button or QToolButton()
         b.setIconSize(QSize(19, 19))
         if tip:
-            self._rt(lambda: b.setToolTip(_txt(tip)))
+            self._rt(lambda: (b.setToolTip(_txt(tip)), b.setAccessibleName(_txt(tip))))
         b.setCheckable(checkable)
         b.setAutoRaise(True)
         b.setCursor(Qt.PointingHandCursor)
@@ -671,6 +678,7 @@ class MainWindow(QMainWindow):
         self.a_open = self._action(N_("Dodaj pliki…"), self.open_files, QKeySequence.Open)
         self.a_save = self._action(N_("Zapisz jako PDF…"), self.save_document, QKeySequence.Save)
         self.a_split = self._action(N_("Podziel na pliki…"), self.split_document, "Ctrl+Shift+S")
+        self.a_print = self._action(N_("Drukuj…"), self.outputs.print_document, QKeySequence.Print)
         self.a_help = self._action(N_("Skróty klawiszowe"), self.show_shortcuts, "F1")
         self.a_undo = self.a_redo = None
         self._make_undo_actions()
@@ -696,7 +704,9 @@ class MainWindow(QMainWindow):
         self.btn_split.clicked.connect(lambda: self.split_document())
         self.btn_undo.clicked.connect(lambda: self.ws.undo.undo())
         self.btn_redo.clicked.connect(lambda: self.ws.undo.redo())
-        self.btn_help.clicked.connect(lambda: self.show_shortcuts())
+        self.btn_print.clicked.connect(lambda: self.outputs.print_document())
+        self.btn_share.clicked.connect(lambda: self.outputs.show_share_menu())
+        self.btn_share.dragRequested.connect(self.outputs.drag)
         self.btn_settings.clicked.connect(lambda: self.show_settings())
         self.updates.readyToInstall.connect(self._install_update)
         self.updates.closeProgram.connect(self._close_for_update)
@@ -978,7 +988,7 @@ class MainWindow(QMainWindow):
         self._skip_save_question = False
 
     def show_settings(self) -> None:
-        dlg = SettingsDialog(self.updates, self.theme, self)
+        dlg = SettingsDialog(self.updates, self.theme, self, on_shortcuts=self.show_shortcuts)
         dlg.exec()
         dlg.deleteLater()
 
@@ -1009,6 +1019,7 @@ class MainWindow(QMainWindow):
         self.hide()
         self.render.shutdown()
         self._converter.kill()
+        self.outputs.shutdown(wait=not self._skip_save_question)
         self.ws.close_all()
         e.accept()
 
@@ -1590,7 +1601,8 @@ class MainWindow(QMainWindow):
         elif self._status_tag == "cuts":
             self._set_status(None)
         self.doc_stack.setCurrentIndex(1 if n else 0)
-        self.btn_save.setEnabled(n > 0)
+        for b in (self.btn_save, self.btn_print, self.btn_share):
+            b.setEnabled(n > 0)
         self.btn_split.setEnabled(n > 0 or bool(self.ws.sources))
         self.tb_clear.setEnabled(n > 0)
         self.tb_reverse.setEnabled(n > 1)
@@ -1745,6 +1757,7 @@ class MainWindow(QMainWindow):
             add(tr("Przenieś na koniec"), lambda: self.move_selected_to(None), "chevron-right", "Ctrl+End")
             m.addSeparator()
             add(tr("Zapisz zaznaczone jako PDF…"), self.save_selected, "file-down")
+            add(tr("Drukuj zaznaczone…"), self.outputs.print_selected, "printer")
             m.addSeparator()
             add(tr("Usuń"), self.delete_selected, "trash-2", "Delete")
         else:
@@ -1785,6 +1798,7 @@ class MainWindow(QMainWindow):
         m = QMenu(self)
         self._menu_add(m, tr("Dodaj wszystkie strony"), lambda: self.add_all_pages(sid), "list-plus")
         self._menu_add(m, tr("Podziel ten plik…"), lambda: self.split_document(source=sid), "scissors")
+        self._menu_add(m, tr("Drukuj ten plik…"), lambda: self.outputs.print_source(sid), "printer")
         reveal_icon = "folder-open"  # i18n: ignore (nazwa ikony)
         self._menu_add(m, tr("Pokaż w folderze"), lambda: self._reveal(src.path), reveal_icon)
         m.addSeparator()
@@ -1864,7 +1878,7 @@ class MainWindow(QMainWindow):
 
         def done(_res):
             if not selected_only:
-                self._saved_items = snapshot
+                self._saved_items, self.saved_path = snapshot, path
                 if tuple(self.ws.items) == snapshot:
                     self.ws.undo.setClean()
             self._mark_overwritten([path])

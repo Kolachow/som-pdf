@@ -51,7 +51,7 @@ def check_url(url: str, allow_loopback: bool = False) -> "tuple[str, int, str, b
 
 
 def _api():
-    w = ctypes.WinDLL("winhttp", use_last_error=True)
+    w = ctypes.WinDLL("winhttp", use_last_error=True, winmode=0x800)
     h, dw, s = ctypes.c_void_p, wintypes.DWORD, wintypes.LPCWSTR
     for name, args, res in (
             ("WinHttpOpen", [s, dw, s, s, dw], h),

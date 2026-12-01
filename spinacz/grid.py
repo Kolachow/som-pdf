@@ -16,6 +16,7 @@ from .theme import Theme, qcolor, source_color
 
 MIME_COMP = "application/x-spinacz-uids"
 MIME_SRC = "application/x-spinacz-srcpages"
+SHARE_MIME = "application/x-sompdf-share"                   # z przycisku „Udostępnij”; treść = numer procesu
 
 PAD_X = 12
 PAD_TOP = 10
@@ -28,7 +29,7 @@ def cell_size(thumb: int) -> QSize:
 
 
 def supported_paths(mime: QMimeData) -> list[str]:
-    if not mime.hasUrls():
+    if not mime.hasUrls() or bytes(mime.data(SHARE_MIME)) == str(os.getpid()).encode():   # z własnego przycisku
         return []
     raw = [u.toLocalFile() for u in mime.urls() if u.isLocalFile()]
     out = []

@@ -164,6 +164,14 @@ def _preload_pdf_engine() -> None:
     threading.Thread(target=work, name="spinacz-preload", daemon=True).start()
 
 
+def _sweep_shared() -> None:
+    try:
+        from . import sharing
+        sharing.sweep_in_background()
+    except Exception:
+        pass
+
+
 def _import_main_window(app):
     """Wczytuje moduły okna (m.in. silnik PDF) w wątku pobocznym, żeby ekran ładowania mógł się
     w tym czasie animować. Klasy Qt tworzymy dopiero w wątku głównym."""
@@ -366,6 +374,8 @@ def main(argv: "list[str] | None" = None) -> int:
     if not testing:
         # nowa wersja programu – sprawdzenie w tle zaraz po uruchomieniu (okno na nie nie czeka)
         QTimer.singleShot(400, win.updates.start)
+        # udostępnione pliki sprzed ponad doby
+        QTimer.singleShot(3000, _sweep_shared)
         if args.updated:
             QTimer.singleShot(700, lambda: win.toast.show_message(
                 win.theme, tr("Zaktualizowano do wersji {version}", version=__version__), "ok"))

@@ -178,6 +178,10 @@ Filename: "{app}\install.ini"; Section: "install"; Key: "mode"; String: "{code:I
 Type: files; Name: "{app}\install.ini"
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: filesandordirs; Name: "{app}\_internal.old"
+#ifndef TestBuild
+; kopie plików przekazanych innym programom („Udostępnij”)
+Type: filesandordirs; Name: "{localappdata}\{#AppId}\share"
+#endif
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelID}"; Check: CreatesShortcut('{autoprograms}')

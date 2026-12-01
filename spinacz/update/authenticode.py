@@ -64,8 +64,8 @@ def _name(crypt32, cert, oid: bytes, flags: int = 0) -> str:
 
 def signer(file: LockedFile) -> "Signer | None":
     """Wydawca ważnego podpisu trzymanego pliku; None, gdy podpisu nie ma albo jest nieważny."""
-    wintrust = ctypes.WinDLL("wintrust")
-    crypt32 = ctypes.WinDLL("crypt32")
+    wintrust = ctypes.WinDLL("wintrust", winmode=0x800)
+    crypt32 = ctypes.WinDLL("crypt32", winmode=0x800)
     wintrust.WinVerifyTrust.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_void_p]
     wintrust.WinVerifyTrust.restype = ctypes.c_long
     wintrust.WTHelperProvDataFromStateData.argtypes = [ctypes.c_void_p]

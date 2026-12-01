@@ -84,6 +84,54 @@ def _image_check(tmp: str) -> "list[str]":
     return bad
 
 
+def _print_check() -> bool:
+    """Proces drukujący odpowiada (drukować nie trzeba)."""
+    from .printing import PrintError
+    from .printing.service import PrintService
+    service = PrintService()
+    try:
+        ok = isinstance(service.printers(), list)
+        try:
+            service.caps("SoM PDF – drukarka, której nie ma")
+        except PrintError as exc:
+            return ok and exc.code == "printer"
+        return False
+    finally:
+        service.close()
+
+
+def _share_check(path: str, tmp: str) -> "list[str]":
+    """Przekazywanie pliku: obiekty arkusza „Udostępnij” i proces pocztowy (bez otwierania okien)."""
+    import ctypes
+    import threading
+    import time
+
+    from .sharing import mail, winshare
+    bad = []
+    try:
+        box: list = []
+        t = threading.Thread(target=lambda: box.append(winshare.file(path)))
+        t.start()
+        t.join(30)
+        winshare._com().RoInitialize(1)
+        out = winshare.P()
+        with winshare._HString("Windows.ApplicationModel.DataTransfer.DataPackage") as h:
+            winshare._check(winshare._com().RoActivateInstance(h, ctypes.byref(out)), "activate")
+        winshare.fill(winshare.Ptr(out).query("61ebf5c7-efea-4346-9554-981d7e198ffe"), box, "SoM PDF")
+        if not winshare.supported():
+            bad.append("windows")
+    except Exception as exc:
+        bad.append(f"windows {exc!r}")
+    # nieistniejąca biblioteka: proces ma się uruchomić i zgłosić błąd
+    compose = mail.Compose(mail.Client("test", os.path.join(tmp, "nie ma.dll")), path, "SoM PDF")
+    end = time.monotonic() + 30
+    while compose.result() is None and time.monotonic() < end:
+        time.sleep(0.05)
+    if compose.result() != 2:
+        bad.append("mail")
+    return bad
+
+
 def _language_check() -> "list[str]":
     """Języki, których brakuje w zbudowanym programie (pusta lista = wszystkie są)."""
     from . import i18n
@@ -145,9 +193,13 @@ def run_selftest() -> int:
         out.append("image: " + (f"BŁĄD {bad}" if bad else "OK"))
         from .importers import ghost
         out.append("eps/pcl: " + ("OK" if ghost.available() else "brak biblioteki"))
+        printing = _print_check()
+        out.append(f"print: {'OK' if printing else 'BŁĄD'}")
+        unshared = _share_check(paths[0], tmp)
+        out.append("share: " + (f"BŁĄD {unshared}" if unshared else "OK"))
         missing = _language_check()
         out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
-        result = 0 if ok and ok2 and ok3 and not bad and not missing else 1
+        result = 0 if ok and ok2 and ok3 and not bad and printing and not unshared and not missing else 1
     except Exception as exc:  # pragma: no cover
         out.append(f"wyjątek: {exc!r}")
         result = 2

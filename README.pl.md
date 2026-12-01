@@ -25,6 +25,11 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - **Dzielenie** – *Podziel…* (`Ctrl+Shift+S`): według zakresów (`1-3, 4-6, 7-`, `+` łączy fragmenty),
   co N stron, na równe części, każda strona osobno, w miejscach cięć (`K` wstawia cięcie za stroną) albo
   tylko zaznaczone strony. Nazwy plików według wzorca `{nazwa}_{nr}` (także `{od}`, `{do}`).
+- **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
+  dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
+- **Udostępnianie** – arkusz *Udostępnij* Windows, nowa wiadomość e-mail z załącznikiem, kopiowanie pliku, otwarcie
+  w innym programie albo przeciągnięcie pliku prosto z przycisku. Nic nie zostaje wysłane bez okna, w którym to
+  potwierdzasz.
 - Motyw jasny i ciemny, skróty klawiszowe pod `F1`.
 
 Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą). Wszystko dzieje się na
@@ -131,6 +136,10 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   w procesie pomocniczym po sprawdzeniu sumy kontrolnej).
 - `spinacz/edit/` – prototyp edycji treści (jeszcze bez okna): odczyt strony jako listy obiektów i zmiany najmniejszej
   liczby bajtów, odtwarzalne w innym procesie.
+- `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI
+  (`gdi.py`), więc sterownik drukarki nie działa w oknie programu; okno *Drukuj*: `spinacz/print_dialog.py`.
+- `spinacz/sharing/` – arkusz *Udostępnij* Windows (`winshare.py`), poczta przez Simple MAPI w osobnym procesie (`mail.py`),
+  folder plików `%LOCALAPPDATA%\SoMPDF\share` czyszczony po dobie; druk i udostępnianie łączy z oknem `spinacz/outputs.py`.
 - `spinacz/renderproc.py` + `spinacz/render.py` – miniatury i podglądy renderuje osobny proces, więc nawet ciężkie strony
   nie blokują okna; kolejka najpierw obsługuje strony widoczne na ekranie.
 - `spinacz/preview.py` – podgląd z powiększeniem do 600%: cała strona w umiarkowanej rozdzielczości plus ostry wycinek

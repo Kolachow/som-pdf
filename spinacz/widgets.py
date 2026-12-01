@@ -728,6 +728,7 @@ SHORTCUTS: "list[tuple[str, str, list[tuple[tuple[str, ...] | str, str]]]]" = [
         (("Ctrl+O",), N_("Dodaj pliki")),
         (("Ctrl+S",), N_("Zapisz nowy dokument jako PDF")),
         (("Ctrl+Shift+S",), N_("Podziel na osobne pliki")),
+        (("Ctrl+P",), N_("Drukuj nowy dokument")),
         (("Ctrl+Z", "Ctrl+Y"), N_("Cofnij / ponów")),
         (("F1",), N_("Ta lista skrótów")),
     ]),

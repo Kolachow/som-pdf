@@ -81,7 +81,7 @@ def _ecdsa_p256_verify(key: Key, digest: bytes, sig: bytes) -> bool:
     import ctypes
     from ctypes import c_ulong, c_void_p, c_wchar_p
 
-    bcrypt = ctypes.WinDLL("bcrypt")
+    bcrypt = ctypes.WinDLL("bcrypt", winmode=0x800)
     for fn, args in (("BCryptOpenAlgorithmProvider", [c_void_p, c_wchar_p, c_wchar_p, c_ulong]),
                      ("BCryptImportKeyPair", [c_void_p, c_void_p, c_wchar_p, c_void_p, c_void_p, c_ulong, c_ulong]),
                      ("BCryptVerifySignature", [c_void_p, c_void_p, c_void_p, c_ulong, c_void_p, c_ulong, c_ulong]),

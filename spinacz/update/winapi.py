@@ -115,7 +115,7 @@ def is_reparse_point(path: str) -> bool:
 
 def version_info(path: str) -> "tuple[tuple[int, int, int, int], str]":
     """(wersja pliku, ProductName) z zasobów .exe; brak zasobów → ((0, 0, 0, 0), "")."""
-    ver = ctypes.WinDLL("version")
+    ver = ctypes.WinDLL("version", winmode=0x800)
     empty = ((0, 0, 0, 0), "")
     size = ver.GetFileVersionInfoSizeW(path, None)
     if not size:
@@ -146,7 +146,7 @@ def online() -> "bool | None":
 
     try:
         hint = _Hint()
-        fn = ctypes.WinDLL("iphlpapi").GetNetworkConnectivityHint      # Windows 10 2004+
+        fn = ctypes.WinDLL("iphlpapi", winmode=0x800).GetNetworkConnectivityHint      # Windows 10 2004+
         if fn(ctypes.byref(hint)) == 0:
             if hint.level in (1, 2):                   # brak sieci / tylko sieć lokalna
                 return False
@@ -157,7 +157,7 @@ def online() -> "bool | None":
         pass
     try:
         flags = wintypes.DWORD()
-        return bool(ctypes.WinDLL("wininet").InternetGetConnectedState(ctypes.byref(flags), 0))
+        return bool(ctypes.WinDLL("wininet", winmode=0x800).InternetGetConnectedState(ctypes.byref(flags), 0))
     except (AttributeError, OSError):
         return None
 

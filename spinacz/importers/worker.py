@@ -12,8 +12,9 @@ import sys
 MEMORY_LIMIT = 3 * 1024 ** 3
 
 
-def limit_memory(size: int) -> bool:
-    """Najwyższe zużycie pamięci przez ten proces – złośliwy plik nie zatka komputera."""
+def limit_memory(size: int, spare_children: bool = False) -> bool:
+    """Najwyższe zużycie pamięci przez ten proces – złośliwy plik nie zatka komputera. spare_children: bez wpływu na
+    programy, które uruchomi (np. sterownik drukarki)."""
     if sys.platform != "win32":
         return False
     try:
@@ -33,7 +34,8 @@ def limit_memory(size: int) -> bool:
         k32.GetCurrentProcess.restype = wt.HANDLE
         job = k32.CreateJobObjectW(None, None)             # uchwyt zostaje otwarty do końca procesu
         info = Extended()
-        info.basic.flags = 0x100                           # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+        # JOB_OBJECT_LIMIT_PROCESS_MEMORY, _SILENT_BREAKAWAY_OK
+        info.basic.flags = 0x100 | (0x1000 if spare_children else 0)
         info.process_memory = size
         return bool(job and k32.SetInformationJobObject(wt.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info))
                     and k32.AssignProcessToJobObject(wt.HANDLE(job), wt.HANDLE(k32.GetCurrentProcess())))

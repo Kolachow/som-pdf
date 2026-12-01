@@ -1,7 +1,7 @@
 """Interfejs aktualizacji: pasek powiadomienia pod nagłówkiem okna i okno ustawień."""
 from __future__ import annotations
 
-from PySide6.QtCore import QDateTime, QLocale, Qt, QUrl
+from PySide6.QtCore import QDateTime, QLocale, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -232,7 +232,7 @@ class LaunchDialog(QDialog):
 class SettingsDialog(QDialog):
     """Ustawienia: aktualizacje i informacje o programie. Budowane od nowa przy każdym otwarciu."""
 
-    def __init__(self, c: UpdateController, theme: Theme, parent=None):
+    def __init__(self, c: UpdateController, theme: Theme, parent=None, *, on_shortcuts=None):
         super().__init__(parent)
         self.c = c
         self.theme = theme
@@ -327,6 +327,14 @@ class SettingsDialog(QDialog):
         lay.addLayout(row)
         lay.addSpacing(12)
         row = QHBoxLayout()
+        if on_shortcuts is not None:
+            self.shortcuts = QPushButton(icons.icon("keyboard", theme), tr("Skróty klawiszowe"))
+            self.shortcuts.setIconSize(QSize(17, 17))
+            self.shortcuts.setFocusPolicy(Qt.TabFocus)
+            self.shortcuts.setAutoDefault(False)
+            self.shortcuts.setToolTip(tr("Skróty klawiszowe (F1)"))
+            self.shortcuts.clicked.connect(lambda _=False: on_shortcuts())
+            row.addWidget(self.shortcuts)
         row.addStretch(1)
         ok = QPushButton(tr("Zamknij"))
         ok.setProperty("primary", True)

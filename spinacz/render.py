@@ -55,11 +55,11 @@ def _qimage(w: int, h: int, stride: int, samples: bytes) -> QImage:
 # Windows: proces potomny ginie razem z programem (Job Object „kill on close”)
 # --------------------------------------------------------------------------
 
-_JOB = None
+_JOBS: "dict[bool, int]" = {}
 
 
-def _bind_to_job(proc) -> None:
-    global _JOB
+def _bind_to_job(proc, spare_children: bool = False) -> None:
+    """spare_children: programy uruchomione przez ten proces (poczta, sterownik drukarki) działają dalej."""
     if sys.platform != "win32":
         return
     try:
@@ -80,15 +80,16 @@ def _bind_to_job(proc) -> None:
 
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateJobObjectW.restype = wt.HANDLE
-        if _JOB is None:
+        if spare_children not in _JOBS:
             job = k32.CreateJobObjectW(None, None)
             info = _EXT()
-            info.basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, _SILENT_BREAKAWAY_OK
+            info.basic.LimitFlags = 0x2000 | (0x1000 if spare_children else 0)
             if not job or not k32.SetInformationJobObject(wt.HANDLE(job), 9, ctypes.byref(info),
                                                           ctypes.sizeof(info)):
                 return
-            _JOB = job
-        k32.AssignProcessToJobObject(wt.HANDLE(_JOB), wt.HANDLE(proc.sentinel))
+            _JOBS[spare_children] = job
+        k32.AssignProcessToJobObject(wt.HANDLE(_JOBS[spare_children]), wt.HANDLE(proc.sentinel))
     except Exception:
         pass
 

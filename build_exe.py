@@ -68,6 +68,7 @@ QT_LANGS = [code for code in i18n.LANGUAGES if code != "en"]
 KEEP_QM = [f"{prefix}_{code}.qm" for prefix in ("qtbase", "qt") for code in QT_LANGS]
 # moduły ładowane dopiero w trakcie działania (PyInstaller nie widzi ich w imporcie z run.py)
 HIDDEN_IMPORTS = ["spinacz.renderproc", "spinacz.importers.raster", "spinacz.importers.worker", "spinacz.importers.svg", "spinacz.importers.ghost",
+                  "spinacz.printing.worker", "spinacz.printing.gdi", "spinacz.print_dialog", "spinacz.sharing.mail", "spinacz.sharing.winshare",
                   "spinacz.main_window", "spinacz.splash", "spinacz.i18n", "spinacz.qtlang",
                   "spinacz.update_ui", "spinacz.update.controller", "spinacz.update.engine",
                   *(f"spinacz.locales.{code}" for code in i18n.LANGUAGES

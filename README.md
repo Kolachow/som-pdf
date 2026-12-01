@@ -17,9 +17,13 @@ A Windows program for **merging and splitting PDF files** with page previews –
   copied byte for byte, and when a new file loses the conformance or the signature, the program says so.
 - **Merge** – saves the arranged pages as one PDF. **Split** – by ranges, every N pages, into equal parts, page by page
   or at the cut marks you place.
+- **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
+  grey, with a preview of the sheet and access to every option of the printer.
+- **Share** – the Windows share sheet, a new e-mail message with the file attached, copy the file, open it in another
+  program, or drag it straight from the button. Nothing is sent without a window in which you confirm it.
 - Light and dark theme. The program and its installer speak **61 European languages** (see [Languages](#languages)).
 
-Original files are never changed. Everything happens on your computer – no document ever leaves it. The only network
+Original files are never changed. Everything happens on your computer – no document leaves it unless you share it yourself. The only network
 connection is the optional check for a new version (GitHub; version number and the update file).
 
 ## Download

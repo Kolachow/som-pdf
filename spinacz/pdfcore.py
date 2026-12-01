@@ -1121,6 +1121,25 @@ def _write_atomic(out_path: str, write: "Callable[[str], None]") -> None:
 COPY_CHUNK = 4 * 1024 * 1024
 
 
+def print_allowed(src: SourceDoc) -> bool:
+    """Czy właściciel pliku pozwala go drukować (plik otwarty hasłem właściciela pozwala zawsze)."""
+    with FITZ_LOCK:
+        return bool(src.doc.permissions & fitz.PDF_PERM_PRINT)
+
+
+def is_owner_password(src: SourceDoc, password: str) -> bool:
+    """Sprawdzane na osobnym egzemplarzu: nieudana próba nie może zepsuć otwartego dokumentu."""
+    with FITZ_LOCK:
+        try:
+            doc = fitz.open(stream=src.data, filetype="pdf") if src.data is not None else fitz.open(src.path)
+        except Exception:
+            return False
+        try:
+            return bool(doc.authenticate(password) & 4)
+        finally:
+            doc.close()
+
+
 def whole_source(items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> "SourceDoc | None":
     """Plik, którego strony to dokładnie cały wynik, bez żadnych zmian – można go skopiować co do bajtu (zgodność
     z PDF/A i PDF/X, podpisy i cała reszta zostają). Pliki z hasłem lub uszkodzone składamy od nowa."""
