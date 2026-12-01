@@ -6,12 +6,13 @@ import math
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget,
+                               QMenu, QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
                                QWidgetAction)
 
 from .. import icons, pdfcore
 from ..i18n import N_, language, tr
 from ..theme import Theme
+from ..widgets import Slider
 from . import typeset
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, RECT, SIGNATURE, TEXT, WATERMARK, Obj)
 
@@ -348,7 +349,7 @@ class Props(QFrame):
 
     def _build_common(self) -> None:
         self.common_box, v = self._group()
-        self.opacity = QSlider(Qt.Horizontal)
+        self.opacity = Slider()
         self.opacity.setRange(5, 100)
         self.opacity.setPageStep(10)
         self.opacity_label = QLabel()

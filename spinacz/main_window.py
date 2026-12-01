@@ -13,7 +13,7 @@ from PySide6.QtCore import QEventLoop, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QPainter, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog, QFrame, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                               QMessageBox, QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget,
+                               QMessageBox, QPushButton, QSizePolicy, QSplitter, QStackedWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
 from . import APP_NAME, i18n, icons, importers, pdfcore, qtlang
@@ -31,7 +31,7 @@ from .split_dialog import SplitDialog
 from .theme import DARK, LIGHT, Theme, build_palette, build_qss
 from .update.controller import UpdateController
 from .update_ui import LaunchDialog, SettingsDialog, UpdateBar
-from .widgets import BusyOverlay, EmptyState, FileCard, ShortcutsDialog, Toast, apply_titlebar, divider, set_prop
+from .widgets import BusyOverlay, EmptyState, FileCard, ShortcutsDialog, Slider, Toast, apply_titlebar, divider, set_prop
 
 # teksty tłumaczone dopiero przy użyciu: tr(ROTATION_TEXT[obrót])
 ROTATION_TEXT = {90: N_("obrót w prawo"), 180: N_("obrót o 180°"), 270: N_("obrót w lewo")}
@@ -445,7 +445,7 @@ class MainWindow(QMainWindow):
         head.addStretch(1)
         self.size_small = QLabel()
         self.size_big = QLabel()
-        self.thumb_slider = QSlider(Qt.Horizontal)
+        self.thumb_slider = Slider(wheel=True)
         self.thumb_slider.setRange(90, 280)
         self.thumb_slider.setSingleStep(10)
         self.thumb_slider.setPageStep(30)

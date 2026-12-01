@@ -4,7 +4,8 @@ from __future__ import annotations
 from PySide6.QtCore import (QEasingCurve, QEvent, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal)
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout,
-                               QLabel, QProgressBar, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+                               QLabel, QProgressBar, QPushButton, QSizePolicy, QSlider, QStyle, QStyleOptionSlider, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from . import icons
 from .grid import MIME_SRC, supported_paths
@@ -12,6 +13,33 @@ from .i18n import Lazy, N_, Retranslator, keys, ntr, tr, upper
 from .pdfcore import SourceDoc, human_size, note_text
 from .render import RenderService
 from .theme import Theme, source_color
+
+
+class Slider(QSlider):
+    """Poziomy suwak: kliknięcie w tor przenosi uchwyt w to miejsce, a kółko myszy bez fokusu przewija okno (wheel – zmienia wartość)."""
+
+    def __init__(self, wheel: bool = False, parent: "QWidget | None" = None) -> None:
+        super().__init__(Qt.Horizontal, parent)
+        self._wheel = wheel
+
+    def mousePressEvent(self, e) -> None:
+        if e.button() == Qt.LeftButton:
+            o = QStyleOptionSlider()
+            self.initStyleOption(o)
+            handle = self.style().subControlRect(QStyle.CC_Slider, o, QStyle.SC_SliderHandle, self)
+            if not handle.contains(e.position().toPoint()):
+                x = round(e.position().x() - handle.width() / 2)
+                self.setSliderDown(True)                    # jak przy przeciąganiu – jedna zmiana w historii
+                self.setValue(self.style().sliderValueFromPosition(self.minimum(), self.maximum(), x, self.width() - handle.width(),
+                                                                   o.upsideDown))
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e) -> None:
+        super().mouseReleaseEvent(e)
+        self.setSliderDown(False)
+
+    def wheelEvent(self, e) -> None:
+        super().wheelEvent(e) if self._wheel or self.hasFocus() else e.ignore()
 
 
 def apply_titlebar(widget: QWidget, theme: Theme) -> None:

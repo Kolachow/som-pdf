@@ -10,13 +10,13 @@ from dataclasses import replace
 
 from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSlider, QStackedWidget,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QStackedWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
 from .. import icons
 from ..i18n import tr
 from ..theme import Theme
-from ..widgets import apply_titlebar, set_prop
+from ..widgets import Slider, apply_titlebar, set_prop
 from . import draw, typeset
 from .objects import IMAGE, INK, SIGNATURE, TEXT, Obj, ink
 from .props import label, segments, swatch
@@ -345,7 +345,7 @@ class SignatureDialog(QDialog):
         row.setSpacing(4)
         self._colors(row)
         row.addSpacing(12)
-        self.thick = QSlider(Qt.Horizontal)
+        self.thick = Slider()
         self.thick.setRange(10, 80)
         self.thick.setValue(30)
         self.thick.setFixedWidth(130)
@@ -417,7 +417,7 @@ class SignatureDialog(QDialog):
         self.no_bg = QCheckBox(tr("Usuń jasne tło"))
         self.no_bg.setChecked(True)
         self.no_bg.toggled.connect(self._image_changed)
-        self.level = QSlider(Qt.Horizontal)
+        self.level = Slider()
         self.level.setRange(5, 95)
         self.level.setValue(35)
         self.level.setAccessibleName(tr("Ile tła usunąć"))

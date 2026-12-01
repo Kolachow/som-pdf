@@ -554,6 +554,9 @@ QRadioButton:disabled, QCheckBox:disabled {{
 }}
 
 /* ---------- suwaki ---------- */
+QSlider:horizontal {{
+    min-height: 20px;
+}}
 QSlider::groove:horizontal {{
     height: 4px;
     background: {t.border};
@@ -567,8 +570,7 @@ QSlider::handle:horizontal {{
     background: {t.surface};
     border: 2px solid {t.accent};
     width: 10px;
-    height: 10px;
-    margin: -6px 0;
+    margin: -5px 0;                 /* wysokość = rowek 4 + 2 × 5 = 14, tyle co szerokość z obwódką: koło */
     border-radius: 7px;
 }}
 QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{

@@ -7,14 +7,14 @@ from dataclasses import dataclass, replace
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
-                               QRadioButton, QSlider, QToolButton, QVBoxLayout, QWidget)
+                               QRadioButton, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, icons, pdfcore
 from ..i18n import N_, tr
 from ..pdfcore import PageItem
 from ..preview import PreviewEntry, PreviewPanel
 from ..theme import Theme
-from ..widgets import apply_titlebar, set_prop
+from ..widgets import Slider, apply_titlebar, set_prop
 from . import typeset
 from .canvas import EditView
 from .objects import IMAGE, TEXT, WATERMARK, Obj, normalized
@@ -297,8 +297,8 @@ class WatermarkDialog(QDialog):
         lay.addLayout(row)
         self.resize(1080, 760)
 
-    def _slider(self, layout, text: str, low: int) -> "tuple[QSlider, QLabel]":
-        s = QSlider(Qt.Horizontal)
+    def _slider(self, layout, text: str, low: int) -> "tuple[Slider, QLabel]":
+        s = Slider()
         s.setRange(low, 100)
         s.setPageStep(10)
         lab = QLabel()
