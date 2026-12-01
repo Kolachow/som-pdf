@@ -8,17 +8,17 @@ import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCursor,
-                           QTextDocument, QTransform)
-from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsTextItem, QGraphicsView, QWidget
+from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCharFormat,
+                           QTextCursor, QTextDocument, QTransform)
+from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem, QGraphicsTextItem, QGraphicsView, QWidget
 
 from ..edit import dom as D
 from ..edit.dom import apply, inverse
 from ..preview import PageView
-from . import draw, nodes, typeset
+from . import draw, fallback, nodes, typeset
 from .content import MAX_NODES, Content, id_of, node_of, qt_path
-from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, cropped,
-                      ink, new_id, normalized, part_matrix, part_scale, placed)
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, anchored,
+                      cropped, ink, new_id, normalized, part_matrix, part_scale, placed)
 
 SELECT, CONTENT = "select", "content"
 TOOLS = (SELECT, CONTENT, TEXT, RECT, ELLIPSE, LINE, ARROW, INK)
@@ -26,6 +26,7 @@ PICKING = (SELECT, CONTENT)                                 # narzędzia do zazn
 NODES, CROP = "nodes", "crop"                               # sposoby pracy nad jednym obiektem treści
 HANDLE = 9                                                  # px
 REACH = 6                                                   # px – jak blisko trzeba trafić
+PAD = 3                                                     # px – ramka wiersza tekstu poza literami
 TURN = 26                                                   # px – odległość uchwytu obrotu
 FRAME = "#3B73B9"                                           # kartka jest biała w obu motywach
 SNAP = 6                                                    # px
@@ -39,6 +40,11 @@ def plain(text: str) -> str:
     """Tekst bez znaków sterujących (tabulator → odstępy)."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
     return "".join(c for c in text if c == "\n" or c >= " ")[:MAX_TEXT]
+
+
+def utf16(text: str) -> int:
+    """Długość w jednostkach, w których liczy Qt."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def written(d: QTextDocument) -> str:
@@ -58,7 +64,7 @@ class _TextItem(QGraphicsTextItem):
         self.setFlag(QGraphicsItem.ItemIsFocusable, True)
 
     def keyPressEvent(self, e) -> None:
-        if e.key() == Qt.Key_Escape:
+        if e.key() == Qt.Key_Escape or self.view.look is not None and e.key() in (Qt.Key_Return, Qt.Key_Enter):
             self.view.finish_text()
             self.view.setFocus()
             e.accept()
@@ -72,14 +78,18 @@ class _TextItem(QGraphicsTextItem):
             e.accept()
             return
         if e.matches(QKeySequence.Paste):                   # sam tekst, bez cudzego formatowania
-            self.textCursor().insertText(plain(QGuiApplication.clipboard().text()))
+            self.insert(QGuiApplication.clipboard().text())
             e.accept()
             return
         super().keyPressEvent(e)
 
+    def insert(self, text: str) -> None:
+        text = plain(text)
+        self.textCursor().insertText(" ".join(text.split("\n")) if self.view.look is not None else text)
+
     def dropEvent(self, e) -> None:
         if e.mimeData().hasText():
-            self.textCursor().insertText(plain(e.mimeData().text()))
+            self.insert(e.mimeData().text())
         e.accept()
 
     def contextMenuEvent(self, e) -> None:
@@ -107,6 +117,7 @@ class EditView(PageView):
     navigate = Signal(int)
     modeChanged = Signal()                                  # węzły, przycinanie, otwarta grupa
     refused = Signal()                                      # tak się tego obiektu zmienić nie da
+    unwritable = Signal(str)                                # znaki, których nie dało się zapisać ("" – całego wiersza nie da się poprawić)
 
     def __init__(self, render, ws, theme, images: draw.Images, parent=None) -> None:
         super().__init__(render, ws, theme, parent)
@@ -122,6 +133,9 @@ class EditView(PageView):
         self._editing: "Obj | None" = None
         self._item: "_TextItem | None" = None
         self._new_text = False
+        self.look: "Obj | None" = None                      # poprawiany wiersz strony: wygląd pola, w którym się pisze
+        self._stretch = 1.0                                 # jego szerokość względem czcionki z tego komputera
+        self._cover: "QGraphicsPolygonItem | None" = None   # zasłania poprawiany wiersz
         self._panning: "QPointF | None" = None
         self._pan_button = Qt.LeftButton
         self._space = False
@@ -296,9 +310,16 @@ class EditView(PageView):
         """Zmiana zaznaczonych (z panelu): fn(obj) → obj."""
         if self._editing is not None:
             o = fn(self._editing)
-            self._editing = replace(o, text=written(self._item.document()))
-            typeset.setup(self._item.document(), self._editing)
-            self._restyle()
+            if self.look is not None:                       # rozmiar to skala pola
+                recolor, self._editing = o.fill != self._editing.fill, o
+                if recolor:
+                    self._color_line(o.fill)
+                self._place_text()
+                self.viewport().update()
+            else:
+                self._editing = replace(o, text=written(self._item.document()))
+                typeset.setup(self._item.document(), self._editing)
+                self._restyle()
             self.selectionChanged.emit()
             return
         if self.selection:
@@ -317,7 +338,7 @@ class EditView(PageView):
             if o.kind != PART or o.part.removed:
                 continue
             old = self.part(oid)
-            if old is None or part_matrix(o) == part_matrix(old) and o.part.nodes == old.part.nodes:
+            if old is None or not _elsewhere(o, old):
                 continue
             if self.content.cut(o):                         # w nowym miejscu byłby ucięty – staje się osobnym obiektem
                 cut.append(o)
@@ -554,13 +575,103 @@ class EditView(PageView):
     def begin_text(self, o: Obj, new: bool = False) -> None:
         self.finish_text()
         self._stop_drag()
-        self._editing, self._new_text = o, new
+        self._new_text = new
+        self._open_item(o, o)
+        c = self._item.textCursor()
+        c.movePosition(QTextCursor.End)
+        if not new:
+            c.select(QTextCursor.Document)
+        self._item.setTextCursor(c)
+
+    def begin_line(self, o: Obj, pos=None) -> None:
+        """Poprawianie wpisu w wierszu strony, w miejscu (pos – gdzie stanie kursor)."""
+        self.finish_text()
+        self._stop_drag()
+        if not self.content.typable(o):
+            self.select((o.id,))
+            self.unwritable.emit("")
+            return
+        text = self.content.text(o)
+        family, bold, italic = fallback.similar(self.content.font(o))
+        self.look = Obj(TEXT, 0, 0, 1, 1, id=o.id, text=text, font=family, size=max(0.5, self.content.font_size(o)), bold=bold, italic=italic,
+                        color=o.fill if o.fill not in ("", UNKNOWN) else "#000000")
+        self._stretch = 1.0
+        self._hide_line(o)
+        self._open_item(o, self.look)
+        self._format_line(o, text)
+        c = self._item.textCursor()
+        at = -1
+        if pos is not None:
+            at = self._item.document().documentLayout().hitTest(self._item.mapFromScene(self.mapToScene(pos.toPoint())), Qt.FuzzyHit)
+        if at >= 0:
+            c.setPosition(at)
+        else:
+            c.select(QTextCursor.Document)
+        self._item.setTextCursor(c)
+
+    def _format_line(self, o: Obj, text: str) -> None:
+        """Wygląd kolejnych kawałków wiersza i jego prawdziwa szerokość."""
+        d = self._item.document()
+        d.blockSignals(True)
+        d.setUndoRedoEnabled(False)
+        c, at = QTextCursor(d), 0
+        for count, font, scale, color in self.content.looks(o, text):
+            family, bold, italic = fallback.similar(font)
+            ch = QTextCharFormat()
+            ch.setFont(typeset.qfont(replace(self.look, font=family, bold=bold, italic=italic, size=max(0.5, self.look.size * scale))))
+            ch.setForeground(QColor(color if color not in ("", UNKNOWN) else "#000000"))
+            c.setPosition(utf16(text[:at]))
+            c.setPosition(utf16(text[:at + count]), QTextCursor.KeepAnchor)
+            c.setCharFormat(ch)
+            at += count
+        typeset.fit(d, self.look)
+        d.setUndoRedoEnabled(True)
+        d.blockSignals(False)
+        wide = d.idealWidth() / typeset.K
+        self._stretch = min(4.0, max(0.25, o.w / wide)) if wide > 0 else 1.0
+        self._place_text()
+
+    def _color_line(self, color: str) -> None:
+        ch = QTextCharFormat()
+        ch.setForeground(QColor(color))
+        c = QTextCursor(self._item.document())
+        c.select(QTextCursor.Document)
+        c.mergeCharFormat(ch)
+        c = self._item.textCursor()
+        c.mergeCharFormat(ch)
+        self._item.setTextCursor(c)
+
+    def _hide_line(self, o: Obj) -> None:
+        """Poprawiany wiersz znika pod płatem w kolorze tła."""
+        pad = 0.06 * o.h
+        m, t = o.matrix(), self.page_transform()
+        area = t.map(QPolygonF([QPointF(*apply(m, x, y)) for x, y in
+                                ((-pad, -pad), (o.w + pad, -pad), (o.w + pad, o.h + pad), (-pad, o.h + pad))]))
+        box = area.boundingRect()
+        img = QImage(max(1, min(400, round(box.width() * 2))), max(1, min(400, round(box.height() * 2))), QImage.Format_RGB32)
+        img.fill(Qt.white)
+        p = QPainter(img)
+        self.scene_.render(p, QRectF(img.rect()), box, Qt.IgnoreAspectRatio)
+        p.end()
+        counts: "dict[int, int]" = {}
+        for y in range(0, img.height(), max(1, img.height() // 40)):
+            for x in range(0, img.width(), max(1, img.width() // 100)):
+                c = img.pixel(x, y)
+                counts[c] = counts.get(c, 0) + 1
+        self._cover = QGraphicsPolygonItem(area)
+        self._cover.setPen(Qt.NoPen)
+        self._cover.setBrush(QColor(max(counts, key=counts.get)))
+        self._cover.setZValue(59)
+        self.scene_.addItem(self._cover)
+
+    def _open_item(self, o: Obj, look: Obj) -> None:
+        self._editing = o
         item = self._item = _TextItem(self)
         d = item.document()
         d.setDocumentMargin(0)
         d.setUseDesignMetrics(True)
-        typeset.setup(d, o)
-        d.setPlainText(o.text)
+        typeset.setup(d, look)
+        d.setPlainText(look.text)
         self._restyle()
         d.contentsChanged.connect(self._text_changed)
         item.left.connect(self.finish_text)
@@ -569,22 +680,17 @@ class EditView(PageView):
         self.select((o.id,))
         self.setFocus()
         item.setFocus(Qt.MouseFocusReason)
-        c = item.textCursor()
-        c.movePosition(QTextCursor.End)
-        if not new:
-            c.select(QTextCursor.Document)
-        item.setTextCursor(c)
         self.viewport().update()
 
     def _restyle(self) -> None:
-        d = self._item.document()
+        d, look = self._item.document(), self.look or self._editing
         d.blockSignals(True)
         d.setUndoRedoEnabled(False)                         # cofanie w polu dotyczy samego tekstu
-        typeset.style(d, self._editing)
+        typeset.style(d, look)
         c = self._item.textCursor()
         ch = c.charFormat()
-        ch.setFont(typeset.qfont(self._editing))
-        ch.setForeground(QColor(self._editing.color))
+        ch.setFont(typeset.qfont(look))
+        ch.setForeground(QColor(look.color))
         c.setCharFormat(ch)
         d.setUndoRedoEnabled(True)
         d.blockSignals(False)
@@ -593,22 +699,38 @@ class EditView(PageView):
     def _text_changed(self) -> None:
         if self._item is None:
             return
-        self._editing = typeset.measured(replace(self._editing, text=written(self._item.document())))
-        d = self._item.document()
+        d, text, before = self._item.document(), written(self._item.document()), self._editing
+        if self.look is not None:
+            self._editing = self.content.retyped(self._editing, text)
+            self.look = replace(self.look, text=text)
+        else:
+            self._editing = typeset.measured(replace(self._editing, text=text))
         d.blockSignals(True)
-        typeset.fit(d, self._editing)
+        typeset.fit(d, self.look or self._editing)
         d.blockSignals(False)
         self._place_text()
+        if self.look is not None and before.part.text != self._editing.part.text:
+            self.selectionChanged.emit()                    # panel mówi, czym zapisze nowe znaki
         self.viewport().update()
 
     def _place_text(self) -> None:
         o = self._editing
-        t = QTransform.fromScale(1 / typeset.K, 1 / typeset.K) * draw.transform(o) * self.page_transform()
-        self._item.setTransform(t)
+        if self.look is not None:
+            up = typeset.baseline(self._item.document())
+            x, y = apply(o.matrix(), 0.0, self.content.baseline(o) * o.h)
+            k = self.content.font_size(o) / self.look.size
+            t = QTransform.fromScale(self._stretch * k / typeset.K, k / typeset.K) * QTransform.fromTranslate(0, -up * k) \
+                * QTransform().rotate(o.angle) * QTransform.fromTranslate(x, y)
+        else:
+            t = QTransform.fromScale(1 / typeset.K, 1 / typeset.K) * draw.transform(o)
+        self._item.setTransform(t * self.page_transform())
         self._item.setOpacity(max(0.35, o.opacity))
 
     def _drop_text(self) -> None:
-        item, self._item, self._editing = self._item, None, None
+        item, self._item, self._editing, self.look = self._item, None, None, None
+        cover, self._cover = self._cover, None
+        if cover is not None:
+            self.scene_.removeItem(cover)
         if item is not None:
             item.left.disconnect()
             item.document().contentsChanged.disconnect(self._text_changed)
@@ -616,6 +738,9 @@ class EditView(PageView):
 
     def finish_text(self) -> None:
         if self._item is None:
+            return
+        if self.look is not None:
+            self._finish_line()
             return
         o = typeset.measured(replace(self._editing, text=written(self._item.document())))
         old = next((x for x in self.objs if x.id == o.id), None)
@@ -630,6 +755,22 @@ class EditView(PageView):
             self.commit(objs)
         self.selectionChanged.emit()
         self.viewport().update()
+
+    def _finish_line(self) -> None:
+        o, text = self._editing, written(self._item.document())
+        self._drop_text()
+        left = self.content.writable(o, text)
+        if not left.strip():
+            self.selection = ()
+            o = self._without(o)
+        else:
+            o = self.content.retyped(o, left)
+        if o != self.part(o.id):
+            self.put({o.id: o})
+        self.selectionChanged.emit()
+        self.viewport().update()
+        if left != text:
+            self.unwritable.emit("".join(dict.fromkeys(c for c in text if c not in left)))
 
     @property
     def editing(self) -> bool:
@@ -671,12 +812,14 @@ class EditView(PageView):
         if self.content is None:
             return
         todo = {**self._waiting, **{i: o for i, o in self._live.items() if o.kind == PART}}
+        if self._editing is not None:
+            todo.pop(self._editing.id, None)                # zamiast niego widać pole, w którym się pisze
         if self.mode == CROP:
             todo.update((o.id, o) for o in self.selected() if o.id not in todo)
         ghosts, shapes, rest = [], [], []
         for o in todo.values():
             was = self._was.get(o.id) or self.part(o.id)
-            if was is not None and (part_matrix(was) != part_matrix(o) or was.part.nodes != o.part.nodes):
+            if was is not None and _elsewhere(o, was):
                 ghosts.append(was)
             (shapes if o.part.nodes and o.id in self._live else rest).append(o)
         for batch in self._batches(ghosts):
@@ -768,6 +911,13 @@ class EditView(PageView):
             else:
                 p.drawEllipse(q, r, r)
 
+    def _framed(self, o: Obj) -> Obj:
+        """Ramka zaznaczenia; wiersz tekstu ma ją trochę szerszą, żeby nie zasłaniała liter."""
+        if o.kind != PART or o.part.kind != D.TEXT:
+            return o
+        d = PAD * self._px()
+        return replace(o, x=o.x - d, y=o.y - d, w=o.w + 2 * d, h=o.h + 2 * d)
+
     def _draw_selection(self, p: QPainter) -> None:
         t = self._to_view()
         accent = QColor(FRAME)
@@ -783,6 +933,7 @@ class EditView(PageView):
             self._draw_nodes(p, self._live.get(o.id, o), t, accent)
             return
         shown = [self._editing] if self._editing is not None else [self._live.get(o.id, o) for o in self.selected()]
+        shown = [self._framed(o) for o in shown]
         for o in shown:
             pts = [t.map(QPointF(*c)) for c in o.corners()]
             p.setBrush(Qt.NoBrush)
@@ -814,7 +965,8 @@ class EditView(PageView):
         if o.kind in LINES:
             return {i: t.map(QPointF(*c)) for i, c in enumerate(o.corners())}
         m = o.matrix()
-        use = (0, 2, 3, 4, 6, 7) if o.kind == TEXT else range(8)
+        line = o.kind == PART and o.part.kind == D.TEXT     # litery nie rozciągają się tylko w jedną stronę
+        use = (0, 2, 3, 4, 6, 7) if o.kind == TEXT else (0, 2, 4, 6) if line else range(8)
         pts = {i: t.map(QPointF(*apply(m, BOX[i][0] * o.w, BOX[i][1] * o.h))) for i in use}
         # bardzo mały obiekt: zostają tylko narożniki, żeby dało się go złapać
         wide = math.hypot(pts[2].x() - pts[0].x(), pts[2].y() - pts[0].y())
@@ -835,10 +987,11 @@ class EditView(PageView):
         if len(sel) != 1 or self._editing is not None or self.mode == NODES:
             return None
         t = self._to_view()
-        turn = self._turn_point(sel[0], t)
+        o = self._framed(sel[0])
+        turn = self._turn_point(o, t)
         if turn is not None and math.hypot(turn.x() - pos.x(), turn.y() - pos.y()) <= HANDLE:
             return "turn"
-        return next((i for i, q in self._handles(sel[0], t).items()
+        return next((i for i, q in self._handles(o, t).items()
                      if abs(q.x() - pos.x()) <= HANDLE and abs(q.y() - pos.y()) <= HANDLE), None)
 
     def _hit(self, pos) -> "Obj | None":
@@ -1049,13 +1202,16 @@ class EditView(PageView):
         e.accept()
 
     def _enter(self, o: Obj, pos=None) -> None:
-        """Dwuklik albo Enter: do środka grupy, do węzłów, do przycinania."""
+        """Dwuklik albo Enter: do środka grupy, do wpisu, do węzłów, do przycinania."""
         if o.part.kind == D.GROUP:
             before = self.group
             self.open_group(o)
             inner = self._hit(pos) if pos is not None and self.group != before else None
             if inner is not None:
                 self.select((inner.id,))
+            return
+        if o.part.kind == D.TEXT:
+            self.begin_line(o, pos)
             return
         self.select((o.id,))
         self.set_mode({D.PATH: NODES, D.IMAGE: CROP}.get(o.part.kind, ""))
@@ -1196,15 +1352,17 @@ class EditView(PageView):
         if o.kind == TEXT and not corner:                   # bok pola tekstowego: szerokość, w której tekst się zawija
             new = replace(o, w=max(x1 - x0, 3 * MIN_SIZE), wrap=True)
             new = typeset.measured(replace(new, align=o.align))
-            return _anchored(o, new, (1 - hx, 0))
-        keep = o.kind == TEXT or corner and (o.kind in (IMAGE, INK, PART) or bool(o.role)) != bool(mods & Qt.ShiftModifier)
+            return anchored(o, new, (1 - hx, 0), (1 - hx, 0))
+        line = o.kind == PART and o.part.kind == D.TEXT
+        keep = o.kind == TEXT or line or corner and (o.kind in (IMAGE, INK, PART) or bool(o.role)) != bool(mods & Qt.ShiftModifier)
         if keep:
             s = max((x1 - x0) / o.w, (y1 - y0) / o.h)
             if o.kind == TEXT:
                 size = min(1000.0, max(2.0, round(o.size * s * 2) / 2))
                 new = typeset.measured(replace(o, size=size, w=o.w * size / o.size))
-                return _anchored(o, new, (1 - hx, 1 - hy))
-            return _anchored(o, replace(o, w=max(o.w * s, least), h=max(o.h * s, least)), (1 - hx, 1 - hy))
+                return anchored(o, new, (1 - hx, 1 - hy), (1 - hx, 1 - hy))
+            fixed = 1 - hx, 1 - hy
+            return anchored(o, replace(o, w=max(o.w * s, least), h=max(o.h * s, least)), fixed, fixed)
         cx, cy = apply(m, (x0 + x1) / 2, (y0 + y1) / 2)
         w, h = x1 - x0, y1 - y0
         return replace(o, x=cx - w / 2, y=cy - h / 2, w=w, h=h)
@@ -1236,7 +1394,7 @@ class EditView(PageView):
         if self.editing:
             if e.key() in (Qt.Key_Tab, Qt.Key_Backtab):     # scena przeniosłaby fokus
                 if e.key() == Qt.Key_Tab:
-                    self._item.textCursor().insertText("    ")
+                    self._item.insert("\t")
                 e.accept()
                 return
             super().keyPressEvent(e)
@@ -1363,8 +1521,6 @@ def _snapped(x0: float, y0: float, x1: float, y1: float) -> "tuple[float, float]
     return x0 + n * math.cos(a), y0 + n * math.sin(a)
 
 
-def _anchored(old: Obj, new: Obj, corner: "tuple[float, float]") -> Obj:
-    """Nowy rozmiar, a wskazany róg (ułamki boków) zostaje na miejscu."""
-    ax, ay = apply(old.matrix(), corner[0] * old.w, corner[1] * old.h)
-    bx, by = apply(new.matrix(), corner[0] * new.w, corner[1] * new.h)
-    return new.moved(ax - bx, ay - by)
+def _elsewhere(o: Obj, old: Obj) -> bool:
+    """Czy obiekt treści wygląda inaczej tak, że strona musi go dopiero narysować: inne miejsce, kształt albo wpis."""
+    return part_matrix(o) != part_matrix(old) or o.part.nodes != old.part.nodes or o.part.text != old.part.text

@@ -138,6 +138,13 @@ def size_of(d: QTextDocument, o: Obj) -> "tuple[float, float]":
     return (o.w if o.wrap else s.width() / K), s.height() / K
 
 
+def baseline(d: QTextDocument) -> float:
+    """Linia pisma pierwszego wiersza (od góry pola)."""
+    d.documentLayout().documentSize()                       # wymusza układ
+    lay = d.begin().layout()
+    return (lay.position().y() + lay.lineAt(0).y() + lay.lineAt(0).ascent()) / K
+
+
 _docs: "OrderedDict[tuple, QTextDocument]" = OrderedDict()
 
 
@@ -275,7 +282,7 @@ class FontPool:
         self._fonts: "OrderedDict[tuple, _Font]" = OrderedDict()
 
     def of(self, font: QRawFont) -> "_Font":
-        key = _key(font)
+        key = face(font)
         f = self._fonts.get(key)
         if f is None:
             f = self._fonts[key] = _Font(font)
@@ -291,7 +298,7 @@ class FontPool:
 _made: "OrderedDict[tuple, list]" = OrderedDict()           # ten sam napis na wielu stronach = ta sama część czcionki
 
 
-def _key(font: QRawFont) -> tuple:
+def face(font: QRawFont) -> tuple:
     return font.familyName(), font.styleName(), font.weight(), font.style().value
 
 
@@ -324,7 +331,7 @@ class _Font:
     def parts(self) -> "list[tuple[Res, dict[int, bytes]]]":
         """[(zasób, {glif: kod})] – Type3 mieści najwyżej 255 glifów, więc bywa ich kilka."""
         if self._parts is None:
-            key = (*_key(self.raw), tuple(sorted(self.used.items())))
+            key = (*face(self.raw), tuple(sorted(self.used.items())))
             self._parts = _made.get(key)
             if self._parts is None:
                 gids = sorted(self.used)
@@ -337,13 +344,6 @@ class _Font:
                 while len(_made) > 50:
                     _made.popitem(last=False)
         return self._parts
-
-    def advance(self, gid: int) -> float:
-        """Szerokość glifu w tysięcznych rozmiaru."""
-        r = QRawFont(self.raw)
-        r.setPixelSize(1000)
-        p = r.advancesForGlyphIndexes([gid])
-        return p[0].x() if p else 0.0
 
 
 def _flate(data: bytes, extra: str = "") -> "tuple[str, bytes]":
@@ -554,7 +554,7 @@ def _show(name: str, size: float, glyphs, codes, font: _Font) -> bytes:
                     parts.append(numbers(round(shift, 1)))
                     at -= round(shift, 1) * size / 1000
                 parts.append(b"<" + codes[gid].hex().encode() + b">")
-                at += _advance(font, gid) * size / 1000
+                at += advance(font.raw, gid) * size / 1000
             if not parts:
                 continue
             show = b"[" + b"".join(parts) + b"] TJ"
@@ -585,10 +585,14 @@ def _unclear(reading, line, font: _Font) -> "tuple[int, int, str | None]":
 _advances: "dict[tuple, float]" = {}
 
 
-def _advance(font: _Font, gid: int) -> float:
-    key = (*_key(font.raw), gid)
+def advance(font: QRawFont, gid: int) -> float:
+    """Szerokość glifu w tysięcznych rozmiaru – dokładnie tyle, ile trafia do pliku."""
+    key = (*face(font), gid)
     if key not in _advances:
-        _advances[key] = float(f"{font.advance(gid):.4g}")  # dokładnie tyle, ile wpisano w szerokościach
+        big = QRawFont(font)
+        big.setPixelSize(1000)
+        p = big.advancesForGlyphIndexes([gid])
+        _advances[key] = float(f"{p[0].x():.4g}") if p else 0.0
     return _advances[key]
 
 

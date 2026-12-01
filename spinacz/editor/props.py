@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
@@ -19,7 +20,7 @@ from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, PART, RECT, SIGNA
 
 KIND_NAMES = {TEXT: N_("Tekst"), IMAGE: N_("Obraz"), RECT: N_("Prostokąt"), ELLIPSE: N_("Elipsa"), LINE: N_("Linia"),
               ARROW: N_("Strzałka"), INK: N_("Rysunek odręczny")}
-PART_NAMES = {D.IMAGE: N_("Obraz"), D.PATH: N_("Kształt"), D.SHADING: N_("Gradient"), D.GROUP: N_("Grupa")}
+PART_NAMES = {D.TEXT: N_("Tekst"), D.IMAGE: N_("Obraz"), D.PATH: N_("Kształt"), D.SHADING: N_("Gradient"), D.GROUP: N_("Grupa")}
 ROLE_NAMES = {WATERMARK: N_("Znak wodny"), SIGNATURE: N_("Podpis")}
 SIZES = ("6", "7", "8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "60", "72", "96", "144")
 WIDTHS = ("0.5", "0.75", "1", "1.5", "2", "3", "4", "6", "8", "12")
@@ -190,9 +191,18 @@ class ColorButton(QToolButton):
             self._pick(c.name())
 
 
+class LineInfo(NamedTuple):
+    """Wiersz tekstu strony (albo kilka naraz)."""
+    font: str
+    size: float                                             # 0 – nie ma jednego rozmiaru
+    typable: bool                                           # czy da się poprawić wpis
+    foreign: "tuple[tuple[str, str], ...]" = ()             # (czcionka zastępcza, znaki)
+    lost: str = ""
+
+
 class Props(QFrame):
     changed = Signal(object, str)                           # {pole: wartość}, klucz łączenia zmian
-    command = Signal(str)                                   # front back duplicate delete replace crop nodes open restore
+    command = Signal(str)                                   # front back duplicate delete edit replace crop nodes open restore
     unlock = Signal()                                       # podać hasło właściciela
     chosen = Signal()                                       # skończony wybór wartości – można pisać dalej
 
@@ -229,6 +239,7 @@ class Props(QFrame):
         self.btn_unlock.hide()
         self.lay.addWidget(self.btn_unlock)
         self._build_part()
+        self._build_line()
         self._build_text()
         self._build_figure()
         self._build_common()
@@ -319,11 +330,34 @@ class Props(QFrame):
             b.clicked.connect(lambda _=False: self.command.emit(name))
             v.addWidget(b)
             return b
+        self.btn_edit = button("type", tr("Zmień tekst"), "edit")
         self.btn_replace = button("image", tr("Zamień obraz…"), "replace")
         self.btn_crop = button("crop", tr("Przytnij"), "crop", True)
         self.btn_nodes = button("spline", tr("Edytuj węzły"), "nodes", True)
         self.btn_open = button("group", tr("Otwórz grupę"), "open")
         self.btn_restore = button("rotate-ccw", tr("Przywróć oryginał"), "restore")
+
+    def _build_line(self) -> None:
+        """Wiersz tekstu strony."""
+        self.line_box, v = self._group()
+        v.addWidget(label(tr("Czcionka")))
+        self.line_font = QLabel()
+        self.line_font.setWordWrap(True)
+        self.line_font.setTextFormat(Qt.PlainText)
+        v.addWidget(self.line_font)
+        self.line_note = QLabel()
+        self.line_note.setObjectName("Muted")
+        self.line_note.setWordWrap(True)
+        self.line_note.setTextFormat(Qt.PlainText)
+        v.addWidget(self.line_note)
+        self.line_size = self._values(SIZES, "line_size", 1, 1000)
+        self.line_size_label = label(tr("Rozmiar (pt)"), self.line_size)
+        v.addWidget(self.line_size_label)
+        v.addWidget(self.line_size)
+        self.line_fill = ColorButton(self.theme)
+        self.line_fill.picked.connect(lambda c: self._emit("fill", c))
+        v.addWidget(label(tr("Kolor"), self.line_fill))
+        v.addWidget(self.line_fill)
 
     def _build_text(self) -> None:
         self.text_box, v = self._group()
@@ -425,17 +459,18 @@ class Props(QFrame):
         self.btn_unlock.setVisible(password)
 
     def show_objects(self, objs: "list[Obj]", tool: "Obj | None", content: bool = False, mode: str = "",
-                     shapes: bool = False, opens: bool = False, changed: bool = False) -> None:
+                     shapes: bool = False, opens: bool = False, changed: bool = False, line: "LineInfo | None" = None) -> None:
         """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź. content – wybiera się obiekty
-        oryginalnej treści, mode – węzły albo przycinanie; shapes, opens, changed – co da się zrobić z zaznaczonym."""
+        oryginalnej treści, mode – węzły albo przycinanie; shapes, opens, changed – co da się zrobić z zaznaczonym; line – same
+        wiersze tekstu."""
         shown = objs or ([tool] if tool is not None else [])
         self._filling = True
         self.btn_unlock.hide()
         try:
             if not shown:
                 self.title.setText(tr("Właściwości"))
-                self.hint.setText(tr("Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\n"
-                                     "Dwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.") if content else
+                self.hint.setText(tr("Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\n"
+                                     "Dwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.") if content else
                                   tr("Wybierz narzędzie na górze albo kliknij obiekt dopisany do strony.\n\n"
                                      "Dwuklik na tekście – zmiana wpisu."))
             elif len(objs) > 1:
@@ -459,8 +494,10 @@ class Props(QFrame):
             parts = [o for o in objs if o.kind == PART]
             self.text_box.setVisible(bool(texts) and kinds == {TEXT})
             self.figure_box.setVisible(bool(figures) and not kinds & {TEXT, IMAGE} and
-                                       (not parts or kinds == {PART} and all(any(o.part.paints) for o in parts)))
+                                       (not parts or kinds == {PART} and all(any(o.part.paints) and o.part.kind != D.TEXT for o in parts)))
+            self._show_line(parts[0] if parts else None, line)
             self._show_part(parts[0] if parts and len(objs) == 1 else None, mode, shapes, opens)
+            self.btn_edit.setEnabled(line is not None and line.typable)
             self.btn_restore.setVisible(changed)
             self.part_box.setVisible(bool(parts) and (changed or len(objs) == 1))
             self.common_box.setVisible(bool(shown))
@@ -481,6 +518,7 @@ class Props(QFrame):
 
     def _show_part(self, o: "Obj | None", mode: str, shapes: bool, opens: bool) -> None:
         kind = o.part.kind if o is not None else ""
+        self.btn_edit.setVisible(kind == D.TEXT)
         self.btn_replace.setVisible(kind == D.IMAGE)
         self.btn_crop.setVisible(kind == D.IMAGE)
         self.btn_crop.setChecked(mode == "crop")
@@ -489,6 +527,22 @@ class Props(QFrame):
         self.btn_nodes.setChecked(mode == "nodes")
         self.btn_open.setVisible(kind == D.GROUP)
         self.btn_open.setEnabled(opens)
+
+    def _show_line(self, o: "Obj | None", line: "LineInfo | None") -> None:
+        self.line_box.setVisible(line is not None)
+        if line is None:
+            return
+        self.line_font.setText(line.font or "–")
+        notes = [tr("Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.", chars=" ".join(chars), font=name)
+                 for name, chars in line.foreign]
+        if line.lost:
+            notes.append(tr("Znaki, których nie da się zapisać: {chars}", chars=" ".join(line.lost)))
+        self.line_note.setText("\n".join(notes))
+        self.line_note.setVisible(bool(notes))
+        for w in (self.line_size, self.line_size_label):
+            w.setVisible(line.size > 0)
+        self._show(self.line_size, "line_size", line.size)
+        self.line_fill.set_color(o.fill)
 
     def _fill_text(self, o: Obj) -> None:
         family = o.font or typeset.default_family()

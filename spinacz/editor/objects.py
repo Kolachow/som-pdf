@@ -36,6 +36,7 @@ class Part(NamedTuple):
     removed: bool = False
     image: str = ""                                         # zasób, który go zastępuje
     nodes: tuple = ()                                       # nowa ścieżka: ((operator, liczby), …) w układzie obiektu
+    text: "str | None" = None                               # nowy wpis wiersza
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,13 @@ def cropped(o: Obj, crop) -> Obj:
     cx, cy = apply(m, ((crop[0] + crop[2]) / 2 - left) * bw, ((crop[1] + crop[3]) / 2 - top) * bh)
     w, h = (crop[2] - crop[0]) * bw, (crop[3] - crop[1]) * bh
     return replace(o, x=cx - w / 2, y=cy - h / 2, w=w, h=h, part=o.part._replace(crop=tuple(crop)))
+
+
+def anchored(old: Obj, new: Obj, at: "tuple[float, float]", to: "tuple[float, float]") -> Obj:
+    """Nowy obiekt tak przesunięty, żeby jego punkt to leżał tam, gdzie punkt at starego (ułamki boków)."""
+    ax, ay = apply(old.matrix(), at[0] * old.w, at[1] * old.h)
+    bx, by = apply(new.matrix(), to[0] * new.w, to[1] * new.h)
+    return new.moved(ax - bx, ay - by)
 
 
 def _distance(x: float, y: float, a, b) -> float:

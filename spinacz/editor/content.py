@@ -3,6 +3,7 @@ zamieniają się na zmiany bajtów (edit.patch)."""
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import replace
 
 import pymupdf as fitz
@@ -10,14 +11,15 @@ from pymupdf import mupdf
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QImage, QPainterPath, QPainterPathStroker, QTransform
 
-from ..edit import colors, dom as D
+from ..edit import colors, dom as D, textline
 from ..edit.delta import Delta
 from ..edit.dom import Box, Matrix, Node, PageDom, apply, inverse, mul
 from ..edit.isolate import Scratch
 from ..edit.patch import PatchSet, paints, parse_path
 from ..edit.resources import get, lookup
 from ..pdfcore import FITZ_LOCK
-from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, new_id, part_matrix, part_scale, placed
+from . import fallback
+from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, anchored, new_id, part_matrix, part_scale, placed
 
 EDITABLE = (D.IMAGE, D.PATH, D.SHADING, D.GROUP)
 MIN_FRAME = 0.5                                             # pt – linia też musi mieć pole, za które da się ją złapać
@@ -37,6 +39,11 @@ def id_of(node: int) -> int:
     return -node - 1
 
 
+def _inside(box: Box, clip: Box) -> bool:
+    c = clip.grown(0.6)
+    return c.x0 <= box.x0 and c.y0 <= box.y0 and c.x1 >= box.x1 and c.y1 >= box.y1
+
+
 class Content:
     """Spis obiektów jednej strony (układ ekranu)."""
 
@@ -50,6 +57,8 @@ class Content:
                 self.parent[n.id] = groups.get(n.anchor.path, -1)
             if n.kind == D.GROUP:
                 groups[n.anchor.path + (n.anchor.start,)] = n.id
+        self.lines: "dict[int, textline.Line]" = {}         # pierwszy napis → cały wiersz (w edytorze jeden obiekt)
+        self.line_of: "dict[int, int]" = {}
         self._objs: "dict[int, Obj | None]" = {}
         self._paths: "dict[int, QPainterPath]" = {}
         self._boxes: "dict[int, tuple]" = {}
@@ -58,12 +67,20 @@ class Content:
         self._sprites: "dict[tuple, tuple]" = {}
         self._wrap = {n.id for n in dom.nodes if n.kind == D.GROUP and n.children and self._page_like(n)}
         self.leaves = [n.id for n in dom.nodes if n.kind != D.GROUP and self._visible(n)]
+        with FITZ_LOCK:
+            for line in textline.lines(dom, [i for i in self.leaves if self._legible(dom.nodes[i])]):
+                first = min(line.ids)
+                self.lines[first] = line
+                self.line_of.update(dict.fromkeys(line.ids, first))
+        self._typist: "textline.Typist | None" = None
+        self._typed: "dict[tuple[int, str], textline.Typed]" = {}
 
     def close(self) -> None:
         with FITZ_LOCK:
             scratch, self._scratch = self._scratch, None
             if scratch is not None:
                 scratch.close()
+            self._typist = None
         self._sprites.clear()
 
     # ------------------------------------------------------------- spis
@@ -88,10 +105,23 @@ class Content:
             return n.kind in (D.SHADING, D.PATH) and max(b.x1 - b.x0, b.y1 - b.y0) > 0
         return max(b.x1 - b.x0, b.y1 - b.y0) > 0.01
 
+    @staticmethod
+    def _legible(n: Node) -> bool:
+        """Napis, który widać i który da się zmienić (nie warstwa tekstu pod skanem ani przycięcie z liter)."""
+        return n.kind == D.TEXT and n.text.font is not None and n.text.render < 3 and bool(n.string.strip()) \
+            and abs(n.text.size * n.text.th) > 1e-9
+
+    def members(self, i: int) -> "list[int]":
+        """Obiekty strony, z których składa się obiekt edytora."""
+        line = self.lines.get(i)
+        return [i] if line is None else line.ids
+
     def box(self, i: int) -> "tuple[float, float, float, float]":
         """Ramka obiektu na ekranie, przycięta do strony z zapasem."""
         if i not in self._boxes:
             b, m = self.dom.nodes[i].bbox, self.to_screen
+            for k in self.members(i):
+                b = b | self.dom.nodes[k].bbox
             pts = [apply(m, x, y) for x, y in ((b.x0, b.y0), (b.x1, b.y0), (b.x0, b.y1), (b.x1, b.y1))]
             s = Box.of(pts)
             self._boxes[i] = tuple(s & Box(-self.size[0], -self.size[1], 2 * self.size[0], 2 * self.size[1])) \
@@ -111,6 +141,8 @@ class Content:
 
     def editable(self, i: int) -> bool:
         n = self.dom.nodes[i]
+        if n.kind == D.TEXT:
+            return i in self.lines
         return n.kind in EDITABLE and i not in self._wrap and self._shows(i)
 
     def _shows(self, i: int) -> bool:
@@ -153,7 +185,7 @@ class Content:
 
     def outer(self, i: int, inside: "int | None") -> "int | None":
         """Obiekt, który zaznacza się kliknięciem liścia i: największa grupa (w otwartej grupie – jej część)."""
-        chain = [i, *self.ancestors(i)]
+        chain = [self.line_of.get(i, i), *self.ancestors(i)]
         if inside is not None:
             if inside not in chain:
                 return None
@@ -180,6 +212,8 @@ class Content:
     # ------------------------------------------------------------- obiekt
     def frame(self, i: int) -> "tuple[float, float, float, float, float]":
         n = self.dom.nodes[i]
+        if i in self.lines and not self.lines[i].free:
+            return self._line_frame(self.lines[i])
         if n.kind == D.IMAGE:
             m = mul(n.ctm, self.to_screen)
             (ux, uy), (vx, vy) = m[:2], m[2:4]
@@ -200,6 +234,15 @@ class Content:
         if y1 - y0 < MIN_FRAME:
             y0, y1 = (y0 + y1 - MIN_FRAME) / 2, (y0 + y1 + MIN_FRAME) / 2
         return x0, y0, x1 - x0, y1 - y0, 0.0
+
+    def _line_frame(self, line: textline.Line) -> "tuple[float, float, float, float, float]":
+        """Ramka wiersza wzdłuż jego linii pisma."""
+        m = self.to_screen
+        (ax, ay), (bx, by), (cx, cy) = (apply(m, *line.at(a, b)) for a, b in ((line.a0, line.hi), (line.a1, line.hi), (line.a0, line.lo)))
+        w, h = max(math.hypot(bx - ax, by - ay), MIN_FRAME), max(math.hypot(cx - ax, cy - ay), MIN_FRAME)
+        angle = round(math.degrees(math.atan2(by - ay, bx - ax)), 4)
+        mx, my = (bx + cx) / 2, (by + cy) / 2
+        return mx - w / 2, my - h / 2, w, h, 0.0 if abs(angle) < 0.01 else angle
 
     def _extent(self, i: int) -> tuple:
         n = self.dom.nodes[i]
@@ -232,8 +275,16 @@ class Content:
             can = (True, True)
         elif n.kind == D.IMAGE and self._stencil(n):
             fill, can = self.color(n.fill, n), (True, False)
+        elif n.kind == D.TEXT:
+            used = {self.color(*self._ink(self.dom.nodes[k])) for k in self.members(i)}
+            fill, can = used.pop() if len(used) == 1 else UNKNOWN, (True, False)
         part = Part(i, n.kind, full, (fill, stroke, width, n.alpha), can)
         return Obj(PART, x, y, w, h, id=id_of(i), angle=angle, opacity=n.alpha, fill=fill, stroke=stroke, width=width, part=part)
+
+    @staticmethod
+    def _ink(n: Node) -> "tuple[D.NativeColor, Node]":
+        """Kolor liter (albo samych ich obrysów)."""
+        return n.stroke if n.text.render == 1 else n.fill, n
 
     @staticmethod
     def _unit(n: Node) -> float:
@@ -270,6 +321,8 @@ class Content:
                 return left * fw - margin <= lx <= right * fw + margin and top * fh - margin <= ly <= bottom * fh + margin
             if o.part.nodes:
                 x0, y0, x1, y1 = fx, fy, fx + fw, fy + fh
+            elif o.part.text is not None:                   # ramka po zmianie wpisu
+                x0, y0, x1, y1 = replace(o, x=fx, y=fy, w=fw, h=fh, angle=angle).bounds()
         if not (x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin):
             return False
         if n.kind == D.IMAGE:
@@ -278,6 +331,10 @@ class Content:
                 return True
             lx, ly = apply(m, x, y)
             return -0.02 <= lx <= 1.02 and -0.02 <= ly <= 1.02
+        if n.kind == D.TEXT:
+            full = o.part.full if o is not None else self.frame(i)
+            lx, ly = apply(inverse(placed(*full)), x, y)
+            return -margin <= lx <= full[2] + margin and -margin <= ly <= full[3] + margin
         if n.kind != D.PATH:
             return True
         p = self.path(i) if o is None or not o.part.nodes else qt_path(o.part.nodes, mul(n.ctm, self.to_screen))
@@ -310,14 +367,32 @@ class Content:
             if back is not None:
                 for k in ids:
                     points[k] = apply(back, *points.get(k, (x, y)))
+        thin = loose = None                                 # linia trafiona z zapasem i wiersz trafiony z zapasem
+        seen: "set[int]" = set()
         for i in reversed(self.leaves):
-            if i in gone:
+            i = self.line_of.get(i, i)
+            if i in gone or i in seen:
                 continue
-            if self._touches(i, *points.get(i, (x, y)), margin, changed.get(i)):
-                k = self.outer(i, inside)
-                if k is not None:
+            kind, at, o = self.dom.nodes[i].kind, points.get(i, (x, y)), changed.get(i)
+            if kind == D.TEXT:
+                seen.add(i)
+            elif thin is not None:                          # wpis nad podkreśleniem jest ważniejszy niż ono, reszta nie
+                continue
+            if not self._touches(i, *at, margin, o):
+                continue
+            k = self.outer(i, inside)
+            if k is None:
+                continue
+            exact = self._touches(i, *at, 0.0, o)
+            if kind == D.TEXT:
+                if exact:
                     return k
-        return None
+                loose = k if loose is None else loose
+            elif kind == D.PATH and not exact:
+                thin = k
+            else:
+                return loose if loose is not None and self.large(i) else k
+        return thin if thin is not None else loose
 
     def shape(self, o: Obj) -> tuple:
         """Ścieżka obiektu (układ obiektu)."""
@@ -359,14 +434,115 @@ class Content:
                 out.append(i)
         return out
 
+    # ------------------------------------------------------------- tekst
+    def typist(self) -> textline.Typist:
+        if self._typist is None:
+            self._typist = textline.Typist(self.doc, self.dom)
+        return self._typist
+
+    def text(self, o: Obj) -> str:
+        """Wpis wiersza."""
+        if o.part.text is not None:
+            return o.part.text
+        with FITZ_LOCK:
+            return self.typist().wording(self.lines[o.part.node]).string
+
+    def typable(self, o: Obj) -> bool:
+        if o.part.kind != D.TEXT:
+            return False
+        with FITZ_LOCK:
+            return self.typist().typable(self.lines[o.part.node])
+
+    def typed(self, o: Obj, text: str) -> textline.Typed:
+        """Jak zapisać wiersz z tym wpisem: czym i czego się nie da."""
+        key = o.part.node, text
+        if key not in self._typed:
+            with FITZ_LOCK:
+                self._typed[key] = self.typist().retype(self.lines[o.part.node], text, fallback.write)
+            while len(self._typed) > 500:
+                del self._typed[next(iter(self._typed))]
+        return self._typed[key]
+
+    def writable(self, o: Obj, text: str) -> str:
+        """Wpis bez znaków, których nie da się zapisać."""
+        lost = self.typed(o, text).lost
+        with FITZ_LOCK:
+            old = self.typist().wording(self.lines[o.part.node]).string
+        return "".join(c for c in text if c not in lost or c in old)
+
+    def font(self, o: Obj):
+        """Czcionka, którą napisana jest największa część wiersza."""
+        nodes = [self.dom.nodes[k] for k in self.members(o.part.node)]
+        return max(nodes, key=lambda n: len(n.string.strip())).text.font
+
+    def looks(self, o: Obj, text: str) -> "list[tuple[int, object, float, str]]":
+        """Kawałki wpisu o jednym wyglądzie: (ile znaków, czcionka, rozmiar względem wiersza, kolor)."""
+        line = self.lines[o.part.node]
+        size = {r.id: r.em / line.em for r in line.runs}
+        with FITZ_LOCK:
+            owners = self.typist().owners(line, text)
+        known: "dict[int, tuple]" = {}
+        out: "list[tuple]" = []
+        for k in owners:
+            if k not in known:
+                n = self.dom.nodes[k]
+                known[k] = n.text.font, size.get(k, 1.0), self.color(*self._ink(n)) if o.fill == o.part.was[0] else o.fill
+            if out and out[-1][1:] == known[k]:
+                out[-1] = (out[-1][0] + 1, *known[k])
+            else:
+                out.append((1, *known[k]))
+        return out
+
+    def font_name(self, o: Obj) -> str:
+        return re.sub(r"^[A-Z]{6}\+", "", self.font(o).name).replace(",", "-")
+
+    def font_size(self, o: Obj) -> float:
+        """Rozmiar pisma na ekranie; 0 – nie ma jednego (pismo pionowe)."""
+        line = self.lines[o.part.node]
+        return 0.0 if line.free else line.em / (line.hi - line.lo) * o.h
+
+    def baseline(self, o: Obj) -> float:
+        """Linia pisma jako ułamek wysokości ramki."""
+        line = self.lines[o.part.node]
+        return line.hi / (line.hi - line.lo)
+
+    def sized(self, o: Obj, size: float) -> Obj:
+        """Inny rozmiar pisma; początek wiersza zostaje na miejscu."""
+        k = size / self.font_size(o)
+        at = (0.0, self.baseline(o))
+        return anchored(o, replace(o, w=o.w * k, h=o.h * k), at, at)
+
+    def retyped(self, o: Obj, text: str) -> Obj:
+        """Wiersz z nowym wpisem; jego początek zostaje na miejscu."""
+        i = o.part.node
+        x, y, w, h, angle = old = self.obj(i).part.full
+        part = o.part._replace(text=None, full=old)
+        with FITZ_LOCK:
+            if text != self.typist().wording(self.lines[i]).string:
+                grow = self.typed(o, text).grow * math.hypot(*self.to_screen[:2])
+                wide = max(w + grow, MIN_FRAME)
+                a, b = Obj(PART, x, y, w, h, angle=angle), Obj(PART, x, y, wide, h, angle=angle)
+                b = anchored(a, b, (0.0, 0.5), (0.0, 0.5))
+                part = part._replace(text=text, full=(b.x, b.y, wide, h, angle))
+        if part.full == o.part.full:
+            return replace(o, part=part)
+        new = anchored(o, replace(o, w=part.full[2] * o.w / o.part.full[2], part=part), (0.0, 0.5), (0.0, 0.5))
+        was = self.obj(i)                                   # przywrócony wpis: dokładnie to samo miejsce
+        if all(abs(getattr(new, k) - getattr(was, k)) < 1e-6 for k in "xywh"):
+            new = replace(new, x=was.x, y=was.y, w=was.w, h=was.h)
+        return new
+
     # ------------------------------------------------------------- zmiany
     def same(self, o: Obj) -> bool:
         """Czy obiekt niczym nie różni się od oryginału."""
         return o == self.obj(o.part.node)
 
-    def patch(self, ps: PatchSet, o: Obj, images, place: bool = True) -> None:
+    def patch(self, ps: PatchSet, o: Obj, images, place: bool = True, fonts: "fallback.Substitutes | None" = None) -> None:
         """Dokłada do łatki zmiany obiektu. place=False – bez przesunięcia (wygląd w pierwotnym miejscu)."""
         part, node = o.part, self.dom.nodes[o.part.node]
+        if part.kind == D.TEXT:
+            self._patch_line(ps, o, place, fonts)
+            return
         if part.removed:
             ps.delete(node)
             return
@@ -403,18 +579,69 @@ class Content:
         if not parts:
             return None
         ps = PatchSet(self.dom)
+        fonts = fallback.Substitutes()
         for o in parts:
-            self.patch(ps, o, images)
+            self._collect(o, fonts)
+        for o in parts:
+            self.patch(ps, o, images, fonts=fonts)
         return ps.delta()
+
+    def _collect(self, o: Obj, fonts: "fallback.Substitutes") -> None:
+        """Znaki, które wiersz napisze czcionkami zastępczymi."""
+        if o.part.kind == D.TEXT and o.part.text is not None and not o.part.removed:
+            typed = self.typed(o, o.part.text)
+            for k, items in typed.items.items():
+                fonts.use(self.dom.nodes[k].text.font, "".join(ch for ch, _ in typed.foreign), items)
+
+    def _patch_line(self, ps: PatchSet, o: Obj, place: bool, fonts: "fallback.Substitutes | None") -> None:
+        part, line = o.part, self.lines[o.part.node]
+        typed = None
+        if part.text is not None and not part.removed:
+            typed = self.typed(o, part.text)
+            if fonts is None:
+                fonts = fallback.Substitutes()
+                self._collect(o, fonts)
+        m = part_matrix(o) if place else D.IDENTITY
+        grown = None
+        if typed is not None and typed.grow > 0:
+            pad = 0.25 * (line.hi - line.lo)
+            grown = Box.of([line.at(a, b) for a in (line.a0, line.a1 + typed.grow) for b in (line.lo + pad, line.hi - pad)])
+        for n in (self.dom.nodes[k] for k in line.ids):
+            if part.removed:
+                ps.delete(n)
+                continue
+            if o.fill != part.was[0] and o.fill:
+                if n.text.render != 1:
+                    ps.recolor(n, colors.native(o.fill, n.fill, False))
+                if n.text.render == 1 or n.text.render == 2 and self.color(n.stroke, n) == self.color(n.fill, n):
+                    ps.recolor(n, colors.native(o.fill, n.stroke, True), True)
+            if o.opacity != part.was[3]:
+                ps.alpha(n, o.opacity)
+            if typed is not None and n.id in typed.items:
+                items, res = fonts.resolve(typed.items[n.id])
+                ps.set_text(n, items)
+                for r in res:
+                    ps.add(r)
+                if grown is not None and not _inside(grown, n.clip):
+                    ps.unclip(n)
+            d = typed.shift.get(n.id, 0.0) if typed is not None else 0.0
+            if d:
+                ps.transform(n, (1.0, 0.0, 0.0, 1.0, d * line.u[0], d * line.u[1]))
+            if m != D.IDENTITY:
+                ps.transform(n, mul(mul(self.to_screen, m), self.matrix))
 
     def cut(self, o: Obj) -> bool:
         """Czy obiekt w nowym miejscu wyglądałby inaczej: leży we wspólnym przycięciu kilku obiektów, w grupie albo w masce
         albo jest wypełniony wzorem (wzór nie przesuwa się z obiektem)."""
-        n = self.dom.nodes[o.part.node]
-        moved = part_matrix(o) != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-        if not moved and not o.part.nodes:
+        moved = part_matrix(o) != D.IDENTITY
+        if not moved and not o.part.nodes and o.part.text is None:
             return False
-        if moved and ((n.scope.held if n.scope is not None else n.held) or self._patterned(o)):
+        if moved and self._patterned(o):
+            return True
+        return any(self._cut(self.dom.nodes[k], o, moved) for k in self.members(o.part.node))
+
+    def _cut(self, n: Node, o: Obj, moved: bool) -> bool:
+        if moved and (n.scope.held if n.scope is not None else n.held):
             return True
         if n.scope is None and n.cut:
             return moved
@@ -422,17 +649,19 @@ class Content:
         if clip == D.EVERYTHING:
             return False
         m = self.matrix
-        box = Box.of([apply(m, *p) for p in o.corners()])
+        pad = 0.25 * o.h if n.kind == D.TEXT else 0.0       # ramka wiersza jest wyższa od liter
+        at = o.matrix()
+        box = Box.of([apply(m, *apply(at, x, y)) for x in (0.0, o.w) for y in (pad, o.h - pad)])
         page = Box.of([apply(m, *p) for p in ((0, 0), (self.size[0], 0), (0, self.size[1]), self.size)])
-        box = box & page
-        c = clip.grown(0.6)
-        return not (c.x0 <= box.x0 and c.y0 <= box.y0 and c.x1 >= box.x1 and c.y1 >= box.y1)
+        return not _inside(box & page, clip)
 
     def _patterned(self, o: Obj) -> bool:
         n, (fill, stroke, *_) = self.dom.nodes[o.part.node], o.part.was
         if n.kind == D.PATH:
             f, s = paints(n.paint)
             used = [(n.fill, f and o.fill == fill), (n.stroke, s and o.stroke == stroke)]
+        elif n.kind == D.TEXT:
+            used = [(self._ink(self.dom.nodes[k])[0], o.fill == fill) for k in self.members(n.id)]
         else:
             used = [(n.fill, o.part.paints[0] and o.fill == fill)]
         with FITZ_LOCK:
@@ -470,6 +699,9 @@ class Content:
             self._scratch = Scratch(self.doc, self.pno, self.dom)
         return self._scratch
 
+    def _all(self, objs) -> "list[int]":
+        return [k for o in objs for k in self.members(o.part.node)]
+
     def _inner(self, o: Obj, objs: "dict[int, Obj]") -> "list[Obj]":
         """Zmienione obiekty z wnętrza grupy."""
         inside = self.dom.nodes[o.part.node].children
@@ -497,6 +729,8 @@ class Content:
         x, y, w, h, _ = o.part.full
         own = QRectF(x, y, w, h)
         found = [own]
+        if n.kind == D.TEXT:                                # litery wystają ponad ramkę wiersza i poza jego końce
+            return 0.5 * h
         if n.kind == D.PATH and o.stroke:
             found.append(self._stroked(qt_path(self.shape(o), mul(n.ctm, self.to_screen)), o.width))
         elif n.kind == D.GROUP:
@@ -547,7 +781,7 @@ class Content:
                 self.patch(ps, k, images)
         with FITZ_LOCK:
             s = self.scratch()
-            pno = s.only(ps, [o.part.node for o in objs], self._hidden)
+            pno = s.only(ps, self._all(objs), self._hidden)
             try:
                 pix = s.picture(pno, (r.left(), r.top(), r.right(), r.bottom()), z)
             finally:
@@ -574,7 +808,7 @@ class Content:
             self.patch(ps, k, images)
         with FITZ_LOCK:
             s = self.scratch()
-            pno = s.only(ps, [o.part.node], self._hidden)
+            pno = s.only(ps, self._all([o]), self._hidden)
             try:
                 form = s.form(pno, (left * w - g, top * h - g, right * w + g, bottom * h + g), placed(x, y, w, h, angle))
             finally:
@@ -598,7 +832,7 @@ class Content:
         dx, dy = (shift[4], shift[5]) if shift is not None else (0.0, 0.0)
         with FITZ_LOCK:
             s = self.scratch()
-            pno = s.only(ps, [o.part.node for o in objs], self._hidden)
+            pno = s.only(ps, self._all(objs), self._hidden)
             try:
                 form = s.form(pno, (r.left() - dx, r.top() - dy, r.right() - dx, r.bottom() - dy))
             finally:

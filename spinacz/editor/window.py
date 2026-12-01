@@ -1,4 +1,4 @@
-"""Okno edycji stron: dopisywanie tekstu, obrazów, figur, znaku wodnego i podpisu; zmiany obrazów i rysunków strony."""
+"""Okno edycji stron: dopisywanie tekstu, obrazów, figur, znaku wodnego i podpisu; zmiany tekstu, obrazów i rysunków strony."""
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ from . import signature, typeset
 from .canvas import CONTENT, CROP, NODES, SELECT, EditView, plain
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, PART, RECT, TEXT, WATERMARK, WHOLE, Obj, from_json, new_id,
                       part_scale)
-from .props import KIND_NAMES, Props
+from .props import KIND_NAMES, LineInfo, Props
 from .session import PageError, Session
 from .watermark import WatermarkDialog, numbers_text
 
@@ -101,6 +101,7 @@ class EditorDialog(QDialog):
         self.view.watermarkRequested.connect(self._watermark)
         self.view.modeChanged.connect(self._refresh)
         self.view.refused.connect(self._refuse)
+        self.view.unwritable.connect(self._unwritable)
         self.view.navigate.connect(self._navigate)
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu)
@@ -151,7 +152,7 @@ class EditorDialog(QDialog):
 
         tool(SELECT, "mouse-pointer-2", tr("Zaznacz"), tr("Zaznaczanie i przesuwanie (Esc)")) \
             .clicked.connect(lambda: self.view.set_tool(SELECT))
-        tool(CONTENT, "square-dashed-mouse-pointer", tr("Treść"), tr("Zmieniaj obrazy i rysunki, które są już na stronie")) \
+        tool(CONTENT, "square-dashed-mouse-pointer", tr("Treść"), tr("Zmieniaj tekst, obrazy i rysunki, które są już na stronie")) \
             .clicked.connect(lambda: self.view.set_tool(CONTENT))
         row.addSpacing(6)
         row.addWidget(self._vdiv())
@@ -397,8 +398,29 @@ class EditorDialog(QDialog):
             self.props.show_objects(sel, tool, self.view.tool == CONTENT, self.view.mode,
                                     one is not None and one.part.kind == D.PATH and self.view.can_shape(one),
                                     one is not None and self.view.can_open(one),
-                                    any(o.kind == PART and not c.same(o) for o in sel))
+                                    any(o.kind == PART and not c.same(o) for o in sel), self._line_info(sel))
         self._buttons()
+
+    def _line_info(self, sel) -> "LineInfo | None":
+        c = self.view.content
+        if not sel or c is None or any(o.kind != PART or o.part.kind != D.TEXT for o in sel):
+            return None
+        names, sizes = {c.font_name(o) for o in sel}, {round(c.font_size(o), 2) for o in sel}
+        foreign, lost = {}, ""
+        for o in sel:
+            if o.part.text is not None:
+                typed = c.typed(o, o.part.text)
+                for ch, name in typed.foreign:
+                    foreign.setdefault(name, {})[ch] = None
+                lost += typed.lost
+        return LineInfo(names.pop() if len(names) == 1 else "…", sizes.pop() if len(sizes) == 1 else c.font_size(sel[0]),
+                        len(sel) == 1 and (self.view.editing or c.typable(sel[0])),
+                        tuple((name, "".join(chars)) for name, chars in foreign.items()), "".join(dict.fromkeys(lost)))
+
+    def _unwritable(self, lost: str) -> None:
+        text = tr("Znaki, których nie da się zapisać: {chars}", chars=" ".join(lost)) if lost else \
+            tr("W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.")
+        QTimer.singleShot(0, lambda: QMessageBox.information(self, APP_NAME, text))
 
     def _locked(self, item: PageItem) -> bool:
         src = self.ws.source(item.sid)
@@ -457,9 +479,12 @@ class EditorDialog(QDialog):
             self._remember(self.view.tool, values)
             self._refresh()
 
-    @staticmethod
-    def _fitting(o: Obj, values: dict) -> dict:
-        """Wartości z panelu: grubość linii obiektu treści podaje się tak, jak ją widać po przeskalowaniu."""
+    def _fitting(self, o: Obj, values: dict) -> dict:
+        """Wartości z panelu: grubość linii obiektu treści podaje się tak, jak ją widać po przeskalowaniu, a rozmiar wiersza
+        to jego skala."""
+        if "line_size" in values:
+            new = self.view.content.sized(o, values["line_size"])
+            return {k: getattr(new, k) for k in "xywh"}
         if o.kind == PART and "width" in values:
             return {**values, "width": values["width"] / max(part_scale(o), 1e-6)}
         return values
@@ -475,6 +500,7 @@ class EditorDialog(QDialog):
         {"front": lambda: self._reorder(True), "back": lambda: self._reorder(False),
          "duplicate": self.view.duplicate_selected, "delete": self.view.delete_selected,
          "replace": self._replace_image, "restore": self.view.restore_selected,
+         "edit": lambda: self.view.begin_line(self.view.selected()[0]),
          "crop": lambda: self.view.set_mode("" if self.view.mode == CROP else CROP),
          "nodes": lambda: self.view.set_mode("" if self.view.mode == NODES else NODES),
          "open": lambda: self.view.open_group(self.view.selected()[0])}[name]()
@@ -611,7 +637,9 @@ class EditorDialog(QDialog):
         _copied[0] = self.item.uid if any(o.kind == PART for o in self.view.selected()) else None
         mime = QMimeData()
         mime.setData(MARK, QByteArray(_token))
-        text = "\n".join(o.text for o in sel if o.kind == TEXT)
+        lines = [self.view.content.text(o) if o.kind == PART else o.text for o in self.view.selected()
+                 if o.kind == TEXT or o.kind == PART and o.part.kind == D.TEXT]
+        text = "\n".join(lines)
         if text:
             mime.setText(text)
         QGuiApplication.clipboard().setMimeData(mime)
@@ -679,7 +707,9 @@ class EditorDialog(QDialog):
             m.addSeparator()
         one = sel[0] if len(sel) == 1 and sel[0].kind == PART else None
         if one is not None:
-            if one.part.kind == D.IMAGE:
+            if one.part.kind == D.TEXT:
+                add(tr("Zmień tekst"), "type", lambda: self._command("edit"), "Enter", self.view.content.typable(one))
+            elif one.part.kind == D.IMAGE:
                 add(tr("Zamień obraz…"), "image", self._replace_image)
                 add(tr("Przytnij"), "crop", lambda: self._command("crop"), "Enter")
             elif one.part.kind == D.PATH:
