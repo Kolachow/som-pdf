@@ -8,9 +8,9 @@ import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCharFormat,
-                           QTextCursor, QTextDocument, QTransform, qGray)
-from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem, QGraphicsTextItem, QGraphicsView, QStyle, QWidget
+from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath,
+                           QPalette, QPen, QPolygonF, QTextCharFormat, QTextCursor, QTextDocument, QTransform, qGray)
+from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem, QGraphicsTextItem, QGraphicsView, QWidget
 
 from ..edit import dom as D
 from ..edit.dom import apply, inverse
@@ -129,8 +129,26 @@ class _TextItem(QGraphicsTextItem):
         super().keyPressEvent(e)
 
     def paint(self, p, option, widget=None) -> None:
-        option.state &= ~QStyle.State_HasFocus              # czarna ramka Qt zasłaniałaby kursor na końcach wpisu
-        super().paint(p, option, widget)
+        """Nic: pole rysuje płótno (draw), bo dopisane obiekty rysują się nad całą sceną i by je zasłoniły."""
+
+    def draw(self, p: QPainter) -> None:
+        """Sam tekst i zaznaczenie; kursor rysuje płótno (wbudowany ma choćby włosową kreskę, a ramka fokusu by go zasłoniła)."""
+        ctx = QAbstractTextDocumentLayout.PaintContext()
+        ctx.palette = QApplication.palette()
+        c = self.textCursor()
+        if c.hasSelection():
+            group = QPalette.Active if self.hasFocus() else QPalette.Inactive
+            look = QTextCharFormat()
+            look.setBackground(ctx.palette.brush(group, QPalette.Highlight))
+            look.setForeground(ctx.palette.brush(group, QPalette.HighlightedText))
+            part = QAbstractTextDocumentLayout.Selection()
+            part.cursor, part.format = c, look
+            ctx.selections = [part]
+        p.save()
+        p.setTransform(self.sceneTransform(), True)
+        p.setOpacity(p.opacity() * self.opacity())
+        self.document().documentLayout().draw(p, ctx)
+        p.restore()
 
     def sceneEvent(self, e) -> bool:
         out = super().sceneEvent(e)
@@ -634,11 +652,13 @@ class EditView(PageView):
             bottom = min(1.0, max(fy, top + dy))
         return cropped(o, (left, top, right, bottom))
 
-    # ------------------------------------------------------------- tekst    # ------------------------------------------------------------- tekst
+    # ------------------------------------------------------------- tekst
     def begin_text(self, o: Obj, new: bool = False) -> None:
         self.finish_text()
         self._stop_drag()
         self._new_text = new
+        if o.under:
+            self._hide(o)                                   # rysuje go strona
         self._open_item(o, o)
         c = self._item.textCursor()
         c.movePosition(QTextCursor.End)
@@ -659,7 +679,7 @@ class EditView(PageView):
         self.look = Obj(TEXT, 0, 0, 1, 1, id=o.id, text=text, font=family, size=max(0.5, self.content.font_size(o)), bold=bold, italic=italic,
                         color=o.fill if o.fill not in ("", UNKNOWN) else "#000000")
         self._stretch = 1.0
-        self._hide_line(o)
+        self._hide(o)
         self._open_item(o, self.look)
         self._format_line(o, text)
         c = self._item.textCursor()
@@ -746,8 +766,8 @@ class EditView(PageView):
             text, colors = "".join(x for x, _ in kept), [c for _, c in kept]
         return text, colors
 
-    def _hide_line(self, o: Obj) -> None:
-        """Poprawiany wiersz znika pod płatem w kolorze tła."""
+    def _hide(self, o: Obj) -> None:
+        """Poprawiany tekst, który jest już na obrazie strony, znika pod płatem w kolorze tła."""
         pad = 0.06 * o.h
         m, t = o.matrix(), self.page_transform()
         area = t.map(QPolygonF([QPointF(*apply(m, x, y)) for x, y in
@@ -778,7 +798,6 @@ class EditView(PageView):
         typeset.setup(d, look)
         d.setPlainText(look.text)
         self._restyle()
-        d.documentLayout().setProperty("cursorWidth", 0)    # kursor rysuje płótno (_paint_caret)
         d.contentsChanged.connect(self._text_changed)
         item.left.connect(self.finish_text)
         self.scene_.addItem(item)
@@ -1006,6 +1025,8 @@ class EditView(PageView):
             for g in self._guides:
                 p.drawLine(QPointF(*g[:2]), QPointF(*g[2:]))
         p.restore()
+        if self._item is not None:
+            self._item.draw(p)                              # pisany tekst widać zawsze, także gdy leży pod czymś
         p.save()
         p.resetTransform()
         p.setRenderHint(QPainter.Antialiasing)

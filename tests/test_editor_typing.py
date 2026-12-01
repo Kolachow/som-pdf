@@ -6,8 +6,8 @@ from dataclasses import replace
 
 import pymupdf as fitz
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QMouseEvent, QTextCursor, qGray
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QTextCursor, qGray
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -250,7 +250,7 @@ def test_spaces_do_not_change_colour():
     assert not c.typed(replace(o, part=o.part._replace(inks=((3, ""), (1, RED)))), "Ala ma kota").items
 
 
-def test_lifted_and_moved_line_keeps_its_colours(editor, tmp_path):
+def test_lifted_and_moved_line_keeps_its_colours(editor, tmp_path, clip):
     e = editing(editor, tmp_path)
     mark(e, 0, 3)
     e.d.props.line_fill._pick(RED)
@@ -359,7 +359,6 @@ def test_screen_and_file_have_the_same_colours(app, text):
     pm = d[n].get_pixmap(dpi=144)
     img = QImage(800, 800, QImage.Format_RGB32)
     img.fill(Qt.white)
-    from PySide6.QtGui import QPainter
     p = QPainter(img)
     p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
     p.scale(2, 2)
@@ -412,7 +411,7 @@ def caret_pixels(e):
                                         (b"0.5 g 0 130 300 40 re f ", "#000000")])
 def test_caret_is_opposite_to_the_page(editor, tmp_path, back, want):
     e = opened(editor, tmp_path, raw(back + b"0.9 0.2 0.2 rg " + THREE))
-    assert settle(lambda: not e.v.base.pixmap().isNull())
+    assert settle(lambda: e.v._base_scale)                  # ostry obraz, nie miniatura
     e.click(50, 147)
     e.key(Qt.Key_F2)
     mark(e, 11, 11)
@@ -456,6 +455,104 @@ def test_caret_of_an_added_text(editor):
     e.key(Qt.Key_Return)
     assert e.v._caret_line()[0].y() > a.y()
     e.v.finish_text()
+
+
+# ---- pisany tekst nad innymi obiektami -----------------------------------------------------------------
+
+def count(e, o, color: str) -> int:
+    """Ile pikseli płótna w ramce obiektu ma ten kolor (prawie)."""
+    img, want = e.v.viewport().grab().toImage(), QColor(color).getRgb()[:3]
+    k = img.devicePixelRatio()
+    box = e.v._to_view().mapRect(QRectF(o.x, o.y, o.w, o.h))
+    return sum(all(abs(a - b) < 70 for a, b in zip(img.pixelColor(x, y).getRgb()[:3], want))
+               for x in range(int(box.left() * k), int(box.right() * k)) for y in range(int(box.top() * k), int(box.bottom() * k)))
+
+
+@pytest.mark.parametrize("opacity, back", [(1.0, "#00AA00"), (0.6, "#66CC66")])
+def test_text_typed_on_an_added_shape_is_visible(editor, opacity, back):
+    e = editor()
+    e.v.add(Obj(RECT, 30, 50, 220, 120, fill="#00AA00", stroke="", opacity=opacity))
+    e.v.set_tool(TEXT)
+    e.click(60, 90)
+    e.d.props.color._pick(RED)
+    e.type("HHHHHH")
+    (o,) = e.v.selected()
+    assert count(e, o, RED) > 15 and count(e, o, back) > 50  # pod literami nadal widać kwadrat
+    while_typing = count(e, o, RED)
+    e.v.finish_text()
+    assert abs(count(e, o, RED) - while_typing) < 0.3 * while_typing + 10
+    (o,) = [x for x in e.objs if x.kind == TEXT]
+    e.v.begin_text(o)                                       # jeszcze raz, jak po dwukliku
+    mark(e, 6, 6)
+    assert count(e, o, RED) > 15
+    mark(e, 0, 6)
+    assert count(e, o, RED) < 5 and count(e, o, back) < 100  # zaznaczenie też jest nad kwadratem
+    e.v.finish_text()
+    assert e.objs[-1] == o
+
+
+def test_text_under_something_is_visible_while_typing(editor):
+    e = editor()
+    e.v.add(Obj(TEXT, 40, 60, 150, 30, text="HHHHHH", size=24, color=RED))
+    e.v.add(Obj(RECT, 30, 50, 220, 120, fill="#000080", stroke=""))
+    o = e.objs[0]
+    assert count(e, o, RED) == 0
+    e.v.begin_text(o)
+    mark(e, 6, 6)
+    assert count(e, o, RED) > 15
+    e.v.finish_text()
+    assert count(e, o, RED) == 0 and [x.kind for x in e.objs] == [TEXT, RECT]      # wraca na swoje miejsce
+
+
+def test_line_of_the_page_under_a_shape_is_visible_while_typing(editor, tmp_path):
+    e = opened(editor, tmp_path, raw(b"1 0 0 rg " + THREE))
+    assert settle(lambda: e.v._base_scale)                  # ostry obraz, nie miniatura
+    o = line(e.v.content)
+    e.v.add(Obj(RECT, 5, 120, 250, 50, fill="#000080", stroke=""))
+    e.v.begin_line(e.v.part(o.id))
+    mark(e, 0, 0)
+    box = e.v.selected()[0]
+    area = replace(o, kind=RECT, x=15, y=135, w=70, h=20, part=None)
+    assert box.id == o.id and count(e, area, RED) > 10
+    e.v.finish_text()
+    assert count(e, area, RED) == 0
+
+
+def test_text_sent_to_the_back_is_not_doubled_while_typing(editor):
+    e = editor()
+    e.v.add(typeset.measured(Obj(TEXT, 40, 60, 150, 30, text="HHHHHH", size=24, color=RED)))
+    e.d._reorder(False)
+    o = e.objs[0]
+    assert o.under and settle(lambda: not e.v._sinking and count(e, o, RED) > 15)      # rysuje go już strona
+    e.v.begin_text(o)
+    mark(e, 0, 6)
+    e.key(Qt.Key_Delete)
+    assert count(e, o, RED) == 0 and e.v._cover is not None
+    e.key(Qt.Key_Z, Qt.ControlModifier)
+    e.v.finish_text()
+    assert e.v._cover is None and e.objs == (o,)
+
+
+def test_only_the_canvas_draws_the_caret(editor):
+    e = editor()
+    e.v.set_tool(TEXT)
+    e.click(60, 90)
+    e.type("Ala")
+    QApplication.sendEvent(e.v.viewport(), QEvent(QEvent.WindowActivate))
+    e.v._item.setFocus()
+    e.key(Qt.Key_End)
+
+    def picture() -> QImage:
+        img = QImage(300, 200, QImage.Format_RGB32)
+        img.fill(Qt.white)
+        p = QPainter(img)
+        p.scale(0.7, 0.7)
+        e.v._item.draw(p)
+        p.end()
+        return img
+    shown = picture()
+    e.v._item.clearFocus()
+    assert e.v.editing and shown == picture()
 
 
 # ---- kursor myszy --------------------------------------------------------------------------------------
