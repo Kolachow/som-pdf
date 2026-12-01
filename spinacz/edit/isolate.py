@@ -9,7 +9,7 @@ from pymupdf import mupdf
 from .delta import Delta, Edit, apply_delta
 from .dom import GROUP, IDENTITY, PATH, TEXT, Box, Matrix, Node, PageDom, apply, inverse, mul
 from .overlay import Res, export, page_matrix
-from .patch import PatchSet, _split, without_paint
+from .patch import CannotEdit, PatchSet, _split, without_paint
 from .resources import identity, page_resources, present
 
 _ONLY_PATH = re.compile(rb"[\s\d.+\-mlcvyhreWSsfFBbn*]*")
@@ -34,7 +34,10 @@ def _blank(dom: PageDom, node: Node) -> Edit:
         raw = dom.streams[path][start:end]
         state = b""
         if not _ONLY_PATH.fullmatch(raw):
-            state, raw = _split(raw)
+            try:
+                state, raw = _split(raw)
+            except CannotEdit:                              # np. q w środku ścieżki: zostaje wszystko oprócz rysowania
+                return Edit(path, start, end, b" " + without_paint(raw) + b" ")
         code = b" " + state + b" " + (without_paint(raw) if node.clips else b"") + b" "
     return Edit(path, start, end, code)
 
@@ -52,10 +55,10 @@ class Scratch:
     def close(self) -> None:
         self.doc.close()
 
-    def only(self, changes: PatchSet, ids) -> int:
-        """Nowa strona kopii: same obiekty ids ze swoimi zmianami."""
+    def only(self, changes: PatchSet, ids, hidden=()) -> int:
+        """Nowa strona kopii: same obiekty ids ze swoimi zmianami, bez hidden (ukrytych warstw w ich wnętrzu)."""
         dom = self.dom
-        keep = subtree(dom, ids)
+        keep = subtree(dom, ids) - subtree(dom, hidden)
         paths = {dom.nodes[i].anchor.path[:k] for i in keep for k in range(1, len(dom.nodes[i].anchor.path) + 1)}
         gone: "set[tuple]" = set()
         edits = []
@@ -71,7 +74,7 @@ class Scratch:
             edits.append(_blank(dom, n))
         made = changes.delta()
         edits += made.edits
-        return apply_delta(self.doc, 0, Delta(self.identity, (), tuple(edits), True, made.resources))
+        return apply_delta(self.doc, 0, Delta(self.identity, (), tuple(edits), True, made.resources, made.groups))
 
     def drop(self, pno: int) -> None:
         self.doc.delete_page(pno)

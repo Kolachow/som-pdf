@@ -36,7 +36,8 @@ class Slider(QSlider):
 
     def mouseReleaseEvent(self, e) -> None:
         super().mouseReleaseEvent(e)
-        self.setSliderDown(False)
+        if e.button() == Qt.LeftButton:
+            self.setSliderDown(False)
 
     def wheelEvent(self, e) -> None:
         super().wheelEvent(e) if self._wheel or self.hasFocus() else e.ignore()

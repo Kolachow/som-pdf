@@ -17,13 +17,15 @@ from ..edit.isolate import Scratch
 from ..edit.patch import PatchSet, paints, parse_path
 from ..edit.resources import get, lookup
 from ..pdfcore import FITZ_LOCK
-from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, new_id, part_matrix, placed
+from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, new_id, part_matrix, part_scale, placed
 
 EDITABLE = (D.IMAGE, D.PATH, D.SHADING, D.GROUP)
 MIN_FRAME = 0.5                                             # pt – linia też musi mieć pole, za które da się ją złapać
 PAGE_LIKE = 0.9                                             # grupa na prawie całą stronę to tylko opakowanie treści
 MAX_NODES = 1500                                            # tyle węzłów da się jeszcze poprawiać ręcznie
 SPRITE_PIXELS = 4_000_000
+SPRITE_MEMORY = 24_000_000                                  # pikseli razem
+MITERS = 300                                                # w tylu liniach grupy szuka się wystających naroży
 
 
 def node_of(oid: int) -> "int | None":
@@ -51,33 +53,36 @@ class Content:
         self._objs: "dict[int, Obj | None]" = {}
         self._paths: "dict[int, QPainterPath]" = {}
         self._boxes: "dict[int, tuple]" = {}
-        self._hidden = self._hidden_layers()
+        self._hidden = self._hidden_nodes()
         self._scratch: "Scratch | None" = None
         self._sprites: "dict[tuple, tuple]" = {}
         self._wrap = {n.id for n in dom.nodes if n.kind == D.GROUP and n.children and self._page_like(n)}
         self.leaves = [n.id for n in dom.nodes if n.kind != D.GROUP and self._visible(n)]
 
     def close(self) -> None:
-        if self._scratch is not None:
-            self._scratch.close()
-            self._scratch = None
+        with FITZ_LOCK:
+            scratch, self._scratch = self._scratch, None
+            if scratch is not None:
+                scratch.close()
         self._sprites.clear()
 
     # ------------------------------------------------------------- spis
-    def _hidden_layers(self) -> "set[str]":
+    def _hidden_nodes(self) -> "set[int]":
+        """Obiekty w wyłączonych warstwach, razem z wnętrzem takich grup."""
         off = {x for x, layer in (self.doc.get_ocgs() or {}).items() if not layer.get("on", True)}
-        out: "set[str]" = set()
+        out: "set[int]" = set()
         if off:
+            pdf = fitz._as_pdf_document(self.doc)
             for n in self.dom.nodes:
-                if n.layer and n.layer not in out:
-                    d = lookup(n.res, "Properties", n.layer)
-                    if d is not None and mupdf.pdf_to_num(d) in off:
-                        out.add(n.layer)
+                for layer in n.layers:
+                    d = mupdf.pdf_load_object(pdf, int(layer[1:])) if layer[:1] == "#" else lookup(n.res, "Properties", layer)
+                    if d is not None and _is_off(d, off):
+                        out.update((n.id, *n.children))
         return out
 
     def _visible(self, n: Node) -> bool:
         b = n.bbox
-        if n.layer and n.layer in self._hidden:
+        if n.id in self._hidden:
             return False
         if not all(map(math.isfinite, b)) or max(abs(v) for v in b) > 1e6:
             return n.kind in (D.SHADING, D.PATH) and max(b.x1 - b.x0, b.y1 - b.y0) > 0
@@ -98,9 +103,9 @@ class Content:
         w, h = min(x1, self.size[0]) - max(x0, 0.0), min(y1, self.size[1]) - max(y0, 0.0)
         return w > 0 and h > 0 and w * h >= PAGE_LIKE * self.size[0] * self.size[1]
 
-    def large(self, i: int) -> bool:
+    def large(self, i: int, o: "Obj | None" = None) -> bool:
         """Tło strony: przeciąganie po nim zaznacza to, co na nim leży."""
-        x0, y0, x1, y1 = self.box(i)
+        x0, y0, x1, y1 = self.box(i) if o is None or self.same(o) else o.bounds()
         w, h = min(x1, self.size[0]) - max(x0, 0.0), min(y1, self.size[1]) - max(y0, 0.0)
         return w > 0 and h > 0 and w * h >= 0.8 * self.size[0] * self.size[1]
 
@@ -114,6 +119,23 @@ class Content:
         if n.kind == D.PATH and paints(n.paint) == ("f", False) and self.large(i):
             return self.color(n.fill, n) != "#FFFFFF"
         return True
+
+    def sheets(self) -> "list[int] | None":
+        """Białe kartki pod całą treścią; None, gdy taka kartka leży wyżej i zakrywa to, co pod nią."""
+        out, last = [], True
+        for i in self.leaves:
+            if not self._shows(i):
+                if not last:
+                    return None
+                out.append(i)
+            else:
+                last = False
+        return out
+
+    def sheet(self, i: int) -> Obj:
+        """Biała kartka do usunięcia ze strony."""
+        o = self._obj(i)
+        return replace(o, part=o.part._replace(removed=True))
 
     @staticmethod
     def color(c: D.NativeColor, n: Node) -> str:
@@ -324,11 +346,15 @@ class Content:
         return replace(o, x=cx - nw / 2, y=cy - nh / 2, w=nw, h=nh,
                        part=o.part._replace(nodes=tuple(shape), full=(x, y, w, h, 0.0)))
 
-    def within(self, x0: float, y0: float, x1: float, y1: float, inside: "int | None" = None) -> "list[int]":
-        """Obiekty, które w całości mieszczą się w prostokącie."""
+    def within(self, x0: float, y0: float, x1: float, y1: float, inside: "int | None" = None, objs: "tuple[Obj, ...]" = ()) -> "list[int]":
+        """Obiekty, które w całości mieszczą się w prostokącie (zmienione – tam, gdzie są teraz)."""
         out = []
+        changed = {o.part.node: o for o in objs if o.kind == PART}
         for i in self.tops(inside):
-            b = self._extent(i)
+            o = changed.get(i)
+            if o is not None and o.part.removed:
+                continue
+            b = self._extent(i) if o is None else o.bounds()
             if b[0] >= x0 - .01 and b[1] >= y0 - .01 and b[2] <= x1 + .01 and b[3] <= y1 + .01:
                 out.append(i)
         return out
@@ -382,11 +408,14 @@ class Content:
         return ps.delta()
 
     def cut(self, o: Obj) -> bool:
-        """Czy obiekt w nowym miejscu byłby przycięty (leży we wspólnym przycięciu kilku obiektów albo w grupie)."""
+        """Czy obiekt w nowym miejscu wyglądałby inaczej: leży we wspólnym przycięciu kilku obiektów, w grupie albo w masce
+        albo jest wypełniony wzorem (wzór nie przesuwa się z obiektem)."""
         n = self.dom.nodes[o.part.node]
         moved = part_matrix(o) != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
         if not moved and not o.part.nodes:
             return False
+        if moved and ((n.scope.held if n.scope is not None else n.held) or self._patterned(o)):
+            return True
         if n.scope is None and n.cut:
             return moved
         clip = n.scope.clip if n.scope is not None else n.clip
@@ -398,6 +427,16 @@ class Content:
         box = box & page
         c = clip.grown(0.6)
         return not (c.x0 <= box.x0 and c.y0 <= box.y0 and c.x1 >= box.x1 and c.y1 >= box.y1)
+
+    def _patterned(self, o: Obj) -> bool:
+        n, (fill, stroke, *_) = self.dom.nodes[o.part.node], o.part.was
+        if n.kind == D.PATH:
+            f, s = paints(n.paint)
+            used = [(n.fill, f and o.fill == fill), (n.stroke, s and o.stroke == stroke)]
+        else:
+            used = [(n.fill, o.part.paints[0] and o.fill == fill)]
+        with FITZ_LOCK:
+            return any(on and colors.patterned(c, n.res) for c, on in used)
 
     def alike(self, o: Obj, xref: int, objs: "tuple[Obj, ...]", source: "Content") -> "tuple[Obj, ...]":
         """Obiekty tej strony po takiej samej zmianie tego samego obrazu albo formularza jak o na stronie source."""
@@ -416,9 +455,9 @@ class Content:
             (cx, cy), (ax, ay), (bx, by) = mine.center, old.center, o.center
             w, h = o.w * sx, o.h * sy
             x, y = cx + (bx - ax) * sx, cy + (by - ay) * sy
-            got = replace(mine, x=x - w / 2, y=y - h / 2, w=w, h=h, angle=mine.angle + o.angle - old.angle, opacity=o.opacity,
-                          fill=o.fill, stroke=o.stroke, width=o.width, part=mine.part._replace(crop=o.part.crop, image=o.part.image))
-            new[mine.id] = got
+            look = {k: getattr(o, k) for k in ("opacity", "fill", "stroke", "width") if getattr(o, k) != getattr(old, k)}
+            new[mine.id] = replace(mine, x=x - w / 2, y=y - h / 2, w=w, h=h, angle=mine.angle + o.angle - old.angle,
+                                   part=mine.part._replace(crop=o.part.crop, image=o.part.image), **look)
         if not new:
             return objs
         left = dict(new)
@@ -431,15 +470,17 @@ class Content:
             self._scratch = Scratch(self.doc, self.pno, self.dom)
         return self._scratch
 
-    def _look(self, o: Obj) -> tuple:
-        return o.fill, o.stroke, o.width, o.opacity, o.part._replace(crop=WHOLE)
+    def _inner(self, o: Obj, objs: "dict[int, Obj]") -> "list[Obj]":
+        """Zmienione obiekty z wnętrza grupy."""
+        inside = self.dom.nodes[o.part.node].children
+        if not inside or not objs:
+            return []
+        if len(inside) > len(objs):
+            inside = [i for i in map(node_of, objs) if i is not None and inside[0] <= i <= inside[-1]]
+        return [objs[id_of(i)] for i in inside if id_of(i) in objs]
 
-    def sprite(self, o: Obj, images, scale: float) -> "tuple[QImage, QRectF]":
-        """Obraz samego obiektu (bez reszty strony) i jego miejsce przed przesunięciem."""
-        key = self._look(o)
-        have = self._sprites.get(key)
-        if have is not None and have[2] >= scale * 0.7:
-            return have[0], have[1]
+    def _region(self, o: Obj) -> QRectF:
+        """Miejsce obiektu przed przesunięciem, z wystającymi narożami linii."""
         x, y, w, h, angle = o.part.full
         r = QRectF(x, y, w, h)
         if angle:
@@ -447,36 +488,93 @@ class Content:
             t.translate(x + w / 2, y + h / 2)
             t.rotate(angle)
             r = t.mapRect(QRectF(-w / 2, -h / 2, w, h))
-        pad = 1.0 + o.width
-        r = r.adjusted(-pad, -pad, pad, pad).intersected(QRectF(-self.size[0], -self.size[1], 3 * self.size[0], 3 * self.size[1]))
-        ps = PatchSet(self.dom)
-        self.patch(ps, replace(o, part=o.part._replace(crop=WHOLE)), images, place=False)
+        pad = 1.0 + self._overshoot(o)
+        return r.adjusted(-pad, -pad, pad, pad)
+
+    def _overshoot(self, o: Obj) -> float:
+        """O ile ostre naroża linii wystają poza ramkę."""
+        n = self.dom.nodes[o.part.node]
+        x, y, w, h, _ = o.part.full
+        own = QRectF(x, y, w, h)
+        found = [own]
+        if n.kind == D.PATH and o.stroke:
+            found.append(self._stroked(qt_path(self.shape(o), mul(n.ctm, self.to_screen)), o.width))
+        elif n.kind == D.GROUP:
+            lines = [k for k in n.children if self.dom.nodes[k].kind == D.PATH and paints(self.dom.nodes[k].paint)[1]]
+            clip = QRectF(*self._clip(n))
+            for k in lines[:MITERS]:
+                c = self.dom.nodes[k]
+                found.append(self._stroked(self.path(k), c.width * self._unit(c)).intersected(clip))
+        all_ = found[0]
+        for r in found[1:]:
+            all_ = all_.united(r)
+        return max(0.0, own.left() - all_.left(), own.top() - all_.top(), all_.right() - own.right(), all_.bottom() - own.bottom())
+
+    def _clip(self, n: Node) -> tuple:
+        """Przycięcie formularza na ekranie: x, y, w, h."""
+        x0, y0, x1, y1 = self.box(n.id)
+        return x0, y0, x1 - x0, y1 - y0
+
+    @staticmethod
+    def _stroked(p: QPainterPath, width: float) -> QRectF:
+        if p.elementCount() > 4000 or width <= 0:
+            return p.boundingRect()
+        pen = QPainterPathStroker()
+        pen.setWidth(width)
+        pen.setJoinStyle(Qt.MiterJoin)
+        pen.setMiterLimit(5.0)                              # w PDF zwykle 10 połówek grubości
+        pen.setCapStyle(Qt.SquareCap)
+        return pen.createStroke(p).boundingRect()
+
+    def sprite(self, objs: "list[Obj]", images, scale: float, changed: "dict[int, Obj] | None" = None, whole: bool = False) -> "tuple[QImage, QRectF]":
+        """Obraz samych obiektów (bez reszty strony) i jego miejsce przed przesunięciem. whole – bez przycięcia."""
+        changed = changed or {}
+        key = (whole, *((o.fill, o.stroke, o.width, o.opacity, o.part._replace(crop=WHOLE) if whole else o.part,
+                         tuple(self._inner(o, changed))) for o in objs))
+        page = QRectF(-self.size[0], -self.size[1], 3 * self.size[0], 3 * self.size[1])
+        r = QRectF()
+        for o in objs:
+            r = r.united(self._region(o).intersected(page))
         z = min(max(scale, 0.5), (SPRITE_PIXELS / max(r.width() * r.height(), 1.0)) ** 0.5)
+        have = self._sprites.pop(key, None)
+        if have is not None and have[2] >= z * 0.7:
+            self._sprites[key] = have                       # ostatnio użyty
+            return have[0], have[1]
+        ps = PatchSet(self.dom)
+        for o in objs:
+            self.patch(ps, replace(o, part=o.part._replace(crop=WHOLE)) if whole else o, images, place=False)
+            for k in self._inner(o, changed):
+                self.patch(ps, k, images)
         with FITZ_LOCK:
             s = self.scratch()
-            pno = s.only(ps, [o.part.node])
+            pno = s.only(ps, [o.part.node for o in objs], self._hidden)
             try:
                 pix = s.picture(pno, (r.left(), r.top(), r.right(), r.bottom()), z)
             finally:
                 s.drop(pno)
         img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGBA8888_Premultiplied).copy()
         place = QRectF(pix.x / z, pix.y / z, pix.width / z, pix.height / z)
-        if len(self._sprites) > 24:
-            self._sprites.clear()
         self._sprites[key] = (img, place, z)
+        while len(self._sprites) > 1 and sum(i.width() * i.height() for i, *_ in self._sprites.values()) > SPRITE_MEMORY:
+            del self._sprites[next(iter(self._sprites))]
         return img, place
 
-    def lifted(self, o: Obj, images) -> Obj:
-        """Obiekt ze swoimi zmianami jako samodzielny obraz (wektorowy) w tym samym miejscu."""
+    def lifted(self, o: Obj, images, changed: "dict[int, Obj] | None" = None) -> Obj:
+        """Obiekt ze swoimi zmianami (i zmianami w swoim wnętrzu) jako samodzielny obraz (wektorowy) w tym samym miejscu."""
         x, y, w, h, angle = o.part.full
         left, top, right, bottom = o.part.crop
-        g = 0.0 if o.part.kind in (D.IMAGE, D.SHADING) else 0.5 + o.width
+        was = o.part.was[3]
+        clipped = o.part.kind in (D.IMAGE, D.SHADING)
+        g = 0.0 if clipped else 0.5 + self._overshoot(o)
         w0, h0 = (right - left) * w, (bottom - top) * h
+        fades = was > 0 and o.opacity <= was                # zmniejszone krycie zostaje do zmiany w panelu
         ps = PatchSet(self.dom)
-        self.patch(ps, replace(o, opacity=o.part.was[3]), images, place=False)
+        self.patch(ps, replace(o, opacity=was) if fades else o, images, place=False)
+        for k in self._inner(o, changed or {}):
+            self.patch(ps, k, images)
         with FITZ_LOCK:
             s = self.scratch()
-            pno = s.only(ps, [o.part.node])
+            pno = s.only(ps, [o.part.node], self._hidden)
             try:
                 form = s.form(pno, (left * w - g, top * h - g, right * w + g, bottom * h + g), placed(x, y, w, h, angle))
             finally:
@@ -484,8 +582,43 @@ class Content:
         name, fw, fh = images.wrapped(form, w0 + 2 * g, h0 + 2 * g)
         nw, nh = fw * o.w / w0, fh * o.h / h0
         cx, cy = o.center
-        return Obj(IMAGE, cx - nw / 2, cy - nh / 2, nw, nh, id=new_id(), angle=o.angle, image=name,
-                   opacity=min(1.0, o.opacity / o.part.was[3]) if o.part.was[3] > 0 else o.opacity)
+        return Obj(IMAGE, cx - nw / 2, cy - nh / 2, nw, nh, id=new_id(), angle=o.angle, image=name, opacity=o.opacity / was if fades else 1.0)
+
+    def lifted_together(self, objs: "list[Obj]", images, changed: "dict[int, Obj]", shift: "Matrix | None" = None) -> Obj:
+        """Wiele obiektów jako jeden samodzielny obraz: tam, gdzie są, albo (shift) przesunięte razem o tyle samo."""
+        ps = PatchSet(self.dom)
+        r = QRectF()
+        for o in objs:
+            self.patch(ps, o, images, place=shift is None)
+            x0, y0, x1, y1 = o.bounds()
+            g = 0.5 + self._overshoot(o) * part_scale(o)
+            r = r.united(QRectF(x0 - g, y0 - g, x1 - x0 + 2 * g, y1 - y0 + 2 * g))
+            for k in self._inner(o, changed):
+                self.patch(ps, k, images)
+        dx, dy = (shift[4], shift[5]) if shift is not None else (0.0, 0.0)
+        with FITZ_LOCK:
+            s = self.scratch()
+            pno = s.only(ps, [o.part.node for o in objs], self._hidden)
+            try:
+                form = s.form(pno, (r.left() - dx, r.top() - dy, r.right() - dx, r.bottom() - dy))
+            finally:
+                s.drop(pno)
+        name, w, h = images.wrapped(form, r.width(), r.height())
+        return Obj(IMAGE, r.x(), r.y(), w, h, id=new_id(), image=name)
+
+
+def _is_off(d, off: "set[int]") -> bool:
+    """Czy warstwa (albo zestaw warstw) jest wyłączona."""
+    if mupdf.pdf_to_name(mupdf.pdf_dict_gets(d, "Type")) != "OCMD":
+        return mupdf.pdf_to_num(d) in off
+    of = mupdf.pdf_dict_gets(d, "OCGs")
+    nums = [mupdf.pdf_to_num(mupdf.pdf_array_get(of, i)) for i in range(mupdf.pdf_array_len(of))] if mupdf.pdf_is_array(of) else \
+        [mupdf.pdf_to_num(of)]
+    state = [n not in off for n in nums if n]
+    if not state:
+        return False
+    rule = mupdf.pdf_to_name(mupdf.pdf_dict_gets(d, "P")) or "AnyOn"
+    return not {"AllOn": all(state), "AnyOff": not all(state), "AllOff": not any(state)}.get(rule, any(state))
 
 
 def qt_path(shape, m: Matrix) -> QPainterPath:

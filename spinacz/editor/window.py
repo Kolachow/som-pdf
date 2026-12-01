@@ -100,6 +100,7 @@ class EditorDialog(QDialog):
         self.view.cutRequested.connect(self.cut)
         self.view.watermarkRequested.connect(self._watermark)
         self.view.modeChanged.connect(self._refresh)
+        self.view.refused.connect(self._refuse)
         self.view.navigate.connect(self._navigate)
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu)
@@ -220,8 +221,10 @@ class EditorDialog(QDialog):
         return self.items[self.row]
 
     def show_page(self, row: int, selection=()) -> None:
+        self._settle.stop()                                 # czekała poprzednia strona
         self.row = row
         it = self.item
+        self.session.current = it.uid
         src = self.ws.source(it.sid)
         objs = self.session.objs(it)
         detail = tr("{name}, s. {page}", name=src.name, page=src.origin(it.page) + 1)
@@ -240,6 +243,9 @@ class EditorDialog(QDialog):
 
     def _show_under(self) -> None:
         self._settle.stop()
+        if self._busy:                                      # w drugim wątku powstaje spis treści
+            self._settle.start(100)
+            return
         self.view.stale = False
         it = self.item
         entry = PreviewEntry(it.sid, self.session.shown(it), it.rotation, *self._label)
@@ -257,14 +263,14 @@ class EditorDialog(QDialog):
         parts = [o for o in old if o.kind == PART] != [o for o in objs if o.kind == PART]
         if parts:
             try:
-                self.session.check(self.item, tuple(objs))
+                self.session.check(self.item, tuple(objs), bool(merge))
             except Exception:                               # np. napis, który jest też przycięciem, uszkodzona treść
                 self._refuse()
                 return
         self.session.set({self.item.uid: tuple(objs)}, merge)
         if parts or [o for o in objs if o.under] != [o for o in old if o.under]:
             self.view.stale = True
-            self._settle.start(60 if parts else 250)
+            self._settle.start((200 if merge else 60) if parts else 250)
         self._buttons()
 
     def _refuse(self) -> None:
@@ -338,10 +344,12 @@ class EditorDialog(QDialog):
         """Pozostałe strony tego samego pliku, na których może być ten sam obraz albo formularz."""
         return [it for it in self.items if it.uid != self.item.uid and it.sid == self.item.sid and not self._locked(it)]
 
-    def _everywhere(self, o: Obj) -> None:
-        """Ta sama zmiana (albo usunięcie) tego samego obrazu lub formularza na pozostałych stronach."""
+    def _everywhere(self, o: Obj, here: "tuple[Obj, ...] | None" = None) -> None:
+        """Ta sama zmiana (albo usunięcie) tego samego obrazu lub formularza na pozostałych stronach; here – nowe obiekty
+        bieżącej strony (razem z resztą jako jeden krok)."""
         content = self.session.content(self.item)
-        xref, changes, skipped = content.dom.nodes[o.part.node].xref, {}, []
+        xref, skipped = content.dom.nodes[o.part.node].xref, []
+        changes = {} if here is None else {self.item.uid: here}
         pages = self._same_elsewhere(o)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         self._busy = True
@@ -368,6 +376,8 @@ class EditorDialog(QDialog):
         if changes:
             self.session.set(changes)
             self._buttons()
+        if here is not None:
+            self.show_page(self.row)
         text = tr("Zmienione strony: {n}", n=len(changes))
         if skipped:
             text += "\n" + tr("Pominięte strony, których nie można zmieniać: {pages}", pages=numbers_text(skipped))
@@ -486,7 +496,8 @@ class EditorDialog(QDialog):
     def _travel(self, uid: "int | None") -> None:
         row = next((i for i, it in enumerate(self.items) if it.uid == uid), self.row)
         self.session.stop_merging()
-        self.show_page(row, self.view.selection)
+        # ujemne numery to obiekty treści – na innej stronie znaczą coś innego
+        self.show_page(row, self.view.selection if row == self.row else tuple(i for i in self.view.selection if i > 0))
 
     # ------------------------------------------------------------- obrazy i schowek
     def _ask_image(self, parent=None) -> str:
@@ -585,10 +596,10 @@ class EditorDialog(QDialog):
         self.view.add(o)
         self.view.setFocus()
 
-    def copy(self) -> None:
+    def copy(self) -> bool:
         sel = self.view.detached(self.view.selected()) if not self.view.editing else []
         if not sel:
-            return
+            return False
         res = self.session.images.resources
         _clipboard[:] = [(o, res.get(o.image)) for o in sel]
         _copied[0] = self.item.uid if any(o.kind == PART for o in self.view.selected()) else None
@@ -598,10 +609,12 @@ class EditorDialog(QDialog):
         if text:
             mime.setText(text)
         QGuiApplication.clipboard().setMimeData(mime)
+        return True
 
     def cut(self) -> None:
-        self.copy()
-        self.view.delete_selected()
+        if self.copy():
+            self.view.set_mode("")                          # w trybie węzłów zniknąłby tylko węzeł
+            self.view.delete_selected()
 
     def paste(self) -> None:
         if self.view.locked:
@@ -632,8 +645,14 @@ class EditorDialog(QDialog):
 
     def _remove_everywhere(self, o: Obj) -> None:
         gone = self.view._without(o)
-        self.view.delete_selected()
-        self._everywhere(gone)
+        old = self.session.objs(self.item)
+        here = tuple(gone if x.id == o.id else x for x in old) if any(x.id == o.id for x in old) else (gone, *old)
+        try:
+            self.session.check(self.item, here)
+        except Exception:
+            self._refuse()
+            return
+        self._everywhere(gone, here)
 
     def _menu(self, pos) -> None:
         if self.view.editing or self.view.locked:
@@ -663,7 +682,7 @@ class EditorDialog(QDialog):
                 add(tr("Otwórz grupę"), "group", lambda: self._command("open"), "Enter", self.view.can_open(one))
             if not self.view.content.same(one):
                 add(tr("Przywróć oryginał"), "rotate-ccw", self.view.restore_selected)
-            if self.view.content.dom.nodes[one.part.node].xref and self._same_elsewhere(one):
+            if self.view.content.dom.nodes[one.part.node].xref and any(it.sid == self.item.sid for it in self.items if it is not self.item):
                 m.addSeparator()
                 if not self.view.content.same(one):
                     add(tr("Zmień tak samo na wszystkich stronach"), "files", lambda: self._everywhere(one))

@@ -17,7 +17,7 @@ from ..edit.dom import apply, inverse
 from ..preview import PageView
 from . import draw, nodes, typeset
 from .content import MAX_NODES, Content, id_of, node_of, qt_path
-from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, WHOLE, Obj, cropped,
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, cropped,
                       ink, new_id, normalized, part_matrix, part_scale, placed)
 
 SELECT, CONTENT = "select", "content"
@@ -30,6 +30,7 @@ TURN = 26                                                   # px – odległoś�
 FRAME = "#3B73B9"                                           # kartka jest biała w obu motywach
 SNAP = 6                                                    # px
 MAX_TEXT = 20000
+MANY = 24                                                   # więcej naraz wyjętych z treści – jeden wspólny obiekt
 PASTE_STEP = 12.0                                           # pt
 BOX = ((0, 0), (.5, 0), (1, 0), (1, .5), (1, 1), (.5, 1), (0, 1), (0, .5))
 
@@ -105,6 +106,7 @@ class EditView(PageView):
     watermarkRequested = Signal()                           # dwuklik na znaku wodnym
     navigate = Signal(int)
     modeChanged = Signal()                                  # węzły, przycinanie, otwarta grupa
+    refused = Signal()                                      # tak się tego obiektu zmienić nie da
 
     def __init__(self, render, ws, theme, images: draw.Images, parent=None) -> None:
         super().__init__(render, ws, theme, parent)
@@ -131,6 +133,7 @@ class EditView(PageView):
         self._waiting: "dict[int, Obj]" = {}                # przesunięte, a strona jeszcze ich tam nie narysowała
         self._was: "dict[int, Obj]" = {}                    # te same obiekty tam, gdzie strona jeszcze je pokazuje
         self._ghosts: "dict[int, QImage]" = {}
+        self._index: "tuple[tuple, dict[int, Obj]]" = ((), {})
         self.stale = False                                  # nowa wersja strony jeszcze nie jest zamówiona
         self.setDragMode(QGraphicsView.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
@@ -207,6 +210,9 @@ class EditView(PageView):
         self.objs = objs
         self._arrived()
         self._leave_mode()
+        if self.group is not None and not self._group_in_place():
+            self.group = None                               # cofnięcie mogło ją przesunąć albo usunąć
+            self.modeChanged.emit()
         ids = {o.id for o in objs if o.kind != PART}
         self.select(tuple(i for i in selection if i in ids or self.part(i) is not None), force=True)
         self.viewport().update()
@@ -217,20 +223,37 @@ class EditView(PageView):
             self._leave_mode()
             self._arrived()
 
+    def changed(self) -> "dict[int, Obj]":
+        """Obiekty strony (dopisane i zmienione) według id."""
+        if self._index[0] is not self.objs:
+            self._index = self.objs, {o.id: o for o in self.objs}
+        return self._index[1]
+
+    def _group_in_place(self) -> bool:
+        if self.content is None:
+            return False
+        for i in (self.group, *self.content.ancestors(self.group)):
+            o = self.changed().get(id_of(i))
+            if o is not None and (o.part.removed or part_matrix(o) != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)):
+                return False
+        return True
+
     def part(self, oid: int) -> "Obj | None":
         """Obiekt treści o tym id (zmieniony albo taki, jaki był), jeżeli można go teraz zaznaczyć."""
         i = node_of(oid)
         if i is None or self.content is None or self.tool != CONTENT:
             return None
-        o = next((x for x in self.objs if x.id == oid), None) or self.content.obj(i)
+        o = self.changed().get(oid) or self.content.obj(i)
         return o if o is not None and not o.part.removed else None
 
     def selected(self) -> "list[Obj]":
+        """Zaznaczone, od leżących najniżej."""
         if self._editing is not None:
             return [self._editing]
-        own = [o for o in self.objs if o.id in self.selection and (o.kind != PART or self.part(o.id) is not None)]
-        have = {o.id for o in own}
-        return own + [o for o in map(self.part, (i for i in self.selection if i not in have)) if o is not None]
+        ids = set(self.selection)
+        own = [o for o in self.objs if o.id in ids and o.kind != PART]
+        parts = sorted((o for o in map(self.part, self.selection) if o is not None), key=lambda o: o.part.node)
+        return [o for o in own if o.under] + parts + [o for o in own if not o.under] if parts else own
 
     def select(self, ids, force: bool = False) -> None:
         ids = tuple(ids)
@@ -286,7 +309,7 @@ class EditView(PageView):
     def put(self, new: "dict[int, Obj]", merge: str = "", extra: "tuple[Obj, ...]" = (), drop=()) -> None:
         """Zmienione obiekty (także treści) w miejsce dotychczasowych, nowe na końcu."""
         new, extra = dict(new), list(extra)
-        changed = {}
+        changed, cut = {}, []
         for oid, o in list(new.items()):
             if o.kind != PART or o.part.removed:
                 continue
@@ -294,14 +317,19 @@ class EditView(PageView):
             if old is None or part_matrix(o) == part_matrix(old) and o.part.nodes == old.part.nodes:
                 continue
             if self.content.cut(o):                         # w nowym miejscu byłby ucięty – staje się osobnym obiektem
-                free = self.content.lifted(o, self.images)
-                extra.append(free)
-                new[oid] = self._without(o)
-                self._leave_mode()
-                self.selection = tuple(free.id if i == oid else i for i in self.selection)
+                cut.append(o)
             else:
                 changed[oid] = o
                 self._was.setdefault(oid, old)
+        if cut:
+            free = self._lifted(cut)
+            if free is None:
+                return
+            self._leave_mode()
+            extra += dict.fromkeys(free.values())
+            for oid in free:
+                new[oid] = self._without(new[oid])
+            self.selection = tuple(dict.fromkeys(free[i].id if i in free else i for i in self.selection))
         objs, left = [], dict(new)
         for o in self.objs:
             o = left.pop(o.id, o)
@@ -316,9 +344,31 @@ class EditView(PageView):
         o = self.content.obj(o.part.node)
         return replace(o, part=o.part._replace(removed=True))
 
+    def _lifted(self, objs: "list[Obj]", together: bool = False) -> "dict[int, Obj] | None":
+        """{id obiektu treści: samodzielny obiekt}; gdy jest ich dużo, kilka dostaje jeden wspólny. None – nie da się."""
+        out: "dict[int, Obj]" = {}
+        try:
+            if together and len(objs) > MANY:
+                free = self.content.lifted_together(objs, self.images, self.changed())
+                return {o.id: free for o in objs}
+            for batch in self._batches(objs, len(objs)):
+                m = part_matrix(batch[0])
+                if len(batch) > MANY and m[:4] == (1.0, 0.0, 0.0, 1.0):
+                    free = self.content.lifted_together(batch, self.images, self.changed(), m)
+                    out.update((o.id, free) for o in batch)
+                else:
+                    out.update((o.id, self.content.lifted(o, self.images, self.changed())) for o in batch)
+        except Exception:                                   # np. uszkodzona treść
+            self._stop_drag()
+            self.refused.emit()
+            return None
+        return {o.id: out[o.id] for o in objs}
+
     def detached(self, objs) -> "list[Obj]":
-        """Te same obiekty, ale treść strony jako samodzielne obrazy – do skopiowania."""
-        return [self.content.lifted(o, self.images) if o.kind == PART else o for o in objs]
+        """Te same obiekty, ale treść strony jako samodzielne obrazy – do skopiowania (pusta lista: nie da się)."""
+        parts = [o for o in objs if o.kind == PART]
+        free = self._lifted(parts, True) if parts else {}
+        return [] if free is None else list({x.id: x for x in (free.get(o.id, o) for o in objs)}.values())
 
     def add(self, *objs: Obj) -> None:
         self.finish_text()
@@ -362,17 +412,25 @@ class EditView(PageView):
         """Na wierzch albo na spód; obiekt treści staje się dopisanym (nad treścią albo pod nią)."""
         sel = self.selected()
         parts = [o for o in sel if o.kind == PART]
-        free = [replace(self.content.lifted(o, self.images), under=not to_front) for o in parts]
         ids = {o.id for o in sel if o.kind != PART}
         own = [o for o in self.objs if o.id in ids]
         rest = [o for o in self.objs if o.id not in ids]
         if not parts:
             self.commit([*rest, *own] if to_front else [*own, *rest])
             return
+        sheets = [] if to_front else self.content.sheets()
+        if sheets is None:                                  # biała kartka w środku treści zakryłaby obiekt
+            self.refused.emit()
+            return
+        lifted = self._lifted(parts, True)
+        if lifted is None:
+            return
+        free = [replace(o, under=not to_front) for o in dict.fromkeys(lifted.values())]
         self.selection = tuple(o.id for o in (*own, *free))
         self._leave_mode()
         self.objs, before = tuple([*rest, *own] if to_front else [*own, *rest]), self.objs
         new = {o.id: self._without(o) for o in parts}
+        new.update((id_of(i), self.content.sheet(i)) for i in sheets if id_of(i) not in self.changed())
         if to_front:
             self.put(new, extra=tuple(free))
         else:
@@ -615,15 +673,26 @@ class EditView(PageView):
         todo = {**self._waiting, **{i: o for i, o in self._live.items() if o.kind == PART}}
         if self.mode == CROP:
             todo.update((o.id, o) for o in self.selected() if o.id not in todo)
+        ghosts, shapes, rest = [], [], []
         for o in todo.values():
             was = self._was.get(o.id) or self.part(o.id)
             if was is not None and (part_matrix(was) != part_matrix(o) or was.part.nodes != o.part.nodes):
-                self._paint_part(p, was, ghost=True)
-        for o in todo.values():
-            if o.part.nodes and o.id in self._live:
-                self._paint_shape(p, o)
-            else:
-                self._paint_part(p, o)
+                ghosts.append(was)
+            (shapes if o.part.nodes and o.id in self._live else rest).append(o)
+        for batch in self._batches(ghosts):
+            self._paint_parts(p, batch, True)
+        for o in shapes:
+            self._paint_shape(p, o)
+        for batch in self._batches(rest):
+            self._paint_parts(p, batch)
+
+    def _batches(self, objs: "list[Obj]", limit: int = 12) -> "list[list[Obj]]":
+        """Obiekty przesunięte tak samo – rysują się jednym obrazem (za dużo różnych: same ramki)."""
+        out: "dict[tuple, list[Obj]]" = {}
+        for o in objs:
+            alone = (o.id,) if self.mode == CROP and o.id in self.selection else ()
+            out.setdefault((*(round(v, 6) for v in part_matrix(o)), *alone), []).append(o)
+        return [sorted(b, key=lambda o: o.part.node) for b in out.values()][:limit]
 
     def _paint_shape(self, p: QPainter, o: Obj) -> None:
         path = qt_path(o.part.nodes, self.content.shape_matrix(o))
@@ -647,33 +716,33 @@ class EditView(PageView):
             self._ghosts[key] = out
         return self._ghosts[key]
 
-    def _paint_part(self, p: QPainter, o: Obj, ghost: bool = False) -> None:
+    def _paint_parts(self, p: QPainter, objs: "list[Obj]", ghost: bool = False) -> None:
+        o = objs[0]
+        crop = not ghost and self.mode == CROP and o.id in self.selection
         p.save()
         p.setTransform(QTransform(*part_matrix(o)), True)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         scale = self.transform().m11() * self.devicePixelRatioF() * max(1.0, part_scale(o))
         try:
-            img, place = self.content.sprite(o, self.images, scale)
+            img, place = self.content.sprite(objs, self.images, scale, self.changed(), crop)
         except Exception:                                   # uszkodzony obiekt – wystarczy ramka zaznaczenia
             p.restore()
             return
         if ghost:
             img = self._ghost(img)
-        elif self.mode == CROP and o.id in self.selection:  # reszta obrazu przygaszona
-            whole = QPolygonF([QPointF(*apply(placed(*o.part.full), x * o.part.full[2], y * o.part.full[3]))
-                               for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))])
+        elif crop:                                          # reszta obrazu przygaszona
+            m, (_, _, w, h, _), (left, top, right, bottom) = placed(*o.part.full), o.part.full, o.part.crop
+
+            def box(x0, y0, x1, y1) -> QPolygonF:
+                return QPolygonF([QPointF(*apply(m, x * w, y * h)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, 255))
-            p.drawPolygon(whole)
+            p.setBrush(QColor(255, 255, 255))
+            p.drawPolygon(box(0, 0, 1, 1))
             p.setOpacity(0.3)
             p.drawImage(place, img)
             p.setOpacity(1.0)
-        if o.part.crop != WHOLE:
-            left, top, right, bottom = o.part.crop
-            m, w, h = placed(*o.part.full), o.part.full[2], o.part.full[3]
             clip = QPainterPath()
-            clip.addPolygon(QPolygonF([QPointF(*apply(m, x * w, y * h)) for x, y in
-                                       ((left, top), (right, top), (right, bottom), (left, bottom))]))
+            clip.addPolygon(box(left, top, right, bottom))
             clip.closeSubpath()
             p.setClipPath(clip, Qt.IntersectClip)
         p.drawImage(place, img)
@@ -859,7 +928,7 @@ class EditView(PageView):
             self.group = None
             self.modeChanged.emit()
             o = self._hit(pos)
-        wide = o is not None and o.kind == PART and o.id not in self.selection and self.content.large(o.part.node)
+        wide = o is not None and o.kind == PART and o.id not in self.selection and self.content.large(o.part.node, o)
         if o is None or wide:
             if not multi:
                 self.select(())
@@ -926,8 +995,9 @@ class EditView(PageView):
                 [o.id for o in self.objs if o.kind != PART and band.intersects(
                     QRectF(QPointF(*o.bounds()[:2]), QPointF(*o.bounds()[2:])).adjusted(-.01, -.01, .01, .01))]
             if self.tool == CONTENT and self.content is not None:
-                hit += [id_of(i) for i in self.content.within(*band.getCoords(), self.group) if self.part(id_of(i)) is not None]
-            self.select([*(i for i in d["keep"] if i not in hit), *hit])
+                hit += [id_of(i) for i in self.content.within(*band.getCoords(), self.group, self.objs) if self.part(id_of(i)) is not None]
+            new = set(hit)
+            self.select([*(i for i in d["keep"] if i not in new), *hit])
         self.viewport().update()
 
     def mouseReleaseEvent(self, e) -> None:

@@ -54,6 +54,8 @@ class Session:
         self.pages: "dict[int, Page]" = {}
         self._undo: "list[Step]" = [Step(None, {})]
         self._redo: "list[Step]" = []
+        self.current: "int | None" = None                   # strona w oknie – jej spis treści zostaje
+        self._read: "dict[int, None]" = {}                  # strony ze spisem treści, od najdawniej użytej
 
     # ------------------------------------------------------------- strony
     def page(self, item: PageItem) -> Page:
@@ -120,8 +122,12 @@ class Session:
             src = self.ws.source(item.sid)
             with FITZ_LOCK:
                 page.content = Content(src.doc, page.base, interpret(src.doc, page.base), page.matrix, src.page_sizes[page.base])
-            held = [p for p in self.pages.values() if p.content is not None and p is not page]
-            for p in held[:max(0, len(held) + 1 - MAX_CONTENTS)]:
+        self._read.pop(item.uid, None)
+        self._read[item.uid] = None
+        for uid in [u for u in self._read if u not in (item.uid, self.current)][:max(0, len(self._read) - MAX_CONTENTS)]:
+            del self._read[uid]
+            p = self.pages[uid]
+            if p.content is not None:
                 p.content.close()
                 p.content = None
         return page.content
@@ -131,19 +137,24 @@ class Session:
             if p.content is not None:
                 p.content.close()
                 p.content = None
+        self._read.clear()
+
+    def _delta(self, page: Page, objs: "tuple[Obj, ...]"):
+        parts = tuple(o for o in objs if o.kind == PART)
+        if not parts:
+            return None
+        if page.made is None or page.made[0] != parts:
+            page.made = parts, self.content(page.item).delta(parts, self.images)
+        return page.made[1]
 
     def _changed_content(self, page: Page, objs: "tuple[Obj, ...]") -> int:
         """Strona ze zmienioną oryginalną treścią (bez zmian – sama strona)."""
-        parts = tuple(o for o in objs if o.kind == PART)
-        if not parts:
-            return page.base
-        if page.made is None or page.made[0] != parts:
-            page.made = parts, self.content(page.item).delta(parts, self.images)
-        return self.version(self.ws.source(page.item.sid), ov.Version(page.base, None, page.made[1]))
+        delta = self._delta(page, objs)
+        return page.base if delta is None else self.version(self.ws.source(page.item.sid), ov.Version(page.base, None, delta))
 
-    def check(self, item: PageItem, objs: "tuple[Obj, ...]") -> None:
-        """Rzuca wyjątek, gdy takiej zmiany treści nie da się zapisać."""
-        self._changed_content(self.page(item), objs)
+    def check(self, item: PageItem, objs: "tuple[Obj, ...]", draft: bool = False) -> None:
+        """Rzuca wyjątek, gdy takiej zmiany treści nie da się zapisać. draft – zaraz będzie następna (suwak): bez nowej strony."""
+        (self._delta if draft else self._changed_content)(self.page(item), objs)
 
     # ------------------------------------------------------------- zmiany
     def objs(self, item: PageItem) -> "tuple[Obj, ...]":

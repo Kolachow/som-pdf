@@ -106,6 +106,7 @@ class Scope(NamedTuple):
     at: int                                                 # pozycja zaraz za operatorem q
     ctm: Matrix
     clip: Box                                               # przycięcie sprzed q
+    held: bool = False                                      # sprzed q jest też maska albo przycięcie inne niż prostokąt
 
 
 @dataclass(slots=True)
@@ -118,6 +119,7 @@ class Node:
     fill: NativeColor = BLACK_FILL
     stroke: NativeColor = BLACK_STROKE
     layer: str = ""
+    layers: "tuple[str, ...]" = ()                          # wszystkie warstwy, w których leży; „#n” – warstwa samego obrazu albo formularza
     mcid: "int | None" = None
     name: str = ""                                          # zasób: obraz, formularz, cieniowanie
     xref: int = 0
@@ -130,6 +132,8 @@ class Node:
     alpha: float = 1.0                                      # krycie (samej linii, jeżeli obiekt jest samą linią)
     clip: Box = EVERYTHING                                  # co z obiektu widać (ramka przycięcia)
     cut: bool = False                                       # to przycięcie coś z niego zabiera
+    held: bool = False                                      # rysuje się w masce albo w przycięciu innym niż prostokąt
+    grouped: bool = False                                   # formularz jest grupą przezroczystości
     res: tuple = ()                                         # zasoby, z których bierze nazwy
     scope: "Scope | None" = None
     children: "list[int]" = field(default_factory=list)     # obiekty formularza

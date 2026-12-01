@@ -66,6 +66,7 @@ class PatchSet:
         self.dom = dom
         self.changes: "dict[int, _Change]" = {}
         self.resources: "dict[str, Res]" = {}
+        self.groups: "list[tuple[int, ...]]" = []           # formularze, których krycie ma dotyczyć całości
 
     def _change(self, node: Node) -> _Change:
         return self.changes.setdefault(node.id, _Change())
@@ -109,20 +110,23 @@ class PatchSet:
     def delta(self) -> Delta:
         edits: list[Edit] = []
         paths: set = {()}
+        self.groups = []
+        gone = {n.anchor.path + (n.anchor.start,) for n in map(self.dom.nodes.__getitem__, self.changes)
+                if n.kind == GROUP and self.changes[n.id].delete}
         for i, change in sorted(self.changes.items()):
             node = self.dom.nodes[i]
             path = node.anchor.path
-            if self._inside_deleted(path):
+            if gone and any(path[:k] in gone for k in range(1, len(path) + 1)):
                 continue
-            paths.update(path[:k] for k in range(len(path) + 1))
             edits += self._edits(node, change)
+            inside = path + (node.anchor.start,)
+            if node.kind == GROUP and not change.delete and change.alpha is not None and not node.grouped and inside in self.dom.streams:
+                self.groups.append(inside)
+                path = inside
+            paths.update(path[:k] for k in range(len(path) + 1))
         digests = tuple((p, hashlib.sha256(self.dom.streams[p]).hexdigest()) for p in sorted(paths))
         return Delta(self.dom.identity, digests, tuple(edits), any(c.delete or c.image for c in self.changes.values()),
-                     tuple(self.resources.values()))
-
-    def _inside_deleted(self, path: tuple) -> bool:
-        return any(self.changes[n.id].delete and n.anchor.path + (n.anchor.start,) == path[:len(n.anchor.path) + 1]
-                   for n in (self.dom.nodes[i] for i in self.changes) if n.kind == GROUP)
+                     tuple(self.resources.values()), tuple(self.groups))
 
     def _edits(self, node: Node, change: _Change) -> "list[Edit]":
         path, start, end = node.anchor
@@ -138,11 +142,15 @@ class PatchSet:
         m = change.matrix if change.matrix != IDENTITY else None
         out = []
         fill, stroke = paints(node.paint)
-        if node.kind != TEXT and (change.styled or node.kind == PATH and (change.fill is not None and not fill
-                                                                          or change.stroke is not None and not stroke)):
+        # kolor, do którego nie da się wrócić (ustawiła go strona, w której leży formularz), też zamykamy w q … Q
+        unknown = any(new is not None and not old.code for new, old in ((change.fill, node.fill), (change.stroke, node.stroke)))
+        if node.kind != TEXT and (change.styled or unknown or node.kind == PATH and (change.fill is not None and not fill
+                                                                                     or change.stroke is not None and not stroke)):
             if m and node.scope is not None:
                 out.append(Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm "))
                 m = None
+            if node.kind != PATH and change.image is None:  # sam operator zostaje: w formularzu też może się coś zmieniać
+                return out + [Edit(path, start, start, b" " + self._opened(node, change, m) + b" "), Edit(path, end, end, b" Q ")]
             return out + [Edit(path, start, end, b" ".join((b"", state, self._restyled(node, change, raw, m), b"")))]
         before, after = self._colors(node, change)
         if m and node.scope is not None:                   # razem z przycięciem obiektu
@@ -159,15 +167,13 @@ class PatchSet:
         return out + [Edit(path, start, start, b" ".join((b"", before, shift, b""))),
                       Edit(path, end, end, b" ".join((b"", back, after, b"")))]
 
-    def _restyled(self, node: Node, change: _Change, raw: bytes, m: "Matrix | None") -> bytes:
-        """Obiekt z nowym wyglądem zamknięty w q … Q – stan graficzny dla reszty strony zostaje taki, jaki był."""
+    def _opened(self, node: Node, change: _Change, m: "Matrix | None") -> bytes:
+        """Początek obiektu z nowym wyglądem, zamkniętego w q … Q."""
         code = [b"q"]
         if m:
             code.append(numbers(*local(node.ctm, m)) + b" cm")
-        inv = inverse(node.ctm)
-        if inv is None:
-            raise CannotEdit("macierz")
         if change.crop is not None:
+            inv = self._inverse(node)
             (x, y), *rest = [apply(inv, *p) for p in change.crop]
             code.append(numbers(x, y) + b" m " + b" ".join(numbers(*p) + b" l" for p in rest) + b" h W n")
         if change.alpha is not None:
@@ -175,13 +181,21 @@ class PatchSet:
             self.resources[res.name] = res
             code.append(b"/" + res.name.encode("ascii") + b" gs")
         code += [c.code for c in (change.fill, change.stroke) if c is not None and c.code]
+        return b" ".join(code)
+
+    @staticmethod
+    def _inverse(node: Node) -> Matrix:
+        inv = inverse(node.ctm)
+        if inv is None:
+            raise CannotEdit("macierz")
+        return inv
+
+    def _restyled(self, node: Node, change: _Change, raw: bytes, m: "Matrix | None") -> bytes:
+        """Obiekt z nowym wyglądem zamknięty w q … Q – stan graficzny dla reszty strony zostaje taki, jaki był."""
+        code = [self._opened(node, change, m)]
         if node.kind != PATH:
-            if change.image is not None:
-                name, place = change.image
-                code += [numbers(*mul(place, inv)) + b" cm", b"/" + name.encode("ascii") + b" Do", b"Q"]
-            else:
-                code += [raw, b"Q"]
-            return b" ".join(code)
+            name, place = change.image
+            return b" ".join((*code, numbers(*mul(place, self._inverse(node))) + b" cm", b"/" + name.encode("ascii") + b" Do", b"Q"))
         if change.width is not None:
             code.append(number(max(change.width, 0.0)) + b" w")
         ops = list(lexer.operators(raw))

@@ -192,14 +192,14 @@ def test_recolour_keeps_the_native_space_and_restores_the_old_one():
     assert a.fill == CMYK and b.fill.code == p.fill.code == b"0.1 0.2 0.3 rg"
 
 
-def test_colour_of_a_form_drawn_in_a_page_pattern_space_is_refused():
+def test_colour_of_a_form_drawn_in_a_page_pattern_space():
     doc = raw(b"/Pattern cs /P1 scn /F Do")
-    put_xobject(doc, "F", add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 50 50]>>", b"0 0 20 20 re f"))
+    put_xobject(doc, "F", add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 50 50]>>", b"0 0 20 20 re f 20 20 20 20 re f"))
     base = interpret(doc, 0)
     ps = PatchSet(base)
     ps.recolor(next(n for n in base.nodes if n.kind == D.PATH), CMYK)
-    with pytest.raises(CannotEdit):
-        ps.delta()
+    (edit,) = ps.delta().edits                              # do koloru strony nie ma powrotu – zmiana w q … Q
+    assert edit.data.split()[0] == b"q" and edit.data.split()[-1] == b"Q" and b"0 0 20 20 re" in edit.data and edit.end == 14
 
 
 def test_path_moves_and_the_following_content_stays():

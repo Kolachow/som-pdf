@@ -38,6 +38,21 @@ def rgb(color: NativeColor, res: tuple = ()) -> "str | None":
         return None
 
 
+def patterned(color: NativeColor, res: tuple = ()) -> bool:
+    """Czy to wzór (także gradient) albo kolor nieznany – taki nie przesuwa się razem z obiektem."""
+    try:
+        first = next(iter(lexer.operators(color.code)))
+        if first.name.lower() != "cs":
+            return False
+        space = str(first.args[-1])
+        obj = lookup(res, "ColorSpace", space)
+        if obj is not None:
+            space = mupdf.pdf_to_name(mupdf.pdf_array_get(obj, 0) if mupdf.pdf_is_array(obj) else obj)
+        return space == "Pattern"
+    except Exception:
+        return True
+
+
 def native(color: str, like: NativeColor, stroke: bool) -> NativeColor:
     """Kolor z ekranu zapisany w przestrzeni dotychczasowego (szarość, CMYK), a gdy się nie da – w RGB."""
     r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))

@@ -32,6 +32,7 @@ class Delta:
     edits: "tuple[Edit, ...]"
     prune: bool = False                                     # usunąć z nowej wersji zasoby, których już nic nie używa
     resources: "tuple[Res, ...]" = ()                       # nowe zasoby, do których odwołują się zmienione bajty
+    groups: "tuple[tuple[int, ...], ...]" = ()              # formularze, które mają się stać grupami przezroczystości
 
 
 class WrongPage(ValueError):
@@ -53,7 +54,8 @@ class _Writer:
         self.edits: "dict[tuple, list]" = {}
         for e in delta.edits:
             self.edits.setdefault(e.path, []).append((e.start, e.end, e.data))
-        self.paths = {p[:k] for p in self.edits for k in range(len(p) + 1)}
+        self.groups = set(delta.groups)
+        self.paths = {p[:k] for p in (*self.edits, *self.groups) for k in range(len(p) + 1)}
 
     def stream(self, path: tuple, buf: bytes, stack: tuple):
         """(nowa treść, nowe zasoby) – formularze zmieniane w środku są kopiowane pod nowymi nazwami. stack – zasoby
@@ -78,7 +80,7 @@ class _Writer:
             xobjects = self.copy(mupdf.pdf_dict_gets(res, "XObject"))
             mupdf.pdf_dict_puts(res, "XObject", xobjects)
             name = self.free_name(stack)
-            mupdf.pdf_dict_puts(xobjects, name, self.copy_form(num, body, inner))
+            mupdf.pdf_dict_puts(xobjects, name, self.copy_form(num, body, inner, child in self.groups))
             edits.append((at, at + op.end, b"/" + name.encode("ascii") + b" Do"))
         body = lexer.patched(buf, edits) if edits else buf
         if self.delta.prune:
@@ -89,11 +91,15 @@ class _Writer:
         """Płytka kopia słownika (wspólny słownik wielu stron zostaje bez zmian)."""
         return mupdf.pdf_copy_dict(obj) if obj is not None and mupdf.pdf_is_dict(obj) else mupdf.pdf_new_dict(self.pdf, 4)
 
-    def copy_form(self, num: int, body: bytes, res):
+    def copy_form(self, num: int, body: bytes, res, group: bool = False):
         obj = self.copy(mupdf.pdf_load_object(self.pdf, num))
         for key in ("Filter", "DecodeParms", "Length"):
             mupdf.pdf_dict_dels(obj, key)
         mupdf.pdf_dict_puts(obj, "Resources", res)
+        if group:
+            kind = mupdf.pdf_new_dict(self.pdf, 1)
+            mupdf.pdf_dict_puts(kind, "S", mupdf.pdf_new_name("Transparency"))
+            mupdf.pdf_dict_puts(obj, "Group", kind)
         ref = mupdf.pdf_add_object(self.pdf, obj)
         self.doc.update_stream(mupdf.pdf_to_num(ref), body, new=True)
         return ref

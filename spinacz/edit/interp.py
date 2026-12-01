@@ -25,13 +25,14 @@ _DEVICE_SPACES = frozenset(_DEVICE.values())
 
 class _State:
     """Stan graficzny zapamiętywany przez q."""
-    __slots__ = ("ctm", "clip", "fill", "stroke", "fill_space", "stroke_space", "width", "ca", "stroke_ca", "font", "font_name",
-                 "size", "tc", "tw", "th", "tl", "rise", "render")
+    __slots__ = ("ctm", "clip", "fill", "stroke", "fill_space", "stroke_space", "width", "ca", "stroke_ca", "mask", "odd", "font",
+                 "font_name", "size", "tc", "tw", "th", "tl", "rise", "render")
 
     def __init__(self, ctm: Matrix) -> None:
         self.ctm, self.clip = ctm, EVERYTHING
         self.fill, self.stroke, self.fill_space, self.stroke_space = BLACK_FILL, BLACK_STROKE, _DEVICE["g"], _DEVICE["G"]
         self.width = self.ca = self.stroke_ca = 1.0
+        self.mask = self.odd = False                       # maska przezroczystości; przycięcie inne niż prostokąt
         self.font, self.font_name, self.size = None, "", 0.0
         self.tc = self.tw = self.tl = self.rise = 0.0
         self.th, self.render = 1.0, 0
@@ -45,10 +46,10 @@ class _State:
 
 class _Frame:
     """q … Q w jednym strumieniu."""
-    __slots__ = ("at", "ctm", "clip", "nodes", "clips")
+    __slots__ = ("at", "ctm", "clip", "held", "nodes", "clips")
 
     def __init__(self, at: int, st: _State) -> None:
-        self.at, self.ctm, self.clip, self.nodes, self.clips = at, st.ctm, st.clip, [], False
+        self.at, self.ctm, self.clip, self.held, self.nodes, self.clips = at, st.ctm, st.clip, st.mask or st.odd, [], False
 
 
 def _num(args: list, i: int = -1) -> float:
@@ -75,6 +76,20 @@ def _matrix(obj) -> Matrix:
 
 def _transformed(m: Matrix, box: Box) -> Box:
     return Box.of([apply(m, box.x0, box.y0), apply(m, box.x1, box.y0), apply(m, box.x0, box.y1), apply(m, box.x1, box.y1)])
+
+
+def _is_rect(points: list, names: set, m: Matrix) -> bool:
+    """Czy ścieżka jest jednym prostokątem o bokach równoległych do boków strony."""
+    pts = [apply(m, *p) for p in (points if len(points) < 6 else points[:6])]
+    if len(pts) == 5 and max(abs(pts[0][0] - pts[4][0]), abs(pts[0][1] - pts[4][1])) < 1e-3:
+        pts.pop()
+    if len(pts) != 4 or names - {"re", "m", "l", "h"} or "re" in names and len(names - {"h"}) > 1:
+        return False
+    if "re" in names:                                       # punkty leżą po skosie: x y, x+w y, x y+h, x+w y+h
+        pts = [pts[0], pts[1], pts[3], pts[2]]
+    flat = [abs(a[1] - b[1]) < 1e-3 for a, b in zip(pts, pts[1:] + pts[:1])]
+    tall = [abs(a[0] - b[0]) < 1e-3 for a, b in zip(pts, pts[1:] + pts[:1])]
+    return all(flat[::2]) and all(tall[1::2]) or all(tall[::2]) and all(flat[1::2])
 
 
 class _Interpreter:
@@ -112,9 +127,11 @@ class _Interpreter:
                     st.fill, st.stroke, width=st.width, clip=st.clip, res=self.res,
                     alpha=st.stroke_ca if kw.get("paint") in ("S", "s") else st.ca, **kw)
         node.cut = kind == SHADING or any(abs(a - b) > 0.5 for a, b in zip(node.bbox, bbox))
+        node.held = st.mask or st.odd
         for layer, mcid in reversed(marks):
-            if layer and not node.layer:
-                node.layer = layer
+            if layer:
+                node.layer = node.layer or layer
+                node.layers += (layer,)
             if mcid is not None and node.mcid is None:
                 node.mcid = mcid
         self.nodes.append(node)
@@ -130,6 +147,7 @@ class _Interpreter:
         marks: list = []                                   # (warstwa, MCID)
         tm = tlm = IDENTITY
         points: list = []
+        names: set = set()                                 # operatory bieżącej ścieżki
         start = None
         clip_pending = False
         cur = (0.0, 0.0)
@@ -201,7 +219,7 @@ class _Interpreter:
                     st = stack.pop()
                     f = frames.pop()
                     if f.clips and len(f.nodes) == 1:       # większy zakres zastępuje mniejszy
-                        f.nodes[0].scope = Scope(f.at, f.ctm, f.clip)
+                        f.nodes[0].scope = Scope(f.at, f.ctm, f.clip, f.held)
             elif name == "cm":
                 m = _nums(args, 6)
                 if m:
@@ -222,6 +240,13 @@ class _Interpreter:
                         v = mupdf.pdf_dict_gets(d, key)
                         if mupdf.pdf_is_number(v):
                             setattr(st, attr, min(1.0, max(0.0, mupdf.pdf_to_real(v))))
+                    mask = mupdf.pdf_dict_gets(d, "SMask")
+                    if mupdf.pdf_is_dict(mask):
+                        st.mask = True
+                        for f in frames[-1:]:
+                            f.clips = True                  # przesuwa się razem z obiektem – tak jak przycięcie
+                    elif mupdf.pdf_is_name(mask):
+                        st.mask = False
             # ---- kolory ---------------------------------------------------------------------
             elif name in ("g", "rg", "k"):
                 st.fill, st.fill_space = NativeColor(_code(buf, op)), _DEVICE[name]
@@ -241,6 +266,7 @@ class _Interpreter:
             elif name in _CONSTRUCT:
                 if start is None:
                     start = op.start
+                names.add(name)
                 if name == "re":
                     v = _nums(args, 4)
                     if v:
@@ -265,9 +291,10 @@ class _Interpreter:
                     self.add(PATH, path, start, op.end, st, box, frames, marks, paint=name, clips=clip_pending)
                 if clip_pending:
                     st.clip = st.clip & (box or Box(0, 0, 0, 0))
+                    st.odd = st.odd or bool(points) and not _is_rect(points, names, st.ctm)
                     for f in frames[-1:]:
                         f.clips = True
-                points, start, clip_pending = [], None, False
+                points, names, start, clip_pending = [], set(), None, False
             # ---- tekst ----------------------------------------------------------------------
             elif name == "BT":
                 tm = tlm = IDENTITY
@@ -334,6 +361,8 @@ class _Interpreter:
                 self.add(TEXT, path, op.start, op.end, st, box, frames, marks, string="".join(text), glyphs=glyphs,
                          text=TextState(name, st.font, st.font_name, st.size, st.tc, st.tw, st.th, st.tl, st.rise, st.render,
                                         at, tlm, advance, wrapped))
+                if st.render >= 4:
+                    st.odd = True                           # napis przycina to, co za nim
             # ---- obrazy, formularze, cieniowanie ----------------------------------------------
             elif name == "BI":
                 self.add(IMAGE, path, op.start, op.end, st, _transformed(st.ctm, Box(0, 0, 1, 1)), frames, marks)
@@ -361,6 +390,13 @@ class _Interpreter:
         mcid = mupdf.pdf_dict_gets(d, "MCID") if d is not None and mupdf.pdf_is_dict(d) else None
         return "", mupdf.pdf_to_int(mcid) if mcid is not None and mupdf.pdf_is_int(mcid) else None
 
+    @staticmethod
+    def own_layer(node: Node, obj) -> None:
+        layer = mupdf.pdf_to_num(mupdf.pdf_dict_gets(obj, "OC"))
+        if layer:
+            node.layers += (f"#{layer}",)
+            node.layer = node.layer or f"#{layer}"
+
     def xobject(self, name: str, op: lexer.Op, res: tuple, st: _State, path: tuple, depth: int, frames: list, marks: list) -> None:
         obj = lookup(res, "XObject", name)
         if obj is None or not mupdf.pdf_is_stream(obj):
@@ -368,7 +404,8 @@ class _Interpreter:
             return
         num = mupdf.pdf_to_num(obj)
         if mupdf.pdf_to_name(mupdf.pdf_dict_gets(obj, "Subtype")) == "Image":
-            self.add(IMAGE, path, op.start, op.end, st, _transformed(st.ctm, Box(0, 0, 1, 1)), frames, marks, name=name, xref=num)
+            node = self.add(IMAGE, path, op.start, op.end, st, _transformed(st.ctm, Box(0, 0, 1, 1)), frames, marks, name=name, xref=num)
+            self.own_layer(node, obj)
             return
         inner = st.copy()
         # kolor spoza przestrzeni urządzenia ma nazwę z zasobów strony – w formularzu nie da się do niego wrócić
@@ -384,6 +421,11 @@ class _Interpreter:
             area = _transformed(inner.ctm, Box(min(v[0], v[2]), min(v[1], v[3]), max(v[0], v[2]), max(v[1], v[3])))
             inner.clip = inner.clip & area
         group = self.add(GROUP, path, op.start, op.end, st, area, frames, marks, name=name, xref=num)
+        self.own_layer(group, obj)
+        kind = mupdf.pdf_dict_gets(obj, "Group")
+        if mupdf.pdf_is_dict(kind) and mupdf.pdf_to_name(mupdf.pdf_dict_gets(kind, "S")) == "Transparency":
+            group.grouped = True
+            inner.ca = inner.stroke_ca = 1.0                # krycie dotyczy już całej grupy
         self.stats["forms"] += 1
         where = path + (op.start,)
         if depth >= MAX_FORMS or any(self.forms.get(where[:i], ("", 0))[1] == num for i in range(1, len(where))):

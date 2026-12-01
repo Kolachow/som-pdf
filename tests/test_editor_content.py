@@ -269,12 +269,12 @@ def test_lifted_object_looks_the_same():
 def test_sprite_shows_only_the_object():
     from spinacz.editor import draw
     c = content(raw(PLAIN))
-    img, place = c.sprite(c.obj(0), draw.Images(), 2.0)
+    img, place = c.sprite([c.obj(0)], draw.Images(), 2.0)
     assert place.contains(50, 150) and place.width() < 130
     k = img.width() / place.width()
     inside = img.pixelColor(round((100 - place.left()) * k), round((200 - place.top()) * k))
     assert (inside.red(), inside.green(), inside.alpha()) == (255, 0, 255) and img.pixelColor(1, 1).alpha() == 0
-    assert c.sprite(c.obj(0).moved(5, 5), draw.Images(), 2.0)[0] is img      # samo przesunięcie – ten sam obraz
+    assert c.sprite([c.obj(0).moved(5, 5)], draw.Images(), 2.0)[0] is img      # samo przesunięcie – ten sam obraz
     c.close()
     assert c._scratch is None
 
@@ -464,8 +464,8 @@ def test_group_in_a_group_opens_at_once(editor, tmp_path):
 def test_dragged_object_leaves_a_ghost(editor, tmp_path):
     e = opened(editor, tmp_path, raw(PLAIN))
     painted = []
-    real = e.v._paint_part
-    e.v._paint_part = lambda p, o, ghost=False: (painted.append((round(o.x), ghost)), real(p, o, ghost))
+    real = e.v._paint_parts
+    e.v._paint_parts = lambda p, objs, ghost=False: (painted.append((round(objs[0].x), ghost)), real(p, objs, ghost))
     e.click(225, 75)
     e.mouse("press", 225, 75)
     e.mouse("move", 215, 85)
