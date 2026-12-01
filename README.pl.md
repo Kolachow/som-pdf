@@ -29,6 +29,7 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
   strzałki, ramki, rysowanie ręczne, **znak wodny** na wybranych stronach i **podpis** (narysowany, wpisany albo z obrazka).
   Wszystko, co dopiszesz, można później przesunąć, zmienić i usunąć – także po zapisaniu pliku. Treść strony zostaje
   nietknięta, więc zakrycie czegoś nie usuwa tego z pliku.
+  ![Okno edycji strony](docs/okno-edycji.png)
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
 - **Udostępnianie** – arkusz *Udostępnij* Windows, nowa wiadomość e-mail z załącznikiem, kopiowanie pliku, otwarcie

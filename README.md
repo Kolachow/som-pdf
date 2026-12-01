@@ -21,6 +21,7 @@ A Windows program for **merging and splitting PDF files** with page previews –
   a **watermark** on chosen pages and your **signature** (drawn, typed or from a picture). Everything you add can be
   moved, changed or removed later, also after saving. The original content of the page stays untouched – which also
   means that covering something does not remove it from the file.
+  ![The page editing window](docs/edit-window.png)
 - **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
   grey, with a preview of the sheet and access to every option of the printer.
 - **Share** – the Windows share sheet, a new e-mail message with the file attached, copy the file, open it in another
