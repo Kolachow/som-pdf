@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 from . import lexer
 from .delta import Delta, Edit
-from .dom import GROUP, IDENTITY, PATH, TEXT, Matrix, NativeColor, Node, PageDom, inverse, mul
+from .dom import GROUP, IDENTITY, PATH, TEXT, Matrix, NativeColor, Node, PageDom, apply, inverse, mul
+from .overlay import Res
 
 
 # operatory stanu, które mogą stać między rysowaniem ścieżki a jej malowaniem (niezgodnie z normą) i dotyczą też tego, co dalej
@@ -25,8 +26,18 @@ class CannotEdit(ValueError):
 class _Change:
     delete: bool = False
     matrix: "Matrix | None" = None
-    fill: "NativeColor | None" = None
-    stroke: "NativeColor | None" = None
+    fill: "NativeColor | None" = None                       # bez kodu = bez wypełnienia
+    stroke: "NativeColor | None" = None                     # bez kodu = bez linii
+    width: "float | None" = None                            # grubość linii w układzie obiektu
+    alpha: "float | None" = None
+    crop: "tuple | None" = None                             # wielokąt w układzie strony PDF: tyle z obiektu zostaje
+    shape: "tuple | None" = None                            # nowa ścieżka (układ obiektu): ((operator, liczby), …)
+    image: "tuple[str, Matrix] | None" = None               # nowy obraz: (zasób, kwadrat jednostkowy → strona PDF)
+
+    @property
+    def styled(self) -> bool:
+        return any(v is not None for v in (self.width, self.alpha, self.crop, self.shape, self.image)) \
+            or any(c is not None and not c.code for c in (self.fill, self.stroke))
 
 
 def number(v: float) -> bytes:
@@ -54,6 +65,7 @@ class PatchSet:
     def __init__(self, dom: PageDom) -> None:
         self.dom = dom
         self.changes: "dict[int, _Change]" = {}
+        self.resources: "dict[str, Res]" = {}
 
     def _change(self, node: Node) -> _Change:
         return self.changes.setdefault(node.id, _Change())
@@ -72,6 +84,26 @@ class PatchSet:
         else:
             c.fill = color
 
+    def width(self, node: Node, width: float) -> None:
+        self._change(node).width = width
+
+    def alpha(self, node: Node, alpha: float) -> None:
+        self._change(node).alpha = alpha
+
+    def crop(self, node: Node, polygon) -> None:
+        """Z obiektu zostaje tylko to, co w wielokącie (przed przekształceniem)."""
+        self._change(node).crop = tuple(polygon)
+
+    def reshape(self, node: Node, shape) -> None:
+        if node.kind != PATH:
+            raise CannotEdit("rodzaj")
+        self._change(node).shape = tuple(shape)
+
+    def replace_image(self, node: Node, res: Res, matrix: Matrix) -> None:
+        """Inny obraz w tym samym miejscu kolejności; matrix – pole nowego obrazu (kwadrat jednostkowy) → strona PDF."""
+        self.resources[res.name] = res
+        self._change(node).image = (res.name, matrix)
+
     # ---- zamiana na bajty -------------------------------------------------------------------
 
     def delta(self) -> Delta:
@@ -85,7 +117,8 @@ class PatchSet:
             paths.update(path[:k] for k in range(len(path) + 1))
             edits += self._edits(node, change)
         digests = tuple((p, hashlib.sha256(self.dom.streams[p]).hexdigest()) for p in sorted(paths))
-        return Delta(self.dom.identity, digests, tuple(edits), any(c.delete for c in self.changes.values()))
+        return Delta(self.dom.identity, digests, tuple(edits), any(c.delete or c.image for c in self.changes.values()),
+                     tuple(self.resources.values()))
 
     def _inside_deleted(self, path: tuple) -> bool:
         return any(self.changes[n.id].delete and n.anchor.path + (n.anchor.start,) == path[:len(n.anchor.path) + 1]
@@ -100,11 +133,18 @@ class PatchSet:
         if node.kind == PATH:
             state, raw = _split(raw)
         if change.delete:
-            code = self._deleted_text(node, raw) if node.kind == TEXT else self._deleted_path(raw) if node.clips else b""
+            code = self._deleted_text(node, raw) if node.kind == TEXT else without_paint(raw) if node.clips else b""
             return [Edit(path, start, end, b" " + state + b" " + code + b" ")]
-        before, after = self._colors(node, change)
         m = change.matrix if change.matrix != IDENTITY else None
         out = []
+        fill, stroke = paints(node.paint)
+        if node.kind != TEXT and (change.styled or node.kind == PATH and (change.fill is not None and not fill
+                                                                          or change.stroke is not None and not stroke)):
+            if m and node.scope is not None:
+                out.append(Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm "))
+                m = None
+            return out + [Edit(path, start, end, b" ".join((b"", state, self._restyled(node, change, raw, m), b"")))]
+        before, after = self._colors(node, change)
         if m and node.scope is not None:                   # razem z przycięciem obiektu
             out.append(Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm "))
             m = None
@@ -114,10 +154,42 @@ class PatchSet:
             return [Edit(path, start, end, b" ".join((b"", before, self._moved_text(node, raw, m), after, b"")))]
         shift, back = (b"q " + numbers(*local(node.ctm, m)) + b" cm", b"Q") if m else (b"", b"")
         if state or m and node.clips:                      # stan ze środka ścieżki idzie przed nią – i tak dotyczy malowania
-            shape = [shift, _without_clip(raw), back, after, self._deleted_path(raw)] if m and node.clips else [shift, raw, back, after]
+            shape = [shift, _without_clip(raw), back, after, without_paint(raw)] if m and node.clips else [shift, raw, back, after]
             return out + [Edit(path, start, end, b" ".join((b"", state, before, *shape, b"")))]
         return out + [Edit(path, start, start, b" ".join((b"", before, shift, b""))),
                       Edit(path, end, end, b" ".join((b"", back, after, b"")))]
+
+    def _restyled(self, node: Node, change: _Change, raw: bytes, m: "Matrix | None") -> bytes:
+        """Obiekt z nowym wyglądem zamknięty w q … Q – stan graficzny dla reszty strony zostaje taki, jaki był."""
+        code = [b"q"]
+        if m:
+            code.append(numbers(*local(node.ctm, m)) + b" cm")
+        inv = inverse(node.ctm)
+        if inv is None:
+            raise CannotEdit("macierz")
+        if change.crop is not None:
+            (x, y), *rest = [apply(inv, *p) for p in change.crop]
+            code.append(numbers(x, y) + b" m " + b" ".join(numbers(*p) + b" l" for p in rest) + b" h W n")
+        if change.alpha is not None:
+            res = alpha_state(change.alpha)
+            self.resources[res.name] = res
+            code.append(b"/" + res.name.encode("ascii") + b" gs")
+        code += [c.code for c in (change.fill, change.stroke) if c is not None and c.code]
+        if node.kind != PATH:
+            if change.image is not None:
+                name, place = change.image
+                code += [numbers(*mul(place, inv)) + b" cm", b"/" + name.encode("ascii") + b" Do", b"Q"]
+            else:
+                code += [raw, b"Q"]
+            return b" ".join(code)
+        if change.width is not None:
+            code.append(number(max(change.width, 0.0)) + b" w")
+        ops = list(lexer.operators(raw))
+        build = raw[:ops[-1].start] if change.shape is None else path_code(change.shape)
+        paint = _painted(ops[-1].name, change).encode("ascii")
+        if not node.clips:
+            return b" ".join((*code, build, paint, b"Q"))
+        return b" ".join((*code, _without_clip(build), paint, b"Q", without_paint(raw)))
 
     @staticmethod
     def _colors(node: Node, change: _Change) -> "tuple[bytes, bytes]":
@@ -129,12 +201,6 @@ class PatchSet:
                 before.append(new.code)
                 after.append(old.code)
         return b" ".join(before), b" ".join(after)
-
-    @staticmethod
-    def _deleted_path(raw: bytes) -> bytes:
-        """Ścieżka będąca przycięciem zostaje, ale niczego nie rysuje."""
-        ops = list(lexer.operators(raw))
-        return raw[:ops[-1].start] + b" n"
 
     @staticmethod
     def _deleted_text(node: Node, raw: bytes) -> bytes:
@@ -168,6 +234,66 @@ class PatchSet:
         if t.offset:
             code.append(b"[" + number(-t.offset / unit * 1000.0) + b"] TJ")
         return b" ".join(code)
+
+
+def without_paint(raw: bytes) -> bytes:
+    """Ścieżka będąca przycięciem zostaje, ale niczego nie rysuje."""
+    ops = list(lexer.operators(raw))
+    return raw[:ops[-1].start] + b" n"
+
+
+def alpha_state(alpha: float) -> Res:
+    a = number(min(max(alpha, 0.0), 1.0)).decode("ascii")
+    return Res.make("ExtGState", ((f"<</Type/ExtGState/ca {a}/CA {a}>>", None),))
+
+
+def path_code(shape) -> bytes:
+    return b" ".join(b" ".join((numbers(*v), op.encode("ascii"))) if v else op.encode("ascii") for op, v in shape)
+
+
+_FILLS = {"f": "f", "F": "f", "f*": "f*", "B": "f", "B*": "f*", "b": "f", "b*": "f*"}
+
+
+def paints(op: str) -> "tuple[str, bool]":
+    """Operator rysowania ścieżki → (operator samego wypełnienia albo "", czy jest linia)."""
+    return _FILLS.get(op, ""), op in ("S", "s", "B", "B*", "b", "b*")
+
+
+def _painted(op: str, change: _Change) -> str:
+    fill, stroke = paints(op)
+    if change.fill is not None:
+        fill = (fill or "f") if change.fill.code else ""
+    if change.stroke is not None:
+        stroke = bool(change.stroke.code)
+    close = op in ("s", "b", "b*")
+    if fill and stroke:
+        return {"f": "b" if close else "B", "f*": "b*" if close else "B*"}[fill]
+    return fill or (("s" if close else "S") if stroke else "n")
+
+
+def parse_path(raw: bytes) -> "tuple[tuple[str, tuple[float, ...]], ...]":
+    """Bajty ścieżki → operatory m l c h (układ obiektu)."""
+    out: list = []
+    cur = start = (0.0, 0.0)
+    for op in lexer.operators(raw):
+        v = tuple(float(a) for a in op.args[-6:] if isinstance(a, (int, float)) and not isinstance(a, bool))
+        if op.name == "re" and len(v) >= 4:
+            x, y, w, h = v[-4:]
+            out += [("m", (x, y)), ("l", (x + w, y)), ("l", (x + w, y + h)), ("l", (x, y + h)), ("h", ())]
+            cur = start = (x, y)
+        elif op.name in ("m", "l") and len(v) >= 2:
+            cur = v[-2:]
+            if op.name == "m":
+                start = cur
+            out.append((op.name, cur))
+        elif op.name in ("c", "v", "y") and len(v) >= (6 if op.name == "c" else 4):
+            p = v[-6:] if op.name == "c" else cur + v[-4:] if op.name == "v" else v[-4:] + v[-2:]
+            cur = p[-2:]
+            out.append(("c", p))
+        elif op.name == "h":
+            out.append(("h", ()))
+            cur = start
+    return tuple(out)
 
 
 def _split(raw: bytes) -> "tuple[bytes, bytes]":

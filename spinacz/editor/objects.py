@@ -1,4 +1,4 @@
-"""Obiekty dopisywane do strony. Położenie: układ strony na ekranie (punkty, od lewego górnego rogu, y w dół, po obrocie
+"""Obiekty dopisywane do strony i zmieniane obiekty samej strony (PART). Położenie: układ strony na ekranie (punkty, od lewego górnego rogu, y w dół, po obrocie
 zapisanym w pliku). Obiekty są niezmienne – każda zmiana to nowy obiekt, więc cofanie to zwykłe listy."""
 from __future__ import annotations
 
@@ -6,11 +6,15 @@ import itertools
 import json
 import math
 from dataclasses import dataclass, field, fields, replace
+from typing import NamedTuple
 
 from ..edit.dom import Matrix, apply, inverse, mul
 
 TEXT, IMAGE, RECT, ELLIPSE, LINE, ARROW, INK = "text", "image", "rect", "ellipse", "line", "arrow", "ink"
 KINDS = (TEXT, IMAGE, RECT, ELLIPSE, LINE, ARROW, INK)
+PART = "part"                                               # obiekt oryginalnej treści strony
+UNKNOWN = "?"                                               # kolor, którego nie da się pokazać (np. wzór)
+WHOLE = (0.0, 0.0, 1.0, 1.0)
 LINES = (LINE, ARROW)                                       # od (x, y) do (x + w, y + h); w i h mogą być ujemne
 WATERMARK, SIGNATURE = "watermark", "signature"
 ALIGN = ("left", "center", "right", "justify")
@@ -18,6 +22,20 @@ DASHES = {"": (), "dash": (4.0, 2.5), "dot": (0.01, 2.0)}   # w grubościach lin
 MIN_SIZE = 2.0
 
 _ids = itertools.count(1)
+
+
+class Part(NamedTuple):
+    """Obiekt oryginalnej treści: skąd jest i co się w nim zmienia (poza położeniem, kolorami, grubością i kryciem – te
+    są w Obj, a w was takie, jakie były)."""
+    node: int                                               # numer w PageDom
+    kind: str                                               # rodzaj z edit.dom
+    full: "tuple[float, float, float, float, float]"        # miejsce przed zmianami: x, y, w, h, kąt
+    was: "tuple[str, str, float, float]" = ("", "", 0.0, 1.0)    # wypełnienie, linia, grubość, krycie
+    paints: "tuple[bool, bool]" = (False, False)            # czy może mieć wypełnienie i linię
+    crop: "tuple[float, float, float, float]" = WHOLE       # co z niego zostaje (ułamki boków)
+    removed: bool = False
+    image: str = ""                                         # zasób, który go zastępuje
+    nodes: tuple = ()                                       # nowa ścieżka: ((operator, liczby), …) w układzie obiektu
 
 
 @dataclass(frozen=True)
@@ -51,6 +69,7 @@ class Obj:
     points: "tuple[tuple[tuple[float, float], ...], ...]" = ()   # kreski rysunku jako ułamki boków
     # obraz
     image: str = ""                     # nazwa zasobu (edit.overlay.Res)
+    part: "Part | None" = None
 
     @property
     def center(self) -> "tuple[float, float]":
@@ -58,7 +77,7 @@ class Obj:
 
     def matrix(self) -> Matrix:
         """Układ obiektu (od lewego górnego rogu pola) → układ strony."""
-        if self.kind in LINES or not self.angle:
+        if self.kind in LINES or not self.angle:            # także PART
             return (1.0, 0.0, 0.0, 1.0, self.x, self.y)
         return mul(mul((1.0, 0.0, 0.0, 1.0, -self.w / 2, -self.h / 2), rotation(self.angle)),
                    (1.0, 0.0, 0.0, 1.0, *self.center))
@@ -115,6 +134,37 @@ def rotation(angle: float) -> Matrix:
     return (math.cos(a), math.sin(a), -math.sin(a), math.cos(a), 0.0, 0.0)
 
 
+def placed(x: float, y: float, w: float, h: float, angle: float) -> Matrix:
+    """Układ pola (od jego lewego górnego rogu) → układ strony."""
+    return mul(mul((1.0, 0.0, 0.0, 1.0, -w / 2, -h / 2), rotation(angle)), (1.0, 0.0, 0.0, 1.0, x + w / 2, y + h / 2))
+
+
+def part_matrix(o: Obj) -> Matrix:
+    """Przekształcenie obiektu treści względem miejsca, w którym był (układ strony na ekranie)."""
+    x, y, w, h, angle = o.part.full
+    left, top, right, bottom = o.part.crop
+    if (o.x, o.y, o.w, o.h, o.angle) == (x + left * w, y + top * h, (right - left) * w, (bottom - top) * h, angle) and not angle:
+        return (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    sx, sy = o.w / ((right - left) * w), o.h / ((bottom - top) * h)
+    m = mul(mul(inverse(placed(x, y, w, h, angle)), (sx, 0.0, 0.0, sy, -left * w * sx, -top * h * sy)), placed(o.x, o.y, o.w, o.h, o.angle))
+    return m if any(abs(a - b) > 1e-7 for a, b in zip(m, (1, 0, 0, 1))) or max(abs(m[4]), abs(m[5])) > 1e-5 else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+
+def part_scale(o: Obj) -> float:
+    m = part_matrix(o)
+    return math.sqrt(abs(m[0] * m[3] - m[1] * m[2]))
+
+
+def cropped(o: Obj, crop) -> Obj:
+    """Inne przycięcie tego samego obiektu treści – to, co widać w obu, zostaje na miejscu."""
+    left, top, right, bottom = o.part.crop
+    bw, bh = o.w / (right - left), o.h / (bottom - top)     # całość w obecnej skali
+    m = o.matrix()
+    cx, cy = apply(m, ((crop[0] + crop[2]) / 2 - left) * bw, ((crop[1] + crop[3]) / 2 - top) * bh)
+    w, h = (crop[2] - crop[0]) * bw, (crop[3] - crop[1]) * bh
+    return replace(o, x=cx - w / 2, y=cy - h / 2, w=w, h=h, part=o.part._replace(crop=tuple(crop)))
+
+
 def _distance(x: float, y: float, a, b) -> float:
     (x0, y0), (x1, y1) = a, b
     dx, dy = x1 - x0, y1 - y0
@@ -135,7 +185,7 @@ def ink(strokes, **style) -> Obj:
 
 # ---- zapis --------------------------------------------------------------------------------------
 
-_FIELDS = {f.name: f for f in fields(Obj) if f.name != "id"}
+_FIELDS = {f.name: f for f in fields(Obj) if f.name not in ("id", "part")}
 
 
 def to_json(o: Obj, matrix: Matrix) -> str:

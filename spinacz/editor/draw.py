@@ -123,7 +123,11 @@ class Images:
             one.close()
         if form is None:
             raise ValueError("pusta strona")
-        return self._wrapped(form, b"/I Do", r.width, r.height)
+        return self.wrapped(form, r.width, r.height)
+
+    def wrapped(self, form: ov.Res, w: float, h: float) -> "tuple[str, float, float]":
+        """Formularz o układzie 0 … w, 0 … h jako obraz do wstawienia."""
+        return self._wrapped(form, b"/I Do", w, h)
 
     def add_image(self, img: QImage) -> "tuple[str, float, float]":
         """Obraz ze schowka albo podpis: (nazwa, szerokość, wysokość w punktach przy 144 dpi)."""

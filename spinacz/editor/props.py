@@ -14,10 +14,12 @@ from ..i18n import N_, language, tr
 from ..theme import Theme
 from ..widgets import Slider
 from . import typeset
-from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, RECT, SIGNATURE, TEXT, WATERMARK, Obj)
+from ..edit import dom as D
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, PART, RECT, SIGNATURE, TEXT, UNKNOWN, WATERMARK, Obj, part_scale)
 
 KIND_NAMES = {TEXT: N_("Tekst"), IMAGE: N_("Obraz"), RECT: N_("Prostokąt"), ELLIPSE: N_("Elipsa"), LINE: N_("Linia"),
               ARROW: N_("Strzałka"), INK: N_("Rysunek odręczny")}
+PART_NAMES = {D.IMAGE: N_("Obraz"), D.PATH: N_("Kształt"), D.SHADING: N_("Gradient"), D.GROUP: N_("Grupa")}
 ROLE_NAMES = {WATERMARK: N_("Znak wodny"), SIGNATURE: N_("Podpis")}
 SIZES = ("6", "7", "8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "60", "72", "96", "144")
 WIDTHS = ("0.5", "0.75", "1", "1.5", "2", "3", "4", "6", "8", "12")
@@ -50,7 +52,7 @@ def swatch(color: str, theme: Theme, size: int = 18, dpr: float = 2.0) -> QIcon:
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     p.setPen(QPen(QColor(theme.border_strong), 1))
-    p.setBrush(QColor(color) if color else QColor(theme.surface))
+    p.setBrush(QColor(color) if color not in ("", UNKNOWN) else QColor(theme.surface))
     p.drawRoundedRect(1, 1, size - 2, size - 2, 4, 4)
     if not color:
         p.setPen(QPen(QColor(theme.danger), 1.6))
@@ -162,8 +164,9 @@ class ColorButton(QToolButton):
         act.setDefaultWidget(grid)
         menu.addAction(act)
         menu.addSeparator()
-        if none:
-            menu.addAction(tr("Brak", ctx="kolor")).triggered.connect(lambda: self._pick(""))
+        self._none = menu.addAction(tr("Brak", ctx="kolor"))
+        self._none.triggered.connect(lambda: self._pick(""))
+        self._none.setVisible(none)
         menu.addAction(tr("Inny kolor…")).triggered.connect(self._other)
         self.setMenu(menu)
         self.set_color(self.color)
@@ -171,21 +174,25 @@ class ColorButton(QToolButton):
     def set_color(self, color: str) -> None:
         self.color = color
         self.setIcon(swatch(color, self.theme, 20))
-        self.setText(color.upper() if color else tr("Brak", ctx="kolor"))
+        self.setText("…" if color == UNKNOWN else color.upper() if color else tr("Brak", ctx="kolor"))
+
+    def set_none(self, on: bool) -> None:
+        """Czy można wybrać brak koloru."""
+        self._none.setVisible(on)
 
     def _pick(self, color: str) -> None:
         self.set_color(color)
         self.picked.emit(color)
 
     def _other(self) -> None:
-        c = QColorDialog.getColor(QColor(self.color or "#000000"), self.window(), tr("Kolor"))
+        c = QColorDialog.getColor(QColor(self.color if self.color not in ("", UNKNOWN) else "#000000"), self.window(), tr("Kolor"))
         if c.isValid():
             self._pick(c.name())
 
 
 class Props(QFrame):
     changed = Signal(object, str)                           # {pole: wartość}, klucz łączenia zmian
-    command = Signal(str)                                   # front back duplicate delete
+    command = Signal(str)                                   # front back duplicate delete replace crop nodes open restore
     unlock = Signal()                                       # podać hasło właściciela
     chosen = Signal()                                       # skończony wybór wartości – można pisać dalej
 
@@ -221,6 +228,7 @@ class Props(QFrame):
         self.btn_unlock.clicked.connect(self.unlock)
         self.btn_unlock.hide()
         self.lay.addWidget(self.btn_unlock)
+        self._build_part()
         self._build_text()
         self._build_figure()
         self._build_common()
@@ -235,17 +243,20 @@ class Props(QFrame):
         self.lay.addWidget(w)
         return w, v
 
-    def _row(self, layout, *pairs) -> None:
+    def _row(self, layout, *pairs) -> "list[QLabel]":
         """Pola obok siebie, każde z podpisem nad sobą."""
         row = QHBoxLayout()
         row.setSpacing(10)
+        labels = []
         for text, widget, stretch in pairs:
             col = QVBoxLayout()
             col.setSpacing(3)
-            col.addWidget(label(text, widget))
+            labels.append(label(text, widget))
+            col.addWidget(labels[-1])
             col.addWidget(widget)
             row.addLayout(col, stretch)
         layout.addLayout(row)
+        return labels
 
     def _tool(self, icon: str, tip: str, checkable: bool = False) -> QToolButton:
         b = QToolButton()
@@ -293,6 +304,26 @@ class Props(QFrame):
         if not self._filling:
             self.changed.emit({field: value}, merge)
 
+    def _build_part(self) -> None:
+        """Obiekt oryginalnej treści: co można z nim zrobić."""
+        self.part_box, v = self._group()
+
+        def button(icon: str, text: str, name: str, checkable: bool = False) -> QPushButton:
+            b = QPushButton(text)
+            b.setIcon(icons.icon(icon, self.theme))
+            b.setAutoDefault(False)
+            b.setCheckable(checkable)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setObjectName("PartButton")
+            b.clicked.connect(lambda _=False: self.command.emit(name))
+            v.addWidget(b)
+            return b
+        self.btn_replace = button("image", tr("Zamień obraz…"), "replace")
+        self.btn_crop = button("crop", tr("Przytnij"), "crop", True)
+        self.btn_nodes = button("spline", tr("Edytuj węzły"), "nodes", True)
+        self.btn_open = button("group", tr("Otwórz grupę"), "open")
+        self.btn_restore = button("rotate-ccw", tr("Przywróć oryginał"), "restore")
+
     def _build_text(self) -> None:
         self.text_box, v = self._group()
         self.font_ = FontBox()
@@ -333,14 +364,16 @@ class Props(QFrame):
         self.line_color = ColorButton(self.theme)
         self.line_color.picked.connect(lambda c: self._emit("stroke", c))
         self.width_ = self._values(WIDTHS, "width", 0.1, 200)
+        self.width_.setMinimumWidth(84)
         self.dash = QComboBox()
         for code, name in DASH_NAMES:
             self.dash.addItem(tr(name), code)
         self.dash.activated.connect(lambda _i: self._emit("dash", self.dash.currentData()))
-        v.addWidget(label(tr("Kolor linii"), self.stroke))
+        self.stroke_label = label(tr("Kolor linii"), self.stroke)
+        v.addWidget(self.stroke_label)
         v.addWidget(self.stroke)
         v.addWidget(self.line_color)
-        self._row(v, (tr("Grubość (pt)"), self.width_, 2), (tr("Rodzaj linii"), self.dash, 3))
+        self.width_label, self.dash_label = self._row(v, (tr("Grubość (pt)"), self.width_, 2), (tr("Rodzaj linii"), self.dash, 3))
         self.fill = ColorButton(self.theme, none=True)
         self.fill.picked.connect(lambda c: self._emit("fill", c))
         self.fill_label = label(tr("Wypełnienie"), self.fill)
@@ -390,22 +423,30 @@ class Props(QFrame):
         self.hint.setText(text)
         self.btn_unlock.setVisible(password)
 
-    def show_objects(self, objs: "list[Obj]", tool: "Obj | None") -> None:
-        """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź."""
+    def show_objects(self, objs: "list[Obj]", tool: "Obj | None", content: bool = False, mode: str = "",
+                     shapes: bool = False, opens: bool = False, changed: bool = False) -> None:
+        """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź. content – wybiera się obiekty
+        oryginalnej treści, mode – węzły albo przycinanie; shapes, opens, changed – co da się zrobić z zaznaczonym."""
         shown = objs or ([tool] if tool is not None else [])
         self._filling = True
         self.btn_unlock.hide()
         try:
             if not shown:
                 self.title.setText(tr("Właściwości"))
-                self.hint.setText(tr("Wybierz narzędzie na górze albo kliknij obiekt dopisany do strony.\n\n"
+                self.hint.setText(tr("Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\n"
+                                     "Dwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.") if content else
+                                  tr("Wybierz narzędzie na górze albo kliknij obiekt dopisany do strony.\n\n"
                                      "Dwuklik na tekście – zmiana wpisu."))
             elif len(objs) > 1:
                 self.title.setText(tr("Zaznaczone obiekty: {n}", n=len(objs)))
             else:
                 o = shown[0]
-                self.title.setText(tr(ROLE_NAMES[o.role]) if o.role in ROLE_NAMES else tr(KIND_NAMES[o.kind]))
-            self.hint.setVisible(not shown or not objs)
+                self.title.setText(tr(PART_NAMES[o.part.kind]) if o.kind == PART else
+                                   tr(ROLE_NAMES[o.role]) if o.role in ROLE_NAMES else tr(KIND_NAMES[o.kind]))
+            self.hint.setVisible(not objs or bool(mode))
+            if mode:
+                self.hint.setText(tr("Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.") if mode == "nodes"
+                                  else tr("Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku."))
             if shown and not objs:
                 self.hint.setText({
                     TEXT: tr("Kliknij na stronie, gdzie ma być tekst, albo narysuj pole o stałej szerokości."),
@@ -414,8 +455,13 @@ class Props(QFrame):
             kinds = {o.kind for o in shown}
             texts = [o for o in shown if o.kind == TEXT]
             figures = [o for o in shown if o.kind not in (TEXT, IMAGE)]
+            parts = [o for o in objs if o.kind == PART]
             self.text_box.setVisible(bool(texts) and kinds == {TEXT})
-            self.figure_box.setVisible(bool(figures) and not kinds & {TEXT, IMAGE})
+            self.figure_box.setVisible(bool(figures) and not kinds & {TEXT, IMAGE} and
+                                       (not parts or kinds == {PART} and all(any(o.part.paints) for o in parts)))
+            self._show_part(parts[0] if parts and len(objs) == 1 else None, mode, shapes, opens)
+            self.btn_restore.setVisible(changed)
+            self.part_box.setVisible(bool(parts) and (changed or len(objs) == 1))
             self.common_box.setVisible(bool(shown))
             self.commands.setVisible(bool(objs))
             if texts:
@@ -431,6 +477,17 @@ class Props(QFrame):
                 self._show(self.angle, "angle", shown[0].angle)
         finally:
             self._filling = False
+
+    def _show_part(self, o: "Obj | None", mode: str, shapes: bool, opens: bool) -> None:
+        kind = o.part.kind if o is not None else ""
+        self.btn_replace.setVisible(kind == D.IMAGE)
+        self.btn_crop.setVisible(kind == D.IMAGE)
+        self.btn_crop.setChecked(mode == "crop")
+        self.btn_nodes.setVisible(kind == D.PATH)
+        self.btn_nodes.setEnabled(shapes)
+        self.btn_nodes.setChecked(mode == "nodes")
+        self.btn_open.setVisible(kind == D.GROUP)
+        self.btn_open.setEnabled(opens)
 
     def _fill_text(self, o: Obj) -> None:
         family = o.font or typeset.default_family()
@@ -449,12 +506,20 @@ class Props(QFrame):
 
     def _fill_figure(self, objs: "list[Obj]") -> None:
         o = objs[0]
-        closed = all(x.kind in (RECT, ELLIPSE) for x in objs)
-        self.stroke.setVisible(closed)
+        part = o.kind == PART
+        closed = part or all(x.kind in (RECT, ELLIPSE) for x in objs)
+        lines = not part or all(x.part.paints[1] for x in objs if x.kind == PART)      # obraz jednokolorowy ma samo wypełnienie
+        self.stroke.setVisible(closed and lines)
         self.line_color.setVisible(not closed)
+        self.stroke_label.setVisible(lines)
         (self.stroke if closed else self.line_color).set_color(o.stroke)
         self.fill.setVisible(closed)
         self.fill_label.setVisible(closed)
         self.fill.set_color(o.fill)
-        self._show(self.width_, "width", o.width)
+        self.fill.set_none(lines)
+        for w in (self.width_, self.width_label):
+            w.setVisible(lines)
+        for w in (self.dash, self.dash_label):
+            w.setVisible(not part)
+        self._show(self.width_, "width", o.width * (part_scale(o) if part else 1.0))
         self.dash.setCurrentIndex(max(0, self.dash.findData(o.dash)))

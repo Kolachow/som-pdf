@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict, deque
+from dataclasses import replace
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage, QPixmap
@@ -154,11 +155,15 @@ class RenderService(QObject):
     def _version_msg(self, src: SourceDoc, k: int) -> tuple:
         """Zasoby (czcionki, obrazy), które proces już ma, idą bez zawartości."""
         v = src.versions[k]
+
+        def slim(resources):
+            out = tuple(r._replace(objects=()) if (src.sid, r.name) in self._sent else r for r in resources)
+            self._sent.update((src.sid, r.name) for r in resources)
+            return out
         if v.overlay is not None:
-            res = v.overlay.resources
-            slim = tuple(r._replace(objects=()) if (src.sid, r.name) in self._sent else r for r in res)
-            self._sent.update((src.sid, r.name) for r in res)
-            v = v._replace(overlay=v.overlay._replace(resources=slim))
+            v = v._replace(overlay=v.overlay._replace(resources=slim(v.overlay.resources)))
+        if v.delta is not None:
+            v = v._replace(delta=replace(v.delta, resources=slim(v.delta.resources)))
         return "version", src.sid, src.page_count + k, v
 
     def forget_source(self, sid: int) -> None:

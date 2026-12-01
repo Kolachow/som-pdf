@@ -105,6 +105,7 @@ class Scope(NamedTuple):
     """Fragment q … Q, w którym jest tylko ten jeden obiekt razem ze swoim przycięciem."""
     at: int                                                 # pozycja zaraz za operatorem q
     ctm: Matrix
+    clip: Box                                               # przycięcie sprzed q
 
 
 @dataclass(slots=True)
@@ -125,6 +126,11 @@ class Node:
     glyphs: "list | None" = None
     paint: str = ""                                         # operator rysujący ścieżkę
     clips: bool = False                                     # ścieżka jest też przycięciem dla następnych obiektów
+    width: float = 1.0                                      # grubość linii w układzie obiektu
+    alpha: float = 1.0                                      # krycie (samej linii, jeżeli obiekt jest samą linią)
+    clip: Box = EVERYTHING                                  # co z obiektu widać (ramka przycięcia)
+    cut: bool = False                                       # to przycięcie coś z niego zabiera
+    res: tuple = ()                                         # zasoby, z których bierze nazwy
     scope: "Scope | None" = None
     children: "list[int]" = field(default_factory=list)     # obiekty formularza
 

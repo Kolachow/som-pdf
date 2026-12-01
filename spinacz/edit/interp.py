@@ -25,13 +25,13 @@ _DEVICE_SPACES = frozenset(_DEVICE.values())
 
 class _State:
     """Stan graficzny zapamiętywany przez q."""
-    __slots__ = ("ctm", "clip", "fill", "stroke", "fill_space", "stroke_space", "width", "font", "font_name", "size", "tc", "tw",
-                 "th", "tl", "rise", "render")
+    __slots__ = ("ctm", "clip", "fill", "stroke", "fill_space", "stroke_space", "width", "ca", "stroke_ca", "font", "font_name",
+                 "size", "tc", "tw", "th", "tl", "rise", "render")
 
     def __init__(self, ctm: Matrix) -> None:
         self.ctm, self.clip = ctm, EVERYTHING
         self.fill, self.stroke, self.fill_space, self.stroke_space = BLACK_FILL, BLACK_STROKE, _DEVICE["g"], _DEVICE["G"]
-        self.width = 1.0
+        self.width = self.ca = self.stroke_ca = 1.0
         self.font, self.font_name, self.size = None, "", 0.0
         self.tc = self.tw = self.tl = self.rise = 0.0
         self.th, self.render = 1.0, 0
@@ -45,10 +45,10 @@ class _State:
 
 class _Frame:
     """q … Q w jednym strumieniu."""
-    __slots__ = ("at", "ctm", "nodes", "clips")
+    __slots__ = ("at", "ctm", "clip", "nodes", "clips")
 
-    def __init__(self, at: int, ctm: Matrix) -> None:
-        self.at, self.ctm, self.nodes, self.clips = at, ctm, [], False
+    def __init__(self, at: int, st: _State) -> None:
+        self.at, self.ctm, self.clip, self.nodes, self.clips = at, st.ctm, st.clip, [], False
 
 
 def _num(args: list, i: int = -1) -> float:
@@ -89,6 +89,7 @@ class _Interpreter:
         self.data: dict = {}                               # treść formularzy
         self.stats: Counter = Counter()
         self.ops = 0
+        self.res: tuple = ()
 
     # ---- zasoby -----------------------------------------------------------------------------
 
@@ -108,7 +109,9 @@ class _Interpreter:
 
     def add(self, kind: str, path: tuple, start: int, end: int, st: _State, bbox: Box, frames: list, marks: list, **kw) -> Node:
         node = Node(len(self.nodes), kind, Anchor(path, start, end), st.ctm, bbox & st.clip if kind != TEXT else bbox,
-                    st.fill, st.stroke, **kw)
+                    st.fill, st.stroke, width=st.width, clip=st.clip, res=self.res,
+                    alpha=st.stroke_ca if kw.get("paint") in ("S", "s") else st.ca, **kw)
+        node.cut = kind == SHADING or any(abs(a - b) > 0.5 for a, b in zip(node.bbox, bbox))
         for layer, mcid in reversed(marks):
             if layer and not node.layer:
                 node.layer = layer
@@ -121,6 +124,7 @@ class _Interpreter:
 
     def run(self, buf: bytes, res: tuple, st: _State, path: tuple, depth: int) -> None:
         self.streams[path] = buf
+        self.res = res
         stack: list[_State] = []
         frames: list[_Frame] = []
         marks: list = []                                   # (warstwa, MCID)
@@ -191,13 +195,13 @@ class _Interpreter:
                 if len(stack) < MAX_STACK:
                     stack.append(st)
                     st = st.copy()
-                    frames.append(_Frame(op.end, st.ctm))
+                    frames.append(_Frame(op.end, st))
             elif name == "Q":
                 if stack:
                     st = stack.pop()
                     f = frames.pop()
                     if f.clips and len(f.nodes) == 1:       # większy zakres zastępuje mniejszy
-                        f.nodes[0].scope = Scope(f.at, f.ctm)
+                        f.nodes[0].scope = Scope(f.at, f.ctm, f.clip)
             elif name == "cm":
                 m = _nums(args, 6)
                 if m:
@@ -214,6 +218,10 @@ class _Interpreter:
                     lw = mupdf.pdf_dict_gets(d, "LW")
                     if mupdf.pdf_is_number(lw):
                         st.width = abs(mupdf.pdf_to_real(lw))
+                    for key, attr in (("ca", "ca"), ("CA", "stroke_ca")):
+                        v = mupdf.pdf_dict_gets(d, key)
+                        if mupdf.pdf_is_number(v):
+                            setattr(st, attr, min(1.0, max(0.0, mupdf.pdf_to_real(v))))
             # ---- kolory ---------------------------------------------------------------------
             elif name in ("g", "rg", "k"):
                 st.fill, st.fill_space = NativeColor(_code(buf, op)), _DEVICE[name]
@@ -390,6 +398,7 @@ class _Interpreter:
                 self.data[num] = b""
                 self.stats["bad_form"] += 1
         self.run(self.data[num], own(obj) + res, inner, where, depth + 1)
+        self.res = res
         group.children = list(range(first, len(self.nodes)))
 
 

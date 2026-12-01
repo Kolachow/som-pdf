@@ -1,4 +1,5 @@
-"""Stan edycji: obiekty każdej strony i historia zmian (bez okien). Na koniec zmienione strony stają się nowymi wersjami."""
+"""Stan edycji: obiekty każdej strony (dopisane i zmienione oryginalne) i historia zmian (bez okien). Na koniec zmienione
+strony stają się nowymi wersjami: najpierw zmieniona treść (delta), na niej dopisane obiekty (overlay)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -6,12 +7,15 @@ from dataclasses import dataclass, field, replace
 from .. import pdfcore
 from ..edit import overlay as ov
 from ..edit.dom import Matrix
+from ..edit.interp import interpret
 from ..pdfcore import FITZ_LOCK, PageItem
 from . import draw, typeset
-from .objects import IMAGE, TEXT, Obj, from_json
+from .content import Content
+from .objects import IMAGE, PART, TEXT, Obj, from_json
 
 Objs = "tuple[Obj, ...]"
 MAX_STEPS = 300
+MAX_CONTENTS = 8                                            # tyle spisów treści stron trzymanych naraz
 
 
 @dataclass
@@ -24,6 +28,8 @@ class Page:
     ready: "dict[Obj, tuple[ov.Piece, list[ov.Res]]]" = field(default_factory=dict)
     kept: ov.Overlay = ov.Overlay()                         # obiekty, których ta wersja programu nie rozumie – zostają
     broken: bool = False                                    # tej strony nie da się zmienić
+    content: "Content | None" = None                        # spis jej oryginalnych obiektów
+    made: "tuple | None" = None                             # (zmienione obiekty treści, delta)
 
 
 @dataclass(frozen=True)
@@ -68,7 +74,7 @@ class Session:
         if item.page >= src.page_count:
             v = src.versions[item.page - src.page_count]
             if v.overlay is not None:
-                base, found = v.base, v.overlay
+                base, found = v.base, v.overlay             # (także zmieniona wcześniej treść: to zwykła strona)
         else:
             with FITZ_LOCK:
                 found = ov.read(src.doc, item.page)
@@ -105,6 +111,39 @@ class Session:
         if len(src.versions) > known:
             self.render.add_version(src, pno)
         return pno
+
+    # ------------------------------------------------------------- treść
+    def content(self, item: PageItem) -> Content:
+        """Spis oryginalnych obiektów strony (przy dużej treści trwa to chwilę)."""
+        page = self.page(item)
+        if page.content is None:
+            src = self.ws.source(item.sid)
+            with FITZ_LOCK:
+                page.content = Content(src.doc, page.base, interpret(src.doc, page.base), page.matrix, src.page_sizes[page.base])
+            held = [p for p in self.pages.values() if p.content is not None and p is not page]
+            for p in held[:max(0, len(held) + 1 - MAX_CONTENTS)]:
+                p.content.close()
+                p.content = None
+        return page.content
+
+    def close(self) -> None:
+        for p in self.pages.values():
+            if p.content is not None:
+                p.content.close()
+                p.content = None
+
+    def _changed_content(self, page: Page, objs: "tuple[Obj, ...]") -> int:
+        """Strona ze zmienioną oryginalną treścią (bez zmian – sama strona)."""
+        parts = tuple(o for o in objs if o.kind == PART)
+        if not parts:
+            return page.base
+        if page.made is None or page.made[0] != parts:
+            page.made = parts, self.content(page.item).delta(parts, self.images)
+        return self.version(self.ws.source(page.item.sid), ov.Version(page.base, None, page.made[1]))
+
+    def check(self, item: PageItem, objs: "tuple[Obj, ...]") -> None:
+        """Rzuca wyjątek, gdy takiej zmiany treści nie da się zapisać."""
+        self._changed_content(self.page(item), objs)
 
     # ------------------------------------------------------------- zmiany
     def objs(self, item: PageItem) -> "tuple[Obj, ...]":
@@ -160,6 +199,7 @@ class Session:
     # ------------------------------------------------------------- wynik
     def _overlay(self, page: Page, objs: "tuple[Obj, ...]") -> ov.Overlay:
         pool = typeset.FontPool()
+        objs = tuple(o for o in objs if o.kind != PART)
         for o in objs:
             if o.kind == TEXT and o not in page.ready:
                 pool.add(o)
@@ -171,12 +211,11 @@ class Session:
     def shown(self, item: PageItem, objs: "tuple[Obj, ...] | None" = None) -> int:
         """Strona do wyświetlenia pod obiektami: z tym, co leży pod jej treścią, i z tym, czego nie da się poprawiać."""
         page = self.page(item)
-        under = tuple(o for o in (self.objs(item) if objs is None else objs) if o.under)
-        overlay = self._overlay(page, under)
-        if not overlay.pieces:
-            return page.base
+        objs = self.objs(item) if objs is None else objs
+        overlay = self._overlay(page, tuple(o for o in objs if o.under))
         try:
-            return self.version(self.ws.source(item.sid), ov.Version(page.base, overlay))
+            base = self._changed_content(page, objs)
+            return base if not overlay.pieces else self.version(self.ws.source(item.sid), ov.Version(base, overlay))
         except Exception:
             page.broken = True
             return page.base
@@ -190,8 +229,10 @@ class Session:
                 progress(i, len(pages))
             src = self.ws.source(page.item.sid)
             try:
-                overlay = self._overlay(page, self._undo[-1].objs[page.item.uid])
-                out[page.item.uid] = page.base if not overlay.pieces else self.version(src, ov.Version(page.base, overlay))
+                objs = self._undo[-1].objs[page.item.uid]
+                overlay = self._overlay(page, objs)
+                base = self._changed_content(page, objs)
+                out[page.item.uid] = base if not overlay.pieces else self.version(src, ov.Version(base, overlay))
             except Exception as exc:
                 raise PageError(page.item.uid, str(exc)) from exc
         return out

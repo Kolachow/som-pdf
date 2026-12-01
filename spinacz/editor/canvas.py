@@ -1,21 +1,29 @@
 """Płótno edytora: strona z podglądu (PageView) i dopisane obiekty na wierzchu – zaznaczanie, przesuwanie, uchwyty, rysowanie
-i pisanie w miejscu. Płótno nie trzyma historii: każda skończona zmiana to sygnał committed z nową listą obiektów."""
+i pisanie w miejscu. Narzędzie CONTENT zaznacza też obiekty oryginalnej treści strony (Obj rodzaju PART): rysuje je sama
+strona, a w trakcie przeciągania – ich osobny obraz. Płótno nie trzyma historii: każda skończona zmiana to sygnał committed
+z nową listą obiektów."""
 from __future__ import annotations
 
 import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPen, QTextCursor, QTextDocument, QTransform)
+from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCursor,
+                           QTextDocument, QTransform)
 from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsTextItem, QGraphicsView, QWidget
 
+from ..edit import dom as D
 from ..edit.dom import apply, inverse
 from ..preview import PageView
-from . import draw, typeset
-from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, RECT, TEXT, WATERMARK, Obj, ink, new_id, normalized)
+from . import draw, nodes, typeset
+from .content import MAX_NODES, Content, id_of, node_of, qt_path
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, WHOLE, Obj, cropped,
+                      ink, new_id, normalized, part_matrix, part_scale, placed)
 
-SELECT = "select"
-TOOLS = (SELECT, TEXT, RECT, ELLIPSE, LINE, ARROW, INK)
+SELECT, CONTENT = "select", "content"
+TOOLS = (SELECT, CONTENT, TEXT, RECT, ELLIPSE, LINE, ARROW, INK)
+PICKING = (SELECT, CONTENT)                                 # narzędzia do zaznaczania
+NODES, CROP = "nodes", "crop"                               # sposoby pracy nad jednym obiektem treści
 HANDLE = 9                                                  # px
 REACH = 6                                                   # px – jak blisko trzeba trafić
 TURN = 26                                                   # px – odległość uchwytu obrotu
@@ -96,6 +104,7 @@ class EditView(PageView):
     cutRequested = Signal()
     watermarkRequested = Signal()                           # dwuklik na znaku wodnym
     navigate = Signal(int)
+    modeChanged = Signal()                                  # węzły, przycinanie, otwarta grupa
 
     def __init__(self, render, ws, theme, images: draw.Images, parent=None) -> None:
         super().__init__(render, ws, theme, parent)
@@ -115,6 +124,12 @@ class EditView(PageView):
         self._pan_button = Qt.LeftButton
         self._space = False
         self.side: "QWidget | None" = None                  # panel, którego użycie nie kończy pisania
+        self.content: "Content | None" = None               # oryginalne obiekty strony (tylko narzędzie CONTENT)
+        self.group: "int | None" = None                     # otwarta grupa
+        self.mode = ""                                      # NODES, CROP
+        self._node: "int | None" = None                     # zaznaczony węzeł (element ścieżki)
+        self._waiting: "dict[int, Obj]" = {}                # przesunięte, a strona jeszcze ich tam nie narysowała
+        self.stale = False                                  # nowa wersja strony jeszcze nie jest zamówiona
         self.setDragMode(QGraphicsView.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -152,23 +167,70 @@ class EditView(PageView):
         x, y = self.at(self.viewport().rect().center())
         return min(max(x, 0.0), self._src_w), min(max(y, 0.0), self._src_h)
 
+    # ------------------------------------------------------------- strona
+    def set_entry(self, entry) -> None:
+        """Inna wersja tej samej strony: dotychczasowy obraz zostaje, dopóki nie ma nowego."""
+        old = self.entry
+        src = self.ws.source(entry.sid) if entry is not None else None
+        if (src is None or old is None or old.page == entry.page or (old.sid, old.rotation) != (entry.sid, entry.rotation)
+                or src.origin(old.page) != src.origin(entry.page) or self.base.pixmap().isNull()):
+            self._waiting = {}
+            super().set_entry(entry)
+            return
+        self.entry = entry
+        self.render.cancel_previews(self)
+        self._base_job = self._detail_job = 0
+        self._base_scale = self._base_req = 0.0
+        self._detail_rect = None
+        self._request_render()
+
+    def _show_base(self, img, scale: float, provisional: bool = False) -> None:
+        super()._show_base(img, scale, provisional)
+        if not provisional and not self.stale and not self.detail.isVisible():
+            self._waiting = {}
+
+    def _show_detail(self, img, scale: float, clip) -> None:
+        super()._show_detail(img, scale, clip)
+        if not self.stale:
+            self._waiting = {}
+
     # ------------------------------------------------------------- stan
     def load(self, objs: "tuple[Obj, ...]", selection: "tuple[int, ...]" = ()) -> None:
         self._drop_text()
         self._stop_drag()
         self.objs = objs
-        ids = {o.id for o in objs}
-        self.select(tuple(i for i in selection if i in ids), force=True)
+        self._waiting = {}
+        self._leave_mode()
+        ids = {o.id for o in objs if o.kind != PART}
+        self.select(tuple(i for i in selection if i in ids or self.part(i) is not None), force=True)
         self.viewport().update()
+
+    def set_content(self, content: "Content | None") -> None:
+        if content is not self.content:
+            self.content, self.group = content, None
+            self._leave_mode()
+            self._waiting = {}
+
+    def part(self, oid: int) -> "Obj | None":
+        """Obiekt treści o tym id (zmieniony albo taki, jaki był), jeżeli można go teraz zaznaczyć."""
+        i = node_of(oid)
+        if i is None or self.content is None or self.tool != CONTENT:
+            return None
+        o = next((x for x in self.objs if x.id == oid), None) or self.content.obj(i)
+        return o if o is not None and not o.part.removed else None
 
     def selected(self) -> "list[Obj]":
         if self._editing is not None:
             return [self._editing]
-        return [o for o in self.objs if o.id in self.selection]
+        own = [o for o in self.objs if o.id in self.selection and (o.kind != PART or self.part(o.id) is not None)]
+        have = {o.id for o in own}
+        return own + [o for o in map(self.part, (i for i in self.selection if i not in have)) if o is not None]
 
     def select(self, ids, force: bool = False) -> None:
         ids = tuple(ids)
         if ids != self.selection or force:
+            if ids != self.selection:
+                self._leave_mode()
             self.selection = ids
             self.selectionChanged.emit()
             self.viewport().update()
@@ -180,8 +242,11 @@ class EditView(PageView):
         self.finish_text()
         self._stop_drag()
         if tool != self.tool:
+            if CONTENT in (tool, self.tool):
+                self.group = None
+                self.select(i for i in self.selection if i > 0 and tool in PICKING)
             self.tool = tool
-            if tool != SELECT:
+            if tool not in PICKING:
                 self.select(())
             self.toolChanged.emit(tool)
         self._update_cursor()
@@ -205,12 +270,48 @@ class EditView(PageView):
             self.selectionChanged.emit()
             return
         if self.selection:
-            self.commit([self._fit(fn(o)) if o.id in self.selection else o for o in self.objs], merge)
+            self.put({o.id: self._fit(fn(o)) for o in self.selected()}, merge)
             self.selectionChanged.emit()
 
     @staticmethod
     def _fit(o: Obj) -> Obj:
         return typeset.measured(o) if o.kind == TEXT else o
+
+    def put(self, new: "dict[int, Obj]", merge: str = "", extra: "tuple[Obj, ...]" = (), drop=()) -> None:
+        """Zmienione obiekty (także treści) w miejsce dotychczasowych, nowe na końcu."""
+        new, extra = dict(new), list(extra)
+        changed = {}
+        for oid, o in list(new.items()):
+            if o.kind != PART or o.part.removed:
+                continue
+            old = self.part(oid)
+            if old is None or part_matrix(o) == part_matrix(old) and o.part.nodes == old.part.nodes:
+                continue
+            if self.content.cut(o):                         # w nowym miejscu byłby ucięty – staje się osobnym obiektem
+                free = self.content.lifted(o, self.images)
+                extra.append(free)
+                new[oid] = self._without(o)
+                self._leave_mode()
+                self.selection = tuple(free.id if i == oid else i for i in self.selection)
+            else:
+                changed[oid] = o
+        objs, left = [], dict(new)
+        for o in self.objs:
+            o = left.pop(o.id, o)
+            if o.id not in drop and not (o.kind == PART and self.content is not None and o.id in new and self.content.same(o)):
+                objs.append(o)
+        parts = [o for o in left.values() if o.kind == PART and not self.content.same(o)]
+        self._waiting.update(changed)
+        self.commit([*parts, *objs, *extra], merge)
+
+    def _without(self, o: Obj) -> Obj:
+        """Obiekt treści usunięty ze strony (bez pozostałych zmian)."""
+        o = self.content.obj(o.part.node)
+        return replace(o, part=o.part._replace(removed=True))
+
+    def detached(self, objs) -> "list[Obj]":
+        """Te same obiekty, ale treść strony jako samodzielne obrazy – do skopiowania."""
+        return [self.content.lifted(o, self.images) if o.kind == PART else o for o in objs]
 
     def add(self, *objs: Obj) -> None:
         self.finish_text()
@@ -218,14 +319,25 @@ class EditView(PageView):
         self.select([o.id for o in objs])
 
     def delete_selected(self) -> None:
-        if self._editing is None and self.selection:
-            keep = [o for o in self.objs if o.id not in self.selection]
-            self.selection = ()
-            self.commit(keep)
-            self.selectionChanged.emit()
+        if self._editing is not None or not self.selection:
+            return
+        if self.mode == NODES and self._node is not None:
+            self._delete_node()
+            return
+        sel = self.selected()
+        self.selection = ()
+        self._leave_mode()
+        self.put({o.id: self._without(o) for o in sel if o.kind == PART}, drop={o.id for o in sel if o.kind != PART})
+        self.selectionChanged.emit()
+
+    def restore_selected(self) -> None:
+        """Obiekty treści takie, jakie były."""
+        self._leave_mode()
+        self.put({o.id: self.content.obj(o.part.node) for o in self.selected() if o.kind == PART})
+        self.selectionChanged.emit()
 
     def duplicate_selected(self) -> None:
-        self.paste([o for o in self.objs if o.id in self.selection])
+        self.paste(self.detached(self.selected()))
 
     def paste(self, objs, shift: float = PASTE_STEP) -> None:
         if not objs:
@@ -240,11 +352,139 @@ class EditView(PageView):
         self.add(*(replace(o, id=new_id(), x=o.x + dx, y=o.y + dy) for o in objs))
 
     def reorder(self, to_front: bool) -> None:
-        sel = [o for o in self.objs if o.id in self.selection]
-        rest = [o for o in self.objs if o.id not in self.selection]
-        self.commit([*rest, *sel] if to_front else [*sel, *rest])
+        """Na wierzch albo na spód; obiekt treści staje się dopisanym (nad treścią albo pod nią)."""
+        sel = self.selected()
+        parts = [o for o in sel if o.kind == PART]
+        free = [replace(self.content.lifted(o, self.images), under=not to_front) for o in parts]
+        ids = {o.id for o in sel if o.kind != PART}
+        own = [o for o in self.objs if o.id in ids]
+        rest = [o for o in self.objs if o.id not in ids]
+        if not parts:
+            self.commit([*rest, *own] if to_front else [*own, *rest])
+            return
+        self.selection = tuple(o.id for o in (*own, *free))
+        self._leave_mode()
+        self.objs, before = tuple([*rest, *own] if to_front else [*own, *rest]), self.objs
+        new = {o.id: self._without(o) for o in parts}
+        if to_front:
+            self.put(new, extra=tuple(free))
+        else:
+            self.objs = (*free, *self.objs)
+            self.put(new)
+        if self.objs == before:
+            return
+        self.selectionChanged.emit()
 
-    # ------------------------------------------------------------- tekst
+    # ------------------------------------------------------------- treść strony
+    def _leave_mode(self) -> None:
+        if self.mode or self._node is not None:
+            self.mode, self._node = "", None
+            self.modeChanged.emit()
+            self.viewport().update()
+
+    def set_mode(self, mode: str) -> None:
+        """Węzły albo przycinanie zaznaczonego obiektu treści."""
+        sel = self.selected()
+        o = sel[0] if len(sel) == 1 and sel[0].kind == PART else None
+        if mode and (o is None or not (self.can_shape(o) if mode == NODES else o.part.kind == D.IMAGE)):
+            mode = ""
+        if mode != self.mode:
+            self.mode, self._node = mode, None
+            self.modeChanged.emit()
+            self.viewport().update()
+
+    def can_shape(self, o: Obj) -> bool:
+        return o.part.kind == D.PATH and len(self.content.shape(o)) <= MAX_NODES
+
+    def can_open(self, o: Obj) -> bool:
+        """Do przesuniętej grupy wejść się nie da: jej zawartość leży już gdzie indziej, niż mówi strona."""
+        return o.part.kind == D.GROUP and part_matrix(o) == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+    def open_group(self, o: Obj) -> None:
+        if self.can_open(o):
+            self.group = o.part.node
+            self.select(())
+            self.modeChanged.emit()
+            self.viewport().update()
+
+    def close_group(self) -> None:
+        if self.group is not None:
+            old, self.group = self.group, None
+            outer = [i for i in self.content.ancestors(old) if self.content.editable(i)]
+            self.group = outer[0] if outer else None
+            self.select((id_of(old),) if self.content.editable(old) else ())
+            self.modeChanged.emit()
+            self.viewport().update()
+
+    def _delete_node(self) -> None:
+        o = self.selected()[0]
+        shape = nodes.without(self.content.shape(o), self._node)
+        self._node = None
+        if shape is None:
+            self.mode = ""
+            self.delete_selected()
+        else:
+            self.put({o.id: self.content.reshaped(o, shape)})
+            self.selectionChanged.emit()
+        self.modeChanged.emit()
+
+    def _node_points(self, o: Obj, t: QTransform) -> "list[tuple[tuple[int, int], QPointF, bool]]":
+        """(punkt, miejsce na ekranie, czy to węzeł) – węzły i punkty kontrolne przy zaznaczonym węźle."""
+        shape, m = self.content.shape(o), self.content.shape_matrix(o)
+
+        def at(i: int, k: int) -> QPointF:
+            v = shape[i][1]
+            return t.map(QPointF(*apply(m, v[k], v[k + 1])))
+        out = []
+        if self._node is not None and self._node < len(shape):
+            out += [(p, at(*p), False) for p in nodes.handles(shape, self._node)]
+        return out + [(p, at(*p), True) for p in nodes.ends(shape)]
+
+    def _hit_node(self, pos) -> "tuple[int, int] | None":
+        o = self._live.get(self.selection[0]) or self.selected()[0]
+        best = None
+        for p, q, _ in self._node_points(o, self._to_view()):
+            d = math.hypot(q.x() - pos.x(), q.y() - pos.y())
+            if d <= HANDLE and (best is None or d < best[0] - 0.5):
+                best = d, p
+        return best[1] if best is not None else None
+
+    def _nearest_on_path(self, pos) -> "tuple[float, int, float]":
+        """(odległość w pikselach, element, t)"""
+        o = self.selected()[0]
+        m, t = self.content.shape_matrix(o), self._to_view()
+        x, y = self.at(pos)
+        back = inverse(m)
+        if back is None:
+            return math.inf, -1, 0.0
+
+        def measure(a, b) -> float:
+            p, q = t.map(QPointF(*apply(m, *a))), t.map(QPointF(*apply(m, *b)))
+            return math.hypot(p.x() - q.x(), p.y() - q.y())
+        return nodes.nearest(self.content.shape(o), *apply(back, x, y), measure)
+
+    def _moved_node(self, d: dict, x: float, y: float) -> Obj:
+        o = d["obj"]
+        return self.content.reshaped(o, nodes.moved(d["shape"], d["point"], *apply(d["back"], x, y)))
+
+    def _cropped(self, o: Obj, handle: int, x: float, y: float) -> Obj:
+        left, top, right, bottom = o.part.crop
+        bw, bh = o.w / (right - left), o.h / (bottom - top)
+        lx, ly = apply(inverse(o.matrix()), x, y)
+        fx, fy = left + lx / bw, top + ly / bh
+        hx, hy = BOX[handle]
+        dx, dy = min(MIN_SIZE / bw, 1.0), min(MIN_SIZE / bh, 1.0)
+        if hx == 0:
+            left = max(0.0, min(fx, right - dx))
+        elif hx == 1:
+            right = min(1.0, max(fx, left + dx))
+        if hy == 0:
+            top = max(0.0, min(fy, bottom - dy))
+        elif hy == 1:
+            bottom = min(1.0, max(fy, top + dy))
+        return cropped(o, (left, top, right, bottom))
+
+    # ------------------------------------------------------------- tekst    # ------------------------------------------------------------- tekst
     def begin_text(self, o: Obj, new: bool = False) -> None:
         self.finish_text()
         self._stop_drag()
@@ -337,13 +577,14 @@ class EditView(PageView):
         p.setTransform(self.page_transform(), True)
         p.save()
         p.setClipRect(QRectF(0, 0, self._src_w, self._src_h))
+        self._draw_content(p)
         for o in self.objs:
             live = self._live.get(o.id)
-            if (o.under and live is None) or (self._editing is not None and o.id == self._editing.id):
+            if o.kind == PART or (o.under and live is None) or (self._editing is not None and o.id == self._editing.id):
                 continue
             draw.paint(p, live or o, self.images)
         for o in self._live.values():
-            if all(x.id != o.id for x in self.objs):
+            if o.kind != PART and all(x.id != o.id for x in self.objs):
                 draw.paint(p, o, self.images)               # właśnie powstaje
         p.restore()
         if self._guides:
@@ -357,10 +598,93 @@ class EditView(PageView):
         self._draw_selection(p)
         p.restore()
 
+    def _draw_content(self, p: QPainter) -> None:
+        """Obiekty treści, których strona jeszcze nie pokazuje tam, gdzie mają być."""
+        if self.content is None:
+            return
+        todo = {**self._waiting, **{i: o for i, o in self._live.items() if o.kind == PART}}
+        if self.mode == CROP:
+            todo.update((o.id, o) for o in self.selected() if o.id not in todo)
+        for o in todo.values():
+            if o.part.nodes and o.id in self._live:
+                self._paint_shape(p, o)
+            else:
+                self._paint_part(p, o)
+
+    def _paint_shape(self, p: QPainter, o: Obj) -> None:
+        path = qt_path(o.part.nodes, self.content.shape_matrix(o))
+        p.save()
+        p.setOpacity(p.opacity() * o.opacity)
+        if o.fill:
+            p.fillPath(path, QColor(o.fill if o.fill != UNKNOWN else "#BBBBBB"))
+        if o.stroke:
+            p.strokePath(path, QPen(QColor(o.stroke if o.stroke != UNKNOWN else "#888888"), max(o.width * part_scale(o), 0.3)))
+        p.restore()
+
+    def _paint_part(self, p: QPainter, o: Obj) -> None:
+        p.save()
+        p.setTransform(QTransform(*part_matrix(o)), True)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        scale = self.transform().m11() * self.devicePixelRatioF() * max(1.0, part_scale(o))
+        try:
+            img, place = self.content.sprite(o, self.images, scale)
+        except Exception:                                   # uszkodzony obiekt – wystarczy ramka zaznaczenia
+            p.restore()
+            return
+        if self.mode == CROP and o.id in self.selection:    # reszta obrazu przygaszona
+            whole = QPolygonF([QPointF(*apply(placed(*o.part.full), x * o.part.full[2], y * o.part.full[3]))
+                               for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))])
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255, 255))
+            p.drawPolygon(whole)
+            p.setOpacity(0.3)
+            p.drawImage(place, img)
+            p.setOpacity(1.0)
+        if o.part.crop != WHOLE:
+            left, top, right, bottom = o.part.crop
+            m, w, h = placed(*o.part.full), o.part.full[2], o.part.full[3]
+            clip = QPainterPath()
+            clip.addPolygon(QPolygonF([QPointF(*apply(m, x * w, y * h)) for x, y in
+                                       ((left, top), (right, top), (right, bottom), (left, bottom))]))
+            clip.closeSubpath()
+            p.setClipPath(clip, Qt.IntersectClip)
+        p.drawImage(place, img)
+        p.restore()
+
+    def _draw_nodes(self, p: QPainter, o: Obj, t: QTransform, accent: QColor) -> None:
+        shape, m = self.content.shape(o), self.content.shape_matrix(o)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(accent, 1.2))
+        p.drawPath(t.map(qt_path(shape, m)))
+        points = self._node_points(o, t)
+        chosen = next((q for (i, _), q, main in points if main and i == self._node), None)
+        for (_, _), q, main in points:
+            if not main and chosen is not None:
+                p.setPen(QPen(accent, 1, Qt.DotLine))
+                p.drawLine(chosen, q)
+        p.setPen(QPen(accent, 1.4))
+        for (i, _), q, main in points:
+            p.setBrush(accent if main and i == self._node else QColor("#FFFFFF"))
+            r = HANDLE / 2 - (0.5 if main else 1)
+            if main:
+                p.drawRect(QRectF(q.x() - r, q.y() - r, 2 * r, 2 * r))
+            else:
+                p.drawEllipse(q, r, r)
+
     def _draw_selection(self, p: QPainter) -> None:
         t = self._to_view()
         accent = QColor(FRAME)
         line = QPen(accent, 1.4)
+        if self.group is not None and self.content is not None:
+            o = self.content.obj(self.group)
+            if o is not None:
+                p.setBrush(Qt.NoBrush)
+                p.setPen(QPen(accent, 1, Qt.DashLine))
+                p.drawPolygon([t.map(QPointF(*c)) for c in o.corners()])
+        if self.mode == NODES and self.selected():
+            o = self.selected()[0]
+            self._draw_nodes(p, self._live.get(o.id, o), t, accent)
+            return
         shown = [self._editing] if self._editing is not None else [self._live.get(o.id, o) for o in self.selected()]
         for o in shown:
             pts = [t.map(QPointF(*c)) for c in o.corners()]
@@ -401,7 +725,7 @@ class EditView(PageView):
         return {i: q for i, q in pts.items() if i % 2 == 0 or (wide if i in (1, 5) else tall) > 3.2 * HANDLE}
 
     def _turn_point(self, o: Obj, t: QTransform) -> "QPointF | None":
-        if o.kind in LINES:
+        if o.kind in LINES or self.mode:
             return None
         m = o.matrix()
         a, b = t.map(QPointF(*apply(m, o.w / 2, 0))), t.map(QPointF(*apply(m, o.w / 2, o.h)))
@@ -411,7 +735,7 @@ class EditView(PageView):
     # ------------------------------------------------------------- mysz
     def _hit_handle(self, pos: QPointF):
         sel = self.selected()
-        if len(sel) != 1 or self._editing is not None:
+        if len(sel) != 1 or self._editing is not None or self.mode == NODES:
             return None
         t = self._to_view()
         turn = self._turn_point(sel[0], t)
@@ -423,8 +747,18 @@ class EditView(PageView):
     def _hit(self, pos) -> "Obj | None":
         x, y = self.at(pos)
         m = REACH * self._px()
+        own = [o for o in self.objs if o.kind != PART]
+        if self.tool == CONTENT and self.content is not None:
+            found = None if self.group is not None else next((o for o in reversed(own) if not o.under and o.hit(x, y, m)), None)
+            if found is None:
+                i = self.content.hit(x, y, m, self.group, self.objs)
+                found = self.part(id_of(i)) if i is not None else None
+            if found is None:                               # cienki obiekt łatwiej przesunąć, gdy jest już zaznaczony
+                found = next((o for o in self.selected() if o.kind == PART and replace(o, kind=IMAGE).hit(x, y, 0)), None)
+            if found is not None or self.group is not None:
+                return found
         # znak wodny zajmuje pół strony: najpierw to, co poza nim
-        top = sorted(reversed(self.objs), key=lambda o: (o.role == WATERMARK, o.under))
+        top = sorted(reversed(own), key=lambda o: (o.role == WATERMARK, o.under))
         # środek pustej ramki łapie tylko już zaznaczony obiekt
         return next((o for o in top if o.hit(x, y, m)),
                     next((o for o in top if o.id in self.selection and o.kind not in LINES
@@ -452,7 +786,7 @@ class EditView(PageView):
                 return
             self.finish_text()
         if e.button() != Qt.LeftButton:
-            if e.button() == Qt.RightButton and self.tool == SELECT:
+            if e.button() == Qt.RightButton and self.tool in PICKING and not self.mode:
                 o = self._hit(pos)
                 if o is not None and o.id not in self.selection:
                     self.select((o.id,))
@@ -460,7 +794,7 @@ class EditView(PageView):
             return
         self.setFocus(Qt.MouseFocusReason)
         x, y = self.at(pos)
-        if self.tool == SELECT:
+        if self.tool in PICKING:
             self._press_select(e, pos, x, y)
         elif self.tool == INK:
             self._drag = {"kind": "ink", "points": [(x, y)]}
@@ -469,18 +803,39 @@ class EditView(PageView):
         e.accept()
 
     def _press_select(self, e, pos, x: float, y: float) -> None:
+        if self.mode == NODES:
+            o, point = self.selected()[0], self._hit_node(pos)
+            if point is not None:
+                shape = self.content.shape(o)
+                if point in nodes.ends(shape):
+                    self._node = point[0]
+                back = inverse(self.content.shape_matrix(o))
+                if back is not None:
+                    self._drag = {"kind": "press_node", "pos": pos, "obj": o, "shape": shape, "point": point, "back": back}
+                self.viewport().update()
+                return
+            self._node = None
+            if self._nearest_on_path(pos)[0] <= REACH:
+                self.viewport().update()
+                return
+            self._leave_mode()                              # klik obok kończy poprawianie węzłów
         handle = self._hit_handle(pos)
         if handle is not None:
             o = self.selected()[0]
-            kind = "turn" if handle == "turn" else "end" if o.kind in LINES else "resize"
+            kind = "turn" if handle == "turn" else "end" if o.kind in LINES else "crop" if self.mode == CROP else "resize"
             self._drag = {"kind": kind, "obj": o, "handle": handle, "start": (x, y)}
             return
         o = self._hit(pos)
         multi = bool(e.modifiers() & (Qt.ShiftModifier | Qt.ControlModifier))
-        if o is None:
+        if o is None and self.group is not None:            # klik poza grupą ją zamyka
+            self.group = None
+            self.modeChanged.emit()
+            o = self._hit(pos)
+        wide = o is not None and o.kind == PART and o.id not in self.selection and self.content.large(o.part.node)
+        if o is None or wide:
             if not multi:
                 self.select(())
-            self._drag = {"kind": "band", "from": pos, "to": pos, "keep": self.selection}
+            self._drag = {"kind": "band", "from": pos, "to": pos, "keep": self.selection, "click": o.id if wide else None}
             return
         if multi:
             self.select([i for i in self.selection if i != o.id] if o.id in self.selection else [*self.selection, o.id])
@@ -510,10 +865,16 @@ class EditView(PageView):
         kind = d["kind"]
         if kind == "press" and (pos - d["pos"]).manhattanLength() > 4:
             kind = d["kind"] = "move"
+        if kind == "press_node" and (pos - d["pos"]).manhattanLength() > 2:
+            kind = d["kind"] = "node"
         if kind == "move":
             self._move(d, x, y, mods)
         elif kind == "resize":
             self._live = {d["obj"].id: self._resized(d["obj"], d["handle"], x, y, mods)}
+        elif kind == "node":
+            self._live = {d["obj"].id: self._moved_node(d, x, y)}
+        elif kind == "crop":
+            self._live = {d["obj"].id: self._cropped(d["obj"], d["handle"], x, y)}
         elif kind == "turn":
             self._live = {d["obj"].id: self._turned(d["obj"], x, y, mods)}
         elif kind == "end":
@@ -533,8 +894,11 @@ class EditView(PageView):
             d["to"] = pos
             inv, _ = self._to_view().inverted()
             band = inv.mapRect(QRectF(d["from"], pos).normalized())
-            hit = [o.id for o in self.objs if band.intersects(QRectF(QPointF(*o.bounds()[:2]), QPointF(*o.bounds()[2:]))
-                                                              .adjusted(-.01, -.01, .01, .01))]
+            hit = [] if self.group is not None else \
+                [o.id for o in self.objs if o.kind != PART and band.intersects(
+                    QRectF(QPointF(*o.bounds()[:2]), QPointF(*o.bounds()[2:])).adjusted(-.01, -.01, .01, .01))]
+            if self.tool == CONTENT and self.content is not None:
+                hit += [id_of(i) for i in self.content.within(*band.getCoords(), self.group) if self.part(id_of(i)) is not None]
             self.select([*(i for i in d["keep"] if i not in hit), *hit])
         self.viewport().update()
 
@@ -552,13 +916,15 @@ class EditView(PageView):
         d, live = self._drag, self._live
         self._stop_drag()
         kind = d["kind"]
-        if kind == "create":
+        if kind == "band" and d.get("click") is not None and (d["to"] - d["from"]).manhattanLength() <= 4:
+            self.select([*d["keep"], d["click"]])
+        elif kind == "create":
             self._finish_create(d)
         elif kind == "ink":
             o = d.get("obj") or ink([d["points"]], **self._figure_style(INK))
             self.commit([*self.objs, o])                    # narzędzie zostaje: następna kreska
         elif live:
-            self.commit([live.get(o.id, o) for o in self.objs])
+            self.put(live)
             self.selectionChanged.emit()
         self.viewport().update()
         self._update_cursor(e.position())
@@ -567,14 +933,45 @@ class EditView(PageView):
         if self.editing:
             super().mouseDoubleClickEvent(e)
             return
-        o = self._hit(e.position()) if self.tool == SELECT and not self.locked else None
-        if o is not None and o.role == WATERMARK:
+        if self.mode == NODES and not self.locked and e.button() == Qt.LeftButton:
+            self._drag = None
+            self._add_node(e.position())
+            e.accept()
+            return
+        o = self._hit(e.position()) if self.tool in PICKING and not self.locked and e.button() == Qt.LeftButton else None
+        if o is not None and o.kind == PART:
+            self._drag = None
+            self._enter(o, e.position())
+        elif o is not None and o.role == WATERMARK:
             self._drag = None
             self.watermarkRequested.emit()
         elif o is not None and o.kind == TEXT:
             self._drag = None
             self.begin_text(o)
         e.accept()
+
+    def _enter(self, o: Obj, pos=None) -> None:
+        """Dwuklik albo Enter: do środka grupy, do węzłów, do przycinania."""
+        if o.part.kind == D.GROUP:
+            self.open_group(o)
+            inner = self._hit(pos) if pos is not None and self.group == o.part.node else None
+            if inner is not None:
+                self.select((inner.id,))
+            return
+        self.select((o.id,))
+        self.set_mode({D.PATH: NODES, D.IMAGE: CROP}.get(o.part.kind, ""))
+
+    def _add_node(self, pos) -> None:
+        if self._hit_node(pos) is not None:
+            return
+        dist, i, t = self._nearest_on_path(pos)
+        o = self.selected()[0]
+        if dist > REACH:
+            self._leave_mode()
+            return
+        shape, self._node = nodes.split(self.content.shape(o), i, min(0.98, max(0.02, t)))
+        self.put({o.id: self.content.reshaped(o, shape)})
+        self.selectionChanged.emit()
 
     def _update_cursor(self, pos=None) -> None:
         if self.editing:
@@ -585,8 +982,13 @@ class EditView(PageView):
             shape = Qt.OpenHandCursor
         elif self.tool == TEXT:
             shape = Qt.IBeamCursor
-        elif self.tool != SELECT:
+        elif self.tool not in PICKING:
             shape = Qt.CrossCursor
+        elif pos is not None and self.mode == NODES and self.selected():
+            if self._hit_node(pos) is not None:
+                shape = Qt.SizeAllCursor
+            elif self._nearest_on_path(pos)[0] <= REACH:
+                shape = Qt.CrossCursor
         elif pos is not None:
             handle = self._hit_handle(pos)
             if handle == "turn":
@@ -600,7 +1002,8 @@ class EditView(PageView):
                     rot = self.entry.rotation if self.entry else 0
                     a = (math.degrees(math.atan2(dy, dx)) + o.angle + rot) % 180
                     shape = (Qt.SizeHorCursor, Qt.SizeFDiagCursor, Qt.SizeVerCursor, Qt.SizeBDiagCursor)[round(a / 45) % 4]
-            elif self._hit(pos) is not None:
+            elif (o := self._hit(pos)) is not None and not (o.kind == PART and o.id not in self.selection
+                                                            and self.content.large(o.part.node)):
                 shape = Qt.SizeAllCursor
         self.viewport().setCursor(QCursor(shape))
 
@@ -667,7 +1070,7 @@ class EditView(PageView):
         boxes = [o.bounds() for o in objs]
         box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
         moving = {o.id for o in objs}
-        others = [o.bounds() for o in self.objs if o.id not in moving and not o.under]
+        others = [o.bounds() for o in self.objs if o.id not in moving and not o.under and not (o.part and o.part.removed)]
         out = []
         for axis, shift, size in ((0, dx, self._src_w), (1, dy, self._src_h)):
             lines = [0.0, size / 2, size]
@@ -687,21 +1090,22 @@ class EditView(PageView):
         lx, ly = apply(inverse(m), x, y)
         hx, hy = BOX[handle]
         x0, y0, x1, y1 = 0.0, 0.0, o.w, o.h
-        x0, x1 = (min(lx, o.w - MIN_SIZE), x1) if hx == 0 else (x0, max(lx, MIN_SIZE)) if hx == 1 else (x0, x1)
-        y0, y1 = (min(ly, o.h - MIN_SIZE), y1) if hy == 0 else (y0, max(ly, MIN_SIZE)) if hy == 1 else (y0, y1)
+        least = min(MIN_SIZE, o.w, o.h) if o.kind == PART else MIN_SIZE
+        x0, x1 = (min(lx, o.w - least), x1) if hx == 0 else (x0, max(lx, least)) if hx == 1 else (x0, x1)
+        y0, y1 = (min(ly, o.h - least), y1) if hy == 0 else (y0, max(ly, least)) if hy == 1 else (y0, y1)
         corner = hx != .5 and hy != .5
         if o.kind == TEXT and not corner:                   # bok pola tekstowego: szerokość, w której tekst się zawija
             new = replace(o, w=max(x1 - x0, 3 * MIN_SIZE), wrap=True)
             new = typeset.measured(replace(new, align=o.align))
             return _anchored(o, new, (1 - hx, 0))
-        keep = o.kind == TEXT or corner and (o.kind in (IMAGE, INK) or bool(o.role)) != bool(mods & Qt.ShiftModifier)
+        keep = o.kind == TEXT or corner and (o.kind in (IMAGE, INK, PART) or bool(o.role)) != bool(mods & Qt.ShiftModifier)
         if keep:
             s = max((x1 - x0) / o.w, (y1 - y0) / o.h)
             if o.kind == TEXT:
                 size = min(1000.0, max(2.0, round(o.size * s * 2) / 2))
                 new = typeset.measured(replace(o, size=size, w=o.w * size / o.size))
                 return _anchored(o, new, (1 - hx, 1 - hy))
-            return _anchored(o, replace(o, w=max(o.w * s, MIN_SIZE), h=max(o.h * s, MIN_SIZE)), (1 - hx, 1 - hy))
+            return _anchored(o, replace(o, w=max(o.w * s, least), h=max(o.h * s, least)), (1 - hx, 1 - hy))
         cx, cy = apply(m, (x0 + x1) / 2, (y0 + y1) / 2)
         w, h = x1 - x0, y1 - y0
         return replace(o, x=cx - w / 2, y=cy - h / 2, w=w, h=h)
@@ -748,6 +1152,12 @@ class EditView(PageView):
         elif key == Qt.Key_Escape:
             if self._drag is not None:
                 self._drag, self._live, self._guides = None, {}, []
+            elif self.mode:
+                self._leave_mode()
+            elif self.group is not None:
+                self.close_group()
+            elif self.tool == CONTENT and self.selection:
+                self.select(())
             elif self.tool != SELECT:
                 self.set_tool(SELECT)
             else:
@@ -761,6 +1171,10 @@ class EditView(PageView):
                 self.watermarkRequested.emit()
             elif len(sel) == 1 and sel[0].kind == TEXT:
                 self.begin_text(sel[0])
+            elif self.mode:
+                self._leave_mode()
+            elif len(sel) == 1 and sel[0].kind == PART:
+                self._enter(sel[0])
         elif key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down) and self.selection:
             self._nudge(key, 10.0 if mods & Qt.ShiftModifier else 1.0)
         elif key == Qt.Key_PageUp:
@@ -768,7 +1182,9 @@ class EditView(PageView):
         elif key == Qt.Key_PageDown:
             self.navigate.emit(1)
         elif e.matches(QKeySequence.SelectAll):
-            self.select([o.id for o in self.objs])
+            parts = self.content.tops(self.group) if self.tool == CONTENT and self.content is not None else ()
+            self.select([*(o.id for o in self.objs if o.kind != PART and self.group is None),
+                         *(id_of(i) for i in parts if self.part(id_of(i)) is not None)])
         elif mods == Qt.ControlModifier and key == Qt.Key_D:
             self.duplicate_selected()
         elif e.matches(QKeySequence.Paste):
@@ -806,7 +1222,18 @@ class EditView(PageView):
         dx, dy = {Qt.Key_Left: (-step, 0), Qt.Key_Right: (step, 0), Qt.Key_Up: (0, -step), Qt.Key_Down: (0, step)}[key]
         inv, _ = self.page_transform().inverted()           # kierunek na ekranie
         v = inv.map(QPointF(dx, dy)) - inv.map(QPointF(0, 0))
-        self.commit([o.moved(v.x(), v.y()) if o.id in self.selection else o for o in self.objs], "nudge")
+        if self.mode == NODES:
+            if self._node is not None:
+                o = self.selected()[0]
+                shape, m = self.content.shape(o), self.content.shape_matrix(o)
+                back, p = inverse(m), shape[self._node][1][-2:]
+                if back is not None:
+                    x, y = apply(m, *p)
+                    shape = nodes.moved(shape, (self._node, len(shape[self._node][1]) - 2), *apply(back, x + v.x(), y + v.y()))
+                    self.put({o.id: self.content.reshaped(o, shape)}, "nudge")
+            return
+        if self.mode != CROP:
+            self.put({o.id: o.moved(v.x(), v.y()) for o in self.selected()}, "nudge")
 
     # ------------------------------------------------------------- upuszczanie plików
     def dragEnterEvent(self, e) -> None:

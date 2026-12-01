@@ -70,9 +70,11 @@ class CannotEdit(ValueError):
 
 
 class Version(NamedTuple):
-    """Jak powstała dodatkowa strona dokumentu: z której strony i co na niej zrobiono (None = zdjęto dopisane obiekty)."""
+    """Jak powstała dodatkowa strona dokumentu: z której strony i co na niej zrobiono (None = zdjęto dopisane obiekty
+    albo – z delta – zmieniono oryginalną treść)."""
     base: int
     overlay: "Overlay | None"
+    delta: "object | None" = None                           # delta.Delta
 
 
 def _pdf(doc: fitz.Document):
@@ -85,7 +87,7 @@ def page_count(doc: fitz.Document) -> int:
 
 # ---- strona jako kopia innej ------------------------------------------------------------------
 
-def _append_page(doc: fitz.Document, base: int, change=None) -> int:
+def append_page(doc: fitz.Document, base: int, change=None) -> int:
     """Dokłada na końcu kopię strony (treść, zasoby i adnotacje są wspólne z oryginałem); change(pdf, słownik) ją zmienia."""
     pdf = _pdf(doc)
     old = mupdf.pdf_lookup_page_obj(pdf, base)
@@ -110,7 +112,10 @@ def add_version(doc: fitz.Document, pno: int, version: Version) -> None:
     if count < pno:
         raise ValueError("brakuje wcześniejszej wersji strony")
     try:
-        if version.overlay is None:
+        if version.delta is not None:
+            from .delta import apply_delta
+            apply_delta(doc, version.base, version.delta)
+        elif version.overlay is None:
             strip(doc, version.base)
         else:
             apply(doc, version.base, version.overlay)
@@ -118,7 +123,7 @@ def add_version(doc: fitz.Document, pno: int, version: Version) -> None:
     except Exception:
         while page_count(doc) > count:
             doc.delete_page(page_count(doc) - 1)
-        _append_page(doc, version.base)
+        append_page(doc, version.base)
         raise
 
 
@@ -222,17 +227,23 @@ def _install(doc: fitz.Document, res: Res):
     return mupdf.pdf_new_indirect(pdf, num, 0)
 
 
+def add_resources(doc: fitz.Document, pdf, res, resources: "tuple[Res, ...]") -> None:
+    """Dokłada zasoby do słownika (naszej kopii)."""
+    for category in CATEGORIES:
+        new = [r for r in resources if r.category == category]
+        if not new:
+            continue
+        d = mupdf.pdf_dict_gets(res, category)
+        d = mupdf.pdf_copy_dict(d) if mupdf.pdf_is_dict(d) else mupdf.pdf_new_dict(pdf, len(new))
+        for r in new:
+            mupdf.pdf_dict_puts(d, r.name, _install(doc, r))
+        mupdf.pdf_dict_puts(res, category, d)
+
+
 def _add_resources(doc: fitz.Document, pdf, obj, resources: "tuple[Res, ...]") -> None:
     old = mupdf.pdf_dict_gets(obj, "Resources")
     res = mupdf.pdf_copy_dict(old) if mupdf.pdf_is_dict(old) else mupdf.pdf_new_dict(pdf, 4)
-    for category in CATEGORIES:
-        mine = [r for r in resources if r.category == category]
-        if mine:
-            d = mupdf.pdf_dict_gets(res, category)
-            d = mupdf.pdf_copy_dict(d) if mupdf.pdf_is_dict(d) else mupdf.pdf_new_dict(pdf, 4)
-            for r in mine:
-                mupdf.pdf_dict_puts(d, r.name, _install(doc, r))
-            mupdf.pdf_dict_puts(res, category, d)
+    add_resources(doc, pdf, res, resources)
     mupdf.pdf_dict_puts(obj, "Resources", mupdf.pdf_add_object(pdf, res))
 
 
@@ -274,7 +285,7 @@ def apply(doc: fitz.Document, base: int, overlay: Overlay) -> int:
         mupdf.pdf_dict_puts(info, APP_KEY, mine)
         mupdf.pdf_dict_puts(obj, "PieceInfo", info)
 
-    return _append_page(doc, base, change)
+    return append_page(doc, base, change)
 
 
 # ---- odczyt z pliku ---------------------------------------------------------------------------
@@ -393,7 +404,7 @@ def strip(doc: fitz.Document, base: int) -> int:
         else:
             mupdf.pdf_dict_dels(obj, "PieceInfo")
 
-    return _append_page(doc, base, change)
+    return append_page(doc, base, change)
 
 
 def page_matrix(doc: fitz.Document, pno: int) -> "tuple[float, ...]":

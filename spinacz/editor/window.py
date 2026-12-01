@@ -1,8 +1,9 @@
-"""Okno edycji stron: dopisywanie tekstu, obrazów, figur, znaku wodnego i podpisu."""
+"""Okno edycji stron: dopisywanie tekstu, obrazów, figur, znaku wodnego i podpisu; zmiany obrazów i rysunków strony."""
 from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from dataclasses import replace
 
@@ -12,23 +13,26 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBox
                                QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 from .. import APP_NAME, icons, pdfcore
+from ..edit import dom as D
 from ..i18n import keys, tr
 from ..pdfcore import FITZ_LOCK, PageItem, PdfError
 from ..preview import PreviewEntry, PreviewPanel
 from ..theme import Theme
 from ..widgets import BusyOverlay, apply_titlebar, set_prop
 from . import signature, typeset
-from .canvas import SELECT, EditView, plain
-from .objects import ARROW, ELLIPSE, IMAGE, INK, LINE, RECT, TEXT, WATERMARK, Obj, from_json, new_id
+from .canvas import CONTENT, CROP, NODES, SELECT, EditView, plain
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, PART, RECT, TEXT, WATERMARK, WHOLE, Obj, from_json, new_id,
+                      part_scale)
 from .props import KIND_NAMES, Props
 from .session import PageError, Session
-from .watermark import WatermarkDialog
+from .watermark import WatermarkDialog, numbers_text
 
 FIGURES = ((RECT, "square"), (ELLIPSE, "circle"), (LINE, "slash"), (ARROW, "move-up-right"), (INK, "pencil"))
 MARK = "application/x-sompdf-objects"
-PART = 0.6                                                  # nowy obraz zajmuje najwyżej taką część strony
+SHARE = 0.6                                                 # nowy obraz zajmuje najwyżej taką część strony
 _token = os.urandom(16)                                     # w schowku: obiekty skopiowane w tym programie
 _clipboard: "list[tuple[Obj, object]]" = []                 # skopiowane obiekty i zasoby ich obrazów
+_copied: "list[int | None]" = [None]                        # strona, z której treści są skopiowane
 
 
 STYLE_FIELDS = {"font": str, "size": float, "bold": bool, "italic": bool, "underline": bool, "spacing": float, "color": str,
@@ -95,6 +99,7 @@ class EditorDialog(QDialog):
         self.view.copyRequested.connect(self.copy)
         self.view.cutRequested.connect(self.cut)
         self.view.watermarkRequested.connect(self._watermark)
+        self.view.modeChanged.connect(self._refresh)
         self.view.navigate.connect(self._navigate)
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu)
@@ -145,6 +150,11 @@ class EditorDialog(QDialog):
 
         tool(SELECT, "mouse-pointer-2", tr("Zaznacz"), tr("Zaznaczanie i przesuwanie (Esc)")) \
             .clicked.connect(lambda: self.view.set_tool(SELECT))
+        tool(CONTENT, "square-dashed-mouse-pointer", tr("Treść"), tr("Zmieniaj obrazy i rysunki, które są już na stronie")) \
+            .clicked.connect(lambda: self.view.set_tool(CONTENT))
+        row.addSpacing(6)
+        row.addWidget(self._vdiv())
+        row.addSpacing(6)
         tool(TEXT, "type", tr("Tekst"), tr("Dopisz tekst")).clicked.connect(lambda: self.view.set_tool(TEXT))
         tool(IMAGE, "image", tr("Obraz"), tr("Wstaw obraz albo stronę innego pliku"), False).clicked.connect(self._choose_image)
         b = tool("figure", "shapes", tr("Figura"), tr("Prostokąt, elipsa, linia, strzałka, rysunek odręczny"))
@@ -217,6 +227,7 @@ class EditorDialog(QDialog):
         detail = tr("{name}, s. {page}", name=src.name, page=src.origin(it.page) + 1)
         self._label = (tr("Strona {n} z {count}", n=row + 1, count=len(self.items)), detail)
         self.view.locked = self._locked(it)
+        self.view.set_content(self._page_content() if self.view.tool == CONTENT else None)
         self.view.load(objs, selection)
         self._show_under()
         self.view.locked = self._locked(it)                 # dopiero wyświetlanie mogło pokazać, że strona jest uszkodzona
@@ -228,6 +239,8 @@ class EditorDialog(QDialog):
         self._refresh()
 
     def _show_under(self) -> None:
+        self._settle.stop()
+        self.view.stale = False
         it = self.item
         entry = PreviewEntry(it.sid, self.session.shown(it), it.rotation, *self._label)
         self.panel.show_entry(entry, self.row, len(self.items))
@@ -240,11 +253,125 @@ class EditorDialog(QDialog):
 
     # ------------------------------------------------------------- zmiany
     def _committed(self, objs, merge: str) -> None:
-        before = [o for o in self.session.objs(self.item) if o.under]
+        old = self.session.objs(self.item)
+        parts = [o for o in old if o.kind == PART] != [o for o in objs if o.kind == PART]
+        if parts:
+            try:
+                self.session.check(self.item, tuple(objs))
+            except Exception:                               # np. napis, który jest też przycięciem, uszkodzona treść
+                self._refuse()
+                return
         self.session.set({self.item.uid: tuple(objs)}, merge)
-        if [o for o in objs if o.under] != before:
-            self._settle.start()
+        if parts or [o for o in objs if o.under] != [o for o in old if o.under]:
+            self.view.stale = True
+            self._settle.start(60 if parts else 250)
         self._buttons()
+
+    def _refuse(self) -> None:
+        """Zmiana niemożliwa – wszystko zostaje tak, jak było."""
+        self.view.load(self.session.objs(self.item), self.view.selection)
+        QTimer.singleShot(0, lambda: QMessageBox.information(self, APP_NAME, tr("Tego obiektu nie da się tak zmienić.")))
+
+    # ------------------------------------------------------------- treść strony
+    def _page_content(self):
+        """Spis obiektów strony; None, gdy nie da się go zrobić. Przy dużej treści okno czeka pod nakładką."""
+        it = self.item
+        if self._locked(it):
+            return None
+        page = self.session.page(it)
+        if page.content is None and not self._busy:
+            try:
+                self._wait(lambda: self.session.content(it), tr("Odczytywanie strony…"))
+            except Exception:                               # strona może być dowolnie uszkodzona
+                return None
+        return page.content
+
+    def _wait(self, fn, text: str):
+        """Wykonuje fn w osobnym wątku; gdy trwa to dłużej, okno zasłania nakładka."""
+        out: dict = {}
+
+        def run() -> None:
+            try:
+                out["got"] = fn()
+            except BaseException as exc:
+                out["error"] = exc
+        started, self._busy = time.monotonic(), True
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        try:
+            t.join(0.15)
+            while t.is_alive():
+                if not self.overlay.isVisible() and time.monotonic() - started > 0.4:
+                    self.overlay.start(text, "", False)
+                QApplication.processEvents(QEventLoop.ExcludeUserInputEvents, 30)
+                t.join(0.02)
+        finally:
+            self._busy = False
+            self.overlay.stop()
+        if "error" in out:
+            raise out["error"]
+        return out.get("got")
+
+    def _start_content(self) -> None:
+        content = self._page_content()
+        self.view.set_content(content)
+        if content is None:
+            self.view.set_tool(SELECT)
+            QMessageBox.information(self, APP_NAME, tr("Treści tej strony nie da się zmieniać."))
+
+    def _replace_image(self) -> None:
+        sel = self.view.selected()
+        if len(sel) != 1 or sel[0].kind != PART or sel[0].part.kind != D.IMAGE:
+            return
+        got = self._picked_image(self)
+        o = self.view.part(sel[0].id)
+        if got is None or o is None:
+            return
+        name, w, h = got
+        k = min(o.w / w, o.h / h)                           # w tym samym miejscu, z własnymi proporcjami
+        cx, cy = o.center
+        new = replace(o, x=cx - w * k / 2, y=cy - h * k / 2, w=w * k, h=h * k, part=o.part._replace(image=name, crop=WHOLE))
+        self.view.put({o.id: new})
+        self.view.selectionChanged.emit()
+
+    def _same_elsewhere(self, o: Obj) -> "list[PageItem]":
+        """Pozostałe strony tego samego pliku, na których może być ten sam obraz albo formularz."""
+        return [it for it in self.items if it.uid != self.item.uid and it.sid == self.item.sid and not self._locked(it)]
+
+    def _everywhere(self, o: Obj) -> None:
+        """Ta sama zmiana (albo usunięcie) tego samego obrazu lub formularza na pozostałych stronach."""
+        content = self.session.content(self.item)
+        xref, changes, skipped = content.dom.nodes[o.part.node].xref, {}, []
+        pages = self._same_elsewhere(o)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        self._busy = True
+        started = time.monotonic()
+        try:
+            for k, it in enumerate(pages):
+                if not self.overlay.isVisible() and time.monotonic() - started > 0.4:
+                    self.overlay.start(tr("Wprowadzanie zmian…"), "", False)
+                if self.overlay.isVisible():
+                    self.overlay.progress(k, len(pages))
+                QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+                try:
+                    objs = self.session.objs(it)
+                    new = self.session.content(it).alike(o, xref, objs, content)
+                    if new != objs:
+                        self.session.check(it, new)
+                        changes[it.uid] = new
+                except Exception:
+                    skipped.append(self.items.index(it))
+        finally:
+            self._busy = False
+            self.overlay.stop()
+            QApplication.restoreOverrideCursor()
+        if changes:
+            self.session.set(changes)
+            self._buttons()
+        text = tr("Zmienione strony: {n}", n=len(changes))
+        if skipped:
+            text += "\n" + tr("Pominięte strony, których nie można zmieniać: {pages}", pages=numbers_text(skipped))
+        QMessageBox.information(self, APP_NAME, text)
 
     def _refresh(self) -> None:
         if self.view.locked:
@@ -253,8 +380,14 @@ class EditorDialog(QDialog):
             self.props.show_locked(tr("Tej strony nie da się zmieniać.") if broken else
                                    tr("Właściciel pliku „{name}” nie pozwala go zmieniać.", name=src.name), not broken)
         else:
-            tool = self.view.styles.get(self.view.tool) if not self.view.selected() else None
-            self.props.show_objects(self.view.selected(), tool)
+            sel = self.view.selected()
+            tool = self.view.styles.get(self.view.tool) if not sel else None
+            one = sel[0] if len(sel) == 1 and sel[0].kind == PART else None
+            c = self.view.content
+            self.props.show_objects(sel, tool, self.view.tool == CONTENT, self.view.mode,
+                                    one is not None and one.part.kind == D.PATH and self.view.can_shape(one),
+                                    one is not None and self.view.can_open(one),
+                                    any(o.kind == PART and not c.same(o) for o in sel))
         self._buttons()
 
     def _locked(self, item: PageItem) -> bool:
@@ -289,6 +422,10 @@ class EditorDialog(QDialog):
         else:
             self.tools["figure"].setIcon(icons.icon("shapes", self.theme, size=20))
         self._check_tool(tool)
+        if tool == CONTENT:
+            self._start_content()
+        else:
+            self.view.set_content(None)
         self._refresh()
 
     def _check_tool(self, tool: str) -> None:
@@ -305,10 +442,17 @@ class EditorDialog(QDialog):
         if self.view.selected():
             for o in self.view.selected():
                 self._remember(o.kind, values)
-            self.view.replace_selected(lambda o: replace(o, **values), merge)
+            self.view.replace_selected(lambda o: replace(o, **self._fitting(o, values)), merge)
         elif self.view.tool in self.view.styles:
             self._remember(self.view.tool, values)
             self._refresh()
+
+    @staticmethod
+    def _fitting(o: Obj, values: dict) -> dict:
+        """Wartości z panelu: grubość linii obiektu treści podaje się tak, jak ją widać po przeskalowaniu."""
+        if o.kind == PART and "width" in values:
+            return {**values, "width": values["width"] / max(part_scale(o), 1e-6)}
+        return values
 
     def _remember(self, kind: str, values: dict) -> None:
         """Następny taki obiekt zacznie się od tego samego wyglądu."""
@@ -319,7 +463,12 @@ class EditorDialog(QDialog):
     def _command(self, name: str) -> None:
         self.view.finish_text()
         {"front": lambda: self.view.reorder(True), "back": lambda: self.view.reorder(False),
-         "duplicate": self.view.duplicate_selected, "delete": self.view.delete_selected}[name]()
+         "duplicate": self.view.duplicate_selected, "delete": self.view.delete_selected,
+         "replace": self._replace_image, "restore": self.view.restore_selected,
+         "crop": lambda: self.view.set_mode("" if self.view.mode == CROP else CROP),
+         "nodes": lambda: self.view.set_mode("" if self.view.mode == NODES else NODES),
+         "open": lambda: self.view.open_group(self.view.selected()[0])}[name]()
+        self._refresh()
         self.view.setFocus()
 
     def undo(self) -> None:
@@ -429,7 +578,7 @@ class EditorDialog(QDialog):
         pw, ph = self.view._src_w, self.view._src_h
         turned = self.view.upright
         bw, bh = (ph, pw) if abs(turned) == 90 else (pw, ph)
-        k = min(1.0, PART * bw / w, PART * bh / h)
+        k = min(1.0, SHARE * bw / w, SHARE * bh / h)
         x, y = at or self.view.center_point()
         o = Obj(IMAGE, x - w * k / 2, y - h * k / 2, w * k, h * k, image=name, angle=turned, **extra)
         self.view.set_tool(SELECT)
@@ -437,11 +586,12 @@ class EditorDialog(QDialog):
         self.view.setFocus()
 
     def copy(self) -> None:
-        sel = [o for o in self.view.objs if o.id in self.view.selection]
+        sel = self.view.detached(self.view.selected()) if not self.view.editing else []
         if not sel:
             return
         res = self.session.images.resources
         _clipboard[:] = [(o, res.get(o.image)) for o in sel]
+        _copied[0] = self.item.uid if any(o.kind == PART for o in self.view.selected()) else None
         mime = QMimeData()
         mime.setData(MARK, QByteArray(_token))
         text = "\n".join(o.text for o in sel if o.kind == TEXT)
@@ -464,7 +614,8 @@ class EditorDialog(QDialog):
                 if res is not None:
                     self.session.images.add(res)
             here = {o.id for o in self.view.objs}
-            self.view.paste([o for o, _ in _clipboard], 12.0 if any(o.id in here for o, _ in _clipboard) else 0.0)
+            near = any(o.id in here for o, _ in _clipboard) or _copied[0] == self.item.uid
+            self.view.paste([o for o, _ in _clipboard], 12.0 if near else 0.0)
         elif mime.hasUrls() and any(u.isLocalFile() for u in mime.urls()):
             self._insert_files([u.toLocalFile() for u in mime.urls() if u.isLocalFile()])
         elif mime.hasImage():
@@ -473,11 +624,16 @@ class EditorDialog(QDialog):
                 self.place_image(*self.session.images.add_image(img))
         elif mime.hasText() and mime.text().strip():
             o = typeset.measured(replace(self.view.styles[TEXT], text=plain(mime.text()).strip(), angle=self.view.upright))
-            width = self.view._page_w * PART
+            width = self.view._page_w * SHARE
             if o.w > width:
                 o = typeset.measured(replace(o, w=width, wrap=True))
             x, y = self.view.center_point()
             self.view.add(replace(o, id=new_id()).moved(x - o.center[0], y - o.center[1]))
+
+    def _remove_everywhere(self, o: Obj) -> None:
+        gone = self.view._without(o)
+        self.view.delete_selected()
+        self._everywhere(gone)
 
     def _menu(self, pos) -> None:
         if self.view.editing or self.view.locked:
@@ -495,6 +651,23 @@ class EditorDialog(QDialog):
             m.addSeparator()
         elif len(sel) == 1 and sel[0].kind == TEXT:
             add(tr("Zmień tekst"), "type", lambda: self.view.begin_text(sel[0]), "Enter")
+            m.addSeparator()
+        one = sel[0] if len(sel) == 1 and sel[0].kind == PART else None
+        if one is not None:
+            if one.part.kind == D.IMAGE:
+                add(tr("Zamień obraz…"), "image", self._replace_image)
+                add(tr("Przytnij"), "crop", lambda: self._command("crop"), "Enter")
+            elif one.part.kind == D.PATH:
+                add(tr("Edytuj węzły"), "spline", lambda: self._command("nodes"), "Enter", self.view.can_shape(one))
+            elif one.part.kind == D.GROUP:
+                add(tr("Otwórz grupę"), "group", lambda: self._command("open"), "Enter", self.view.can_open(one))
+            if not self.view.content.same(one):
+                add(tr("Przywróć oryginał"), "rotate-ccw", self.view.restore_selected)
+            if self.view.content.dom.nodes[one.part.node].xref and self._same_elsewhere(one):
+                m.addSeparator()
+                if not self.view.content.same(one):
+                    add(tr("Zmień tak samo na wszystkich stronach"), "files", lambda: self._everywhere(one))
+                add(tr("Usuń ze wszystkich stron"), "trash-2", lambda: self._remove_everywhere(one))
             m.addSeparator()
         add(tr("Wytnij"), "scissors", self.cut, "Ctrl+X", bool(sel))
         add(tr("Kopiuj"), "copy", self.copy, "Ctrl+C", bool(sel))
@@ -585,6 +758,8 @@ class EditorDialog(QDialog):
     def done(self, result: int) -> None:
         self._settle.stop()
         super().done(result)
+        self.view.set_content(None)
+        self.session.close()
 
     def accept(self) -> None:
         if self._busy:

@@ -10,6 +10,7 @@ import pymupdf as fitz
 from pymupdf import mupdf
 
 from . import lexer
+from .overlay import Res, add_resources, append_page
 from .resources import get, identity, keys, lookup, own, page_resources, present
 
 # operatory -> kategoria zasobów, z której biorą nazwę
@@ -30,6 +31,7 @@ class Delta:
     digests: "tuple[tuple[tuple[int, ...], str], ...]"      # SHA-256 zmienianych strumieni
     edits: "tuple[Edit, ...]"
     prune: bool = False                                     # usunąć z nowej wersji zasoby, których już nic nie używa
+    resources: "tuple[Res, ...]" = ()                       # nowe zasoby, do których odwołują się zmienione bajty
 
 
 class WrongPage(ValueError):
@@ -62,6 +64,8 @@ class _Writer:
         res = self.copy(stack[0])
         stack = (res, *stack[1:])
         edits = list(self.edits.get(path, ()))
+        if edits and self.delta.resources:
+            add_resources(self.doc, self.pdf, res, self.delta.resources)
         for child in sorted(p for p in self.paths if len(p) == len(path) + 1 and p[:-1] == path):
             at = child[-1]
             op = _do_at(buf, at)
@@ -108,14 +112,16 @@ def apply_delta(doc: fitz.Document, pno: int, delta: Delta) -> int:
     w = _Writer(doc, delta)
     body, res = w.stream((), page.read_contents() or b"", (page_resources(doc, page.xref),))
     count = doc.page_count
-    try:
-        doc.fullcopy_page(pno, -1)
-        obj = mupdf.pdf_load_object(w.pdf, doc.page_xref(count))
+
+    def change(pdf, obj) -> None:
         contents = doc.get_new_xref()
         doc.update_object(contents, "<<>>")
         doc.update_stream(contents, body, new=True)
-        mupdf.pdf_dict_puts(obj, "Contents", mupdf.pdf_new_indirect(w.pdf, contents, 0))
-        mupdf.pdf_dict_puts(obj, "Resources", mupdf.pdf_add_object(w.pdf, res))
+        mupdf.pdf_dict_puts(obj, "Contents", mupdf.pdf_new_indirect(pdf, contents, 0))
+        mupdf.pdf_dict_puts(obj, "Resources", mupdf.pdf_add_object(pdf, res))
+
+    try:
+        append_page(doc, pno, change)
         doc.load_page(count)                                # strona musi się wczytywać
     except Exception:
         if doc.page_count > count:
