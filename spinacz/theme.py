@@ -375,6 +375,11 @@ QPushButton#Segment:checked {{
     border-color: {t.accent};
     color: {t.accent_ink};
 }}
+QPushButton#PartButton:checked {{
+    background: {t.accent_soft};
+    border-color: {t.accent};
+    color: {t.accent_ink};
+}}
 QToolButton#PlaceButton {{
     background: {t.surface};
     border: 1px solid {t.border_strong};

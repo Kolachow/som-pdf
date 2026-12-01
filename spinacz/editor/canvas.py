@@ -8,7 +8,7 @@ import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCursor,
+from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCursor,
                            QTextDocument, QTransform)
 from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsTextItem, QGraphicsView, QWidget
 
@@ -129,6 +129,8 @@ class EditView(PageView):
         self.mode = ""                                      # NODES, CROP
         self._node: "int | None" = None                     # zaznaczony węzeł (element ścieżki)
         self._waiting: "dict[int, Obj]" = {}                # przesunięte, a strona jeszcze ich tam nie narysowała
+        self._was: "dict[int, Obj]" = {}                    # te same obiekty tam, gdzie strona jeszcze je pokazuje
+        self._ghosts: "dict[int, QImage]" = {}
         self.stale = False                                  # nowa wersja strony jeszcze nie jest zamówiona
         self.setDragMode(QGraphicsView.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
@@ -174,7 +176,7 @@ class EditView(PageView):
         src = self.ws.source(entry.sid) if entry is not None else None
         if (src is None or old is None or old.page == entry.page or (old.sid, old.rotation) != (entry.sid, entry.rotation)
                 or src.origin(old.page) != src.origin(entry.page) or self.base.pixmap().isNull()):
-            self._waiting = {}
+            self._arrived()
             super().set_entry(entry)
             return
         self.entry = entry
@@ -187,19 +189,23 @@ class EditView(PageView):
     def _show_base(self, img, scale: float, provisional: bool = False) -> None:
         super()._show_base(img, scale, provisional)
         if not provisional and not self.stale and not self.detail.isVisible():
-            self._waiting = {}
+            self._arrived()
 
     def _show_detail(self, img, scale: float, clip) -> None:
         super()._show_detail(img, scale, clip)
         if not self.stale:
-            self._waiting = {}
+            self._arrived()
+
+    def _arrived(self) -> None:
+        """Strona pokazuje już wszystko tam, gdzie ma być."""
+        self._waiting, self._was, self._ghosts = {}, {}, {}
 
     # ------------------------------------------------------------- stan
     def load(self, objs: "tuple[Obj, ...]", selection: "tuple[int, ...]" = ()) -> None:
         self._drop_text()
         self._stop_drag()
         self.objs = objs
-        self._waiting = {}
+        self._arrived()
         self._leave_mode()
         ids = {o.id for o in objs if o.kind != PART}
         self.select(tuple(i for i in selection if i in ids or self.part(i) is not None), force=True)
@@ -209,7 +215,7 @@ class EditView(PageView):
         if content is not self.content:
             self.content, self.group = content, None
             self._leave_mode()
-            self._waiting = {}
+            self._arrived()
 
     def part(self, oid: int) -> "Obj | None":
         """Obiekt treści o tym id (zmieniony albo taki, jaki był), jeżeli można go teraz zaznaczyć."""
@@ -295,6 +301,7 @@ class EditView(PageView):
                 self.selection = tuple(free.id if i == oid else i for i in self.selection)
             else:
                 changed[oid] = o
+                self._was.setdefault(oid, old)
         objs, left = [], dict(new)
         for o in self.objs:
             o = left.pop(o.id, o)
@@ -398,21 +405,24 @@ class EditView(PageView):
 
     def can_open(self, o: Obj) -> bool:
         """Do przesuniętej grupy wejść się nie da: jej zawartość leży już gdzie indziej, niż mówi strona."""
-        return o.part.kind == D.GROUP and part_matrix(o) == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        if o.part.kind != D.GROUP:
+            return False
+        core = self.part(id_of(self.content.core(o.part.node)))
+        return core is not None and part_matrix(o) == part_matrix(core) == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
     def open_group(self, o: Obj) -> None:
         if self.can_open(o):
-            self.group = o.part.node
+            self.group = self.content.core(o.part.node)
             self.select(())
             self.modeChanged.emit()
             self.viewport().update()
 
     def close_group(self) -> None:
         if self.group is not None:
-            old, self.group = self.group, None
-            outer = [i for i in self.content.ancestors(old) if self.content.editable(i)]
-            self.group = outer[0] if outer else None
-            self.select((id_of(old),) if self.content.editable(old) else ())
+            chain = [self.group, *(i for i in self.content.ancestors(self.group) if self.content.editable(i))]
+            k = max(k for k, i in enumerate(chain) if self.content.core(i) == self.group)
+            self.group = chain[k + 1] if k + 1 < len(chain) else None
+            self.select((id_of(chain[k]),))
             self.modeChanged.emit()
             self.viewport().update()
 
@@ -606,6 +616,10 @@ class EditView(PageView):
         if self.mode == CROP:
             todo.update((o.id, o) for o in self.selected() if o.id not in todo)
         for o in todo.values():
+            was = self._was.get(o.id) or self.part(o.id)
+            if was is not None and (part_matrix(was) != part_matrix(o) or was.part.nodes != o.part.nodes):
+                self._paint_part(p, was, ghost=True)
+        for o in todo.values():
             if o.part.nodes and o.id in self._live:
                 self._paint_shape(p, o)
             else:
@@ -621,7 +635,19 @@ class EditView(PageView):
             p.strokePath(path, QPen(QColor(o.stroke if o.stroke != UNKNOWN else "#888888"), max(o.width * part_scale(o), 0.3)))
         p.restore()
 
-    def _paint_part(self, p: QPainter, o: Obj) -> None:
+    def _ghost(self, img: QImage) -> QImage:
+        """Biała mgła w kształcie obiektu: przygasza go tam, skąd właśnie wychodzi."""
+        key = img.cacheKey()
+        if key not in self._ghosts:
+            out = img.copy()
+            q = QPainter(out)
+            q.setCompositionMode(QPainter.CompositionMode_SourceIn)
+            q.fillRect(out.rect(), QColor(255, 255, 255, 190))
+            q.end()
+            self._ghosts[key] = out
+        return self._ghosts[key]
+
+    def _paint_part(self, p: QPainter, o: Obj, ghost: bool = False) -> None:
         p.save()
         p.setTransform(QTransform(*part_matrix(o)), True)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -631,7 +657,9 @@ class EditView(PageView):
         except Exception:                                   # uszkodzony obiekt – wystarczy ramka zaznaczenia
             p.restore()
             return
-        if self.mode == CROP and o.id in self.selection:    # reszta obrazu przygaszona
+        if ghost:
+            img = self._ghost(img)
+        elif self.mode == CROP and o.id in self.selection:  # reszta obrazu przygaszona
             whole = QPolygonF([QPointF(*apply(placed(*o.part.full), x * o.part.full[2], y * o.part.full[3]))
                                for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))])
             p.setPen(Qt.NoPen)
@@ -953,8 +981,9 @@ class EditView(PageView):
     def _enter(self, o: Obj, pos=None) -> None:
         """Dwuklik albo Enter: do środka grupy, do węzłów, do przycinania."""
         if o.part.kind == D.GROUP:
+            before = self.group
             self.open_group(o)
-            inner = self._hit(pos) if pos is not None and self.group == o.part.node else None
+            inner = self._hit(pos) if pos is not None and self.group != before else None
             if inner is not None:
                 self.select((inner.id,))
             return

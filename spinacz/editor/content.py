@@ -138,6 +138,14 @@ class Content:
             chain = chain[:chain.index(inside)]
         return next((x for x in reversed(chain) if self.editable(x)), None)
 
+    def core(self, i: int) -> int:
+        """Grupa, w której naprawdę coś leży: bez opakowań, które zawierają tylko jedną następną grupę."""
+        while True:
+            inner = [k for k in self.dom.nodes[i].children if self.parent.get(k) == i and self._visible(self.dom.nodes[k])]
+            if len(inner) != 1 or self.dom.nodes[inner[0]].kind != D.GROUP or not self.editable(inner[0]):
+                return i
+            i = inner[0]
+
     def tops(self, inside: "int | None" = None) -> "list[int]":
         """Wszystko, co można zaznaczyć na tym poziomie."""
         seen: "dict[int, None]" = {}

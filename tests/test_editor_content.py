@@ -436,6 +436,52 @@ def test_group_opens_and_closes(editor, tmp_path):
     assert e.v.group is None and e.v.selected()[0].part.kind == D.PATH
 
 
+def nested():
+    """Logo opakowane dwa razy."""
+    doc = raw(b"q 1 0 0 1 20 20 cm /Outer Do Q 0 1 0 rg 200 200 50 50 re f")
+    logo = add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 60 60]>>", b"1 0 0 rg 0 0 30 30 re f 0 0 1 rg 40 40 20 20 re f")
+    for name in (b"/L0 Do", b"/L1 Do"):
+        logo = add_stream(doc, f"<</Type/XObject/Subtype/Form/BBox[0 0 60 60]/Resources<</XObject<<{name[:3].decode()} {logo} 0 R>>>>>>", name)
+    put_xobject(doc, "Outer", logo)
+    return doc
+
+
+def test_group_in_a_group_opens_at_once(editor, tmp_path):
+    from PySide6.QtCore import Qt
+    e = opened(editor, tmp_path, nested())
+    e.click(30, 270)
+    g = e.v.selected()[0]
+    assert g.part.kind == D.GROUP and e.v.can_open(g) and len(e.v.content.ancestors(e.v.content.core(g.part.node))) == 2
+    e.mouse("double", 30, 270)
+    e.mouse("release", 30, 270)
+    assert e.v.group == e.v.content.core(g.part.node) and e.v.selected()[0].part.kind == D.PATH
+    e.d.props.fill._pick("#00FFFF")
+    assert shown(e)(30, 270) == (0, 255, 255) and shown(e)(70, 230) == (0, 0, 255)
+    e.key(Qt.Key_Escape)
+    assert e.v.group is None and e.v.selection == (g.id,)
+
+
+def test_dragged_object_leaves_a_ghost(editor, tmp_path):
+    e = opened(editor, tmp_path, raw(PLAIN))
+    painted = []
+    real = e.v._paint_part
+    e.v._paint_part = lambda p, o, ghost=False: (painted.append((round(o.x), ghost)), real(p, o, ghost))
+    e.click(225, 75)
+    e.mouse("press", 225, 75)
+    e.mouse("move", 215, 85)
+    e.mouse("move", 175, 85)
+    e.v.viewport().grab()
+    assert painted[-2:] == [(200, True), (150, False)]      # tam, gdzie był – przygaszony, i tam, gdzie jest
+    e.mouse("release", 175, 85)
+    painted.clear()
+    e.v.viewport().grab()
+    assert painted[-2:] == [(200, True), (150, False)]      # strona jeszcze nie jest narysowana
+    e.v._arrived()
+    painted.clear()
+    e.v.viewport().grab()
+    assert painted == []
+
+
 def test_moved_group_cannot_be_opened(editor, tmp_path):
     e = opened(editor, tmp_path, with_group())
     e.click(30, 270)

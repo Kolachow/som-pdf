@@ -309,7 +309,8 @@ class Props(QFrame):
         self.part_box, v = self._group()
 
         def button(icon: str, text: str, name: str, checkable: bool = False) -> QPushButton:
-            b = QPushButton(text)
+            b = QPushButton("  " + text)                    # odstęp od ikony
+            b.setAccessibleName(text)
             b.setIcon(icons.icon(icon, self.theme))
             b.setAutoDefault(False)
             b.setCheckable(checkable)
