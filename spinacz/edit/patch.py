@@ -103,7 +103,8 @@ class PatchSet:
         self._change(node).shape = tuple(shape)
 
     def set_text(self, node: Node, items) -> None:
-        """Nowy napis; czcionki dodane przez add() albo takie, których nazwy zna już ta treść. To, co za nim, zostaje na miejscu."""
+        """Nowy napis: kody, odstępy, nazwy czcionek (dodanych przez add() albo takich, które zna już ta treść) i kolory.
+        To, co za nim, zostaje na miejscu; kolor przywraca ten, kto go zmienił."""
         if node.kind != TEXT:
             raise CannotEdit("rodzaj")
         self._change(node).text = tuple(items)
@@ -300,7 +301,7 @@ class PatchSet:
 
 
 def _typed(node: Node, items: tuple) -> bytes:
-    """Nowy napis: tablice TJ, między nimi zmiany czcionki."""
+    """Nowy napis: tablice TJ, między nimi zmiany czcionki i koloru."""
     t = node.text
     out, part = [], []
 
@@ -313,6 +314,11 @@ def _typed(node: Node, items: tuple) -> bytes:
     for x in (*items, ""):                                  # na koniec z powrotem własna czcionka
         if isinstance(x, bytes):
             part.append(lexer.literal(x))
+        elif isinstance(x, NativeColor):
+            if not x.code:
+                raise CannotEdit("kolor")
+            flush()
+            out.append(x.code)
         elif not isinstance(x, str):
             part.append(b" " + number(x) + b" ")
         elif x != cur:

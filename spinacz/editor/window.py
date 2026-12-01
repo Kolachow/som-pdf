@@ -395,7 +395,7 @@ class EditorDialog(QDialog):
             tool = self.view.styles.get(self.view.tool) if not sel else None
             one = sel[0] if len(sel) == 1 and sel[0].kind == PART else None
             c = self.view.content
-            self.props.show_objects(sel, tool, self.view.tool == CONTENT, self.view.mode,
+            self.props.show_objects([self.view.displayed(o) for o in sel], tool, self.view.tool == CONTENT, self.view.mode,
                                     one is not None and one.part.kind == D.PATH and self.view.can_shape(one),
                                     one is not None and self.view.can_open(one),
                                     any(o.kind == PART and not c.same(o) for o in sel), self._line_info(sel))
@@ -474,6 +474,9 @@ class EditorDialog(QDialog):
         if self.view.selected():
             for o in self.view.selected():
                 self._remember(o.kind, values)
+            if self.view.editing and values.keys() & {"color", "fill"}:       # dotyczy tylko zaznaczonego albo pisanego tekstu
+                self.view.color_text(values.get("color") or values["fill"])
+                return
             self.view.replace_selected(lambda o: replace(o, **self._fitting(o, values)), merge)
         elif self.view.tool in self.view.styles:
             self._remember(self.view.tool, values)
@@ -485,6 +488,10 @@ class EditorDialog(QDialog):
         if "line_size" in values:
             new = self.view.content.sized(o, values["line_size"])
             return {k: getattr(new, k) for k in "xywh"}
+        if o.kind == TEXT and "color" in values:            # cały obiekt w jednym kolorze
+            return {**values, "inks": ()}
+        if o.kind == PART and "fill" in values:
+            return {**values, "part": o.part._replace(inks=())}
         if o.kind == PART and "width" in values:
             return {**values, "width": values["width"] / max(part_scale(o), 1e-6)}
         return values

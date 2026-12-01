@@ -19,7 +19,7 @@ from ..edit.patch import PatchSet, paints, parse_path
 from ..edit.resources import get, lookup
 from ..pdfcore import FITZ_LOCK
 from . import fallback
-from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, anchored, new_id, part_matrix, part_scale, placed
+from .objects import IMAGE, PART, UNKNOWN, WHOLE, Obj, Part, anchored, ink_of, new_id, part_matrix, part_scale, placed
 
 EDITABLE = (D.IMAGE, D.PATH, D.SHADING, D.GROUP)
 MIN_FRAME = 0.5                                             # pt – linia też musi mieć pole, za które da się ją złapać
@@ -465,10 +465,10 @@ class Content:
 
     def typed(self, o: Obj, text: str) -> textline.Typed:
         """Jak zapisać wiersz z tym wpisem: czym i czego się nie da."""
-        key = o.part.node, text
+        key = o.part.node, text, o.part.inks
         if key not in self._typed:
             with FITZ_LOCK:
-                self._typed[key] = self.typist().retype(self.lines[o.part.node], text, fallback.write)
+                self._typed[key] = self.typist().retype(self.lines[o.part.node], text, fallback.write, o.part.inks)
             while len(self._typed) > 500:
                 del self._typed[next(iter(self._typed))]
         return self._typed[key]
@@ -485,22 +485,30 @@ class Content:
         nodes = [self.dom.nodes[k] for k in self.members(o.part.node)]
         return max(nodes, key=lambda n: len(n.string.strip())).text.font
 
-    def looks(self, o: Obj, text: str) -> "list[tuple[int, object, float, str]]":
-        """Kawałki wpisu o jednym wyglądzie: (ile znaków, czcionka, rozmiar względem wiersza, kolor)."""
+    def rewritten(self, o: Obj) -> "textline.Typed | None":
+        """Nowy zapis wiersza, jeżeli trzeba go zapisać od nowa (inny wpis albo kolory jego kawałków)."""
+        if o.part.kind != D.TEXT or o.part.removed or o.part.text is None and not o.part.inks:
+            return None
+        return self.typed(o, self.text(o))
+
+    def looks(self, o: Obj, text: str) -> "list[tuple[int, object, float, str, str]]":
+        """Kawałki wpisu o jednym wyglądzie: (ile znaków, czcionka, rozmiar względem wiersza, kolor, kolor samego kawałka)."""
         line = self.lines[o.part.node]
         size = {r.id: r.em / line.em for r in line.runs}
         with FITZ_LOCK:
             owners = self.typist().owners(line, text)
         known: "dict[int, tuple]" = {}
         out: "list[tuple]" = []
-        for k in owners:
+        for i, k in enumerate(owners):
             if k not in known:
                 n = self.dom.nodes[k]
                 known[k] = n.text.font, size.get(k, 1.0), self.color(*self._ink(n)) if o.fill == o.part.was[0] else o.fill
-            if out and out[-1][1:] == known[k]:
-                out[-1] = (out[-1][0] + 1, *known[k])
+            ink = ink_of(o.part.inks, i)
+            look = (*known[k][:2], ink or known[k][2], ink)
+            if out and out[-1][1:] == look:
+                out[-1] = (out[-1][0] + 1, *look)
             else:
-                out.append((1, *known[k]))
+                out.append((1, *look))
         return out
 
     def font_name(self, o: Obj) -> str:
@@ -524,11 +532,11 @@ class Content:
         at = (0.0, self.baseline(o))
         return anchored(o, replace(o, w=o.w * k, h=o.h * k), at, at)
 
-    def retyped(self, o: Obj, text: str) -> Obj:
-        """Wiersz z nowym wpisem; jego początek zostaje na miejscu."""
+    def retyped(self, o: Obj, text: str, inks=()) -> Obj:
+        """Wiersz z nowym wpisem i kolorami jego kawałków; początek wiersza zostaje na miejscu."""
         i = o.part.node
         x, y, w, h, angle = old = self.obj(i).part.full
-        part = o.part._replace(text=None, full=old)
+        part = o.part._replace(text=None, full=old, inks=tuple(inks))
         with FITZ_LOCK:
             if text != self.typist().wording(self.lines[i]).string:
                 grow = self.typed(o, text).grow * math.hypot(*self.to_screen[:2])
@@ -600,19 +608,17 @@ class Content:
 
     def _collect(self, o: Obj, fonts: "fallback.Substitutes") -> None:
         """Znaki, które wiersz napisze czcionkami zastępczymi."""
-        if o.part.kind == D.TEXT and o.part.text is not None and not o.part.removed:
-            typed = self.typed(o, o.part.text)
+        typed = self.rewritten(o)
+        if typed is not None:
             for k, items in typed.items.items():
                 fonts.use(self.dom.nodes[k].text.font, "".join(ch for ch, _ in typed.foreign), items)
 
     def _patch_line(self, ps: PatchSet, o: Obj, place: bool, fonts: "fallback.Substitutes | None") -> None:
         part, line = o.part, self.lines[o.part.node]
-        typed = None
-        if part.text is not None and not part.removed:
-            typed = self.typed(o, part.text)
-            if fonts is None:
-                fonts = fallback.Substitutes()
-                self._collect(o, fonts)
+        typed = self.rewritten(o)
+        if typed is not None and fonts is None:
+            fonts = fallback.Substitutes()
+            self._collect(o, fonts)
         m = part_matrix(o) if place else D.IDENTITY
         for c in self._loose(o, not place) or () if not part.removed else ():
             ps.unclip(c)
@@ -620,16 +626,16 @@ class Content:
             if part.removed:
                 ps.delete(n)
                 continue
-            if o.fill != part.was[0] and o.fill:
-                if n.text.render != 1:
-                    ps.recolor(n, colors.native(o.fill, n.fill, False))
-                if n.text.render == 1 or n.text.render == 2 and self.color(n.stroke, n) == self.color(n.fill, n):
-                    ps.recolor(n, colors.native(o.fill, n.stroke, True), True)
+            whole = o.fill if o.fill != part.was[0] else ""
+            if whole:
+                for c, stroke in self._native(n, whole):
+                    ps.recolor(n, c, stroke)
             if o.opacity != part.was[3]:
                 ps.alpha(n, o.opacity)
             if typed is not None and n.id in typed.items:
                 items, res = fonts.resolve(typed.items[n.id])
-                ps.set_text(n, items)
+                ps.set_text(n, [y for x in items for y in
+                                ([c for c, _ in self._native(n, x.color or whole)] if isinstance(x, textline.Ink) else [x])])
                 for r in res:
                     ps.add(r)
             d = typed.shift.get(n.id, 0.0) if typed is not None else 0.0
@@ -637,6 +643,15 @@ class Content:
                 ps.transform(n, (1.0, 0.0, 0.0, 1.0, d * line.u[0], d * line.u[1]))
             if m != D.IDENTITY:
                 ps.transform(n, mul(mul(self.to_screen, m), self.matrix))
+
+    def _native(self, n: Node, color: str) -> "list[tuple[D.NativeColor, bool]]":
+        """Kolor liter napisu ("" – dotychczasowy) tak, jak zapisuje się go w tym napisie: [(kolor, czy obrysu)]."""
+        out = []
+        if n.text.render != 1:
+            out.append((colors.native(color, n.fill, False) if color else n.fill, False))
+        if n.text.render == 1 or n.text.render == 2 and self.color(n.stroke, n) == self.color(n.fill, n):
+            out.append((colors.native(color, n.stroke, True) if color else n.stroke, True))
+        return out
 
     def cut(self, o: Obj) -> bool:
         """Czy obiekt w nowym miejscu wyglądałby inaczej: leży we wspólnym przycięciu kilku obiektów, w grupie albo w masce

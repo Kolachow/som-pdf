@@ -25,9 +25,10 @@ A Windows program for **merging and splitting PDF files** with page previews –
   open with a double click, and a change can be repeated on every page with the same picture or group. A deleted object
   is removed from the file; covering something or cropping a picture only hides it.
 - **Change the text of the page** – every line of text is an object, too: move it, turn it, change its size, colour or
-  opacity, delete it, or double-click it and type. New words use the fonts of the page; characters those fonts do not have
-  are written with a similar font of your computer, and the panel says which. The text does not flow to the next line, and
-  scripts written from right to left or with joined letters cannot be typed. This is not a certified redaction tool.
+  opacity, delete it, or double-click it and type. A colour chosen while typing is the colour of the selected words, or of
+  what you type next. New words use the fonts of the page; characters those fonts do not have are written with a similar
+  font of your computer, and the panel says which. The text does not flow to the next line, and scripts written from right
+  to left or with joined letters cannot be typed. This is not a certified redaction tool.
   ![The page editing window](docs/edit-window.png)
 - **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
   grey, with a preview of the sheet and access to every option of the printer.

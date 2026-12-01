@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QGlyphRun, QImage, QPainter, QPainterPath, QRawFont, QTextBlockFormat,
-                           QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextLine, QTextOption)
+                           QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextLayout, QTextLine, QTextOption)
 
 from ..edit.overlay import Res
 from ..edit.patch import numbers as exact
@@ -109,19 +109,51 @@ def setup(d: QTextDocument, o: Obj) -> None:
     d.setDefaultTextOption(opt)
 
 
-def style(d: QTextDocument, o: Obj) -> None:
-    """Wygląd całego tekstu (jeden na obiekt) i szerokość."""
-    c = QTextCursor(d)
-    c.select(QTextCursor.Document)
+INK = QTextFormat.UserProperty + 1                          # kolor samego kawałka tekstu; bez niego – taki jak całości
+
+
+def utf16(text: str) -> int:
+    """Długość w jednostkach, w których liczy Qt."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def charformat(o: Obj, ink: str = "") -> QTextCharFormat:
     ch = QTextCharFormat()
     ch.setFont(qfont(o))
-    ch.setForeground(QColor(o.color))
+    ch.setForeground(QColor(ink or o.color))
+    if ink:
+        ch.setProperty(INK, ink)
+    return ch
+
+
+def pieces(o: Obj) -> "list[tuple[int, int, str]]":
+    """Kawałki tekstu we własnym kolorze: (od, do – w jednostkach Qt, kolor)."""
+    out, at, pos = [], 0, 0
+    for n, ink in o.inks:
+        s = o.text[at:at + n]
+        at, end = at + n, pos + utf16(s)
+        if ink and s:
+            out.append((pos, end, ink))
+        pos = end
+    return out
+
+
+def style(d: QTextDocument, o: Obj) -> None:
+    """Wygląd całego tekstu, kolory jego kawałków i szerokość."""
+    c = QTextCursor(d)
+    c.select(QTextCursor.Document)
+    ch = charformat(o)
     c.setCharFormat(ch)
     c.setBlockCharFormat(ch)                                # także dla pustego wiersza
     b = QTextBlockFormat()
     b.setAlignment(_ALIGN[o.align])
     b.setLineHeight(o.spacing * 100, QTextBlockFormat.ProportionalHeight.value)
     c.setBlockFormat(b)
+    last = d.characterCount() - 1
+    for start, end, ink in pieces(o):
+        c.setPosition(min(start, last))
+        c.setPosition(min(end, last), QTextCursor.KeepAnchor)
+        c.setCharFormat(charformat(o, ink))
     fit(d, o)
 
 
@@ -149,7 +181,7 @@ _docs: "OrderedDict[tuple, QTextDocument]" = OrderedDict()
 
 
 def cached(o: Obj) -> QTextDocument:
-    key = (o.text, o.font, o.size, o.bold, o.italic, o.underline, o.align, o.spacing, o.color, o.wrap, o.w if o.wrap else 0.0)
+    key = (o.text, o.font, o.size, o.bold, o.italic, o.underline, o.align, o.spacing, o.color, o.inks, o.wrap, o.w if o.wrap else 0.0)
     d = _docs.get(key)
     if d is None:
         d = _docs[key] = document(o)
@@ -183,12 +215,17 @@ class Run:
     glyphs: "list[tuple[int, float, float, str]]"           # (glif, x, y linii pisma, znaki) – punkty, układ obiektu
     ref: "QGlyphRun | None" = None
     offset: "tuple[float, float]" = (0.0, 0.0)
+    ink: str = ""                                           # kolor
 
 
 def runs(o: Obj) -> "list[Run]":
     d = cached(o)
     d.documentLayout().documentSize()                       # wymusza układ
     out: "list[Run]" = []
+    own = pieces(o)
+
+    def ink(where: int) -> str:
+        return next((c for a, b, c in own if a <= where < b), o.color)
     block = d.begin()
     while block.isValid():
         lay = block.layout()
@@ -202,7 +239,9 @@ def runs(o: Obj) -> "list[Run]":
             idx, pos = g.glyphIndexes(), g.positions()
             glyphs = [(gid, (p.x() + at.x()) / K, (p.y() + at.y()) / K, s)
                       for gid, p, s in zip(idx, pos, _clusters(units, where, len(idx), stops))]
-            out.append(Run(font, font.pixelSize() / K, glyphs, g, (at.x(), at.y())))
+            tints = [ink(block.position() + w) for w in where] if own and len(where) == len(glyphs) else [o.color] * len(glyphs)
+            for c in dict.fromkeys(tints):
+                out.append(Run(font, font.pixelSize() / K, [x for x, t in zip(glyphs, tints) if t == c], g, (at.x(), at.y()), c))
         block = block.next()
     return out
 
@@ -230,12 +269,13 @@ def _line(line: QTextLine) -> "list[tuple[QGlyphRun, list[int]]]":
     return out
 
 
-def underlines(o: Obj) -> "list[tuple[float, float, float, float]]":
-    """(x, y środka, długość, grubość) – jedna kreska na wiersz, według czcionki tekstu."""
+def underlines(o: Obj) -> "list[tuple[float, float, float, float, str]]":
+    """(x, y środka, długość, grubość, kolor) – jedna kreska na wiersz, według czcionki tekstu; w kolorach jego kawałków."""
     font = QRawFont.fromFont(qfont(o))
     t = max(font.lineThickness(), font.pixelSize() / 20)
     under = max(font.underlinePosition(), font.pixelSize() / 20)
     out = []
+    own = pieces(o)
     block = cached(o).begin()
     while block.isValid():
         lay = block.layout()
@@ -244,9 +284,24 @@ def underlines(o: Obj) -> "list[tuple[float, float, float, float]]":
             r = line.naturalTextRect()
             if line.textLength() and r.width() > 0:
                 y = line.y() + line.ascent() + under + lay.position().y()
-                out.append(tuple(v / K for v in (r.left() + lay.position().x(), y, r.width(), t)))
+                for a, b, ink in _spans(line, block.position(), own, o.color, r) if own else ((r.left(), r.right(), o.color),):
+                    out.append((*(v / K for v in (a + lay.position().x(), y, b - a, t)), ink))
         block = block.next()
     return out
+
+
+def _spans(line: QTextLine, start: int, own, color: str, r: QRectF) -> "list[tuple[float, float, str]]":
+    """Części wiersza o jednym kolorze: (od, do, kolor) – według miejsc glifów, bo pismo może iść w obie strony."""
+    marks = sorted((p.x(), next((c for a, b, c in own if a <= start + w < b), color))
+                   for g, where in _line(line) for p, w in zip(g.positions(), where))
+    out: "list[tuple[float, float, str]]" = []
+    for x, ink in marks:
+        if out and out[-1][2] == ink:
+            continue
+        if out:
+            out[-1] = (out[-1][0], x, out[-1][2])
+        out.append((x if out else r.left(), r.right(), ink))
+    return [s for s in out if s[1] > s[0]] or [(r.left(), r.right(), color)]
 
 
 def _stops(lay: QTextLayout, runs, length: int) -> "dict[int, int]":
@@ -521,10 +576,14 @@ def rgb(color: str) -> bytes:
 def content(o: Obj, pool: FontPool) -> "tuple[bytes, list[Res]]":
     """Operatory rysujące tekst w układzie obiektu (y w dół) i potrzebne zasoby."""
     out, res = [rgb(o.color) + b" rg"], {}
+    cur, drawn = o.color, None
     for r in runs(o):
         font = pool.of(r.font)
         if font.color:
-            image, box = _picture(r, o.color)
+            if r.ref is drawn:                              # obrazek ma już cały kawałek
+                continue
+            drawn = r.ref
+            image, box = _picture(r, r.ink)
             if image is not None:
                 res[image.name] = image
                 out.append(b"q " + numbers(box.width(), 0, 0, -box.height(), box.left(), box.bottom())
@@ -534,9 +593,16 @@ def content(o: Obj, pool: FontPool) -> "tuple[bytes, list[Res]]":
                 glyphs = [g for g in r.glyphs if g[0] in codes]
                 if glyphs:
                     res[part.name] = part
+                    if r.ink != cur:
+                        out.append(rgb(r.ink) + b" rg")
+                        cur = r.ink
                     out.append(_show(part.name, r.size, glyphs, codes, font))
     if o.underline:
-        out += [numbers(x, y - t / 2, w, t) + b" re f" for x, y, w, t in underlines(o)]
+        for x, y, w, t, ink in underlines(o):
+            if ink != cur:
+                out.append(rgb(ink) + b" rg")
+                cur = ink
+            out.append(numbers(x, y - t / 2, w, t) + b" re f")
     return b"\n".join(out), list(res.values())
 
 

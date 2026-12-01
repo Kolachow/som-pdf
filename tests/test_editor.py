@@ -761,7 +761,7 @@ def test_style_changes_while_typing(app, editor):
     e.type("Dwa")
     e.v.finish_text()
     o = e.objs[0]
-    assert (o.text, o.size, o.color) == ("RazDwa", 30.0, "#C0281C")
+    assert (o.text, o.size, o.color, o.inks) == ("RazDwa", 30.0, "#000000", ((3, ""), (3, "#C0281C")))
     assert e.d.view.styles[TEXT].size == 30.0                           # następny tekst zacznie się tak samo
     e.d._props_changed({"opacity": .5}, "opacity")
     e.d._props_changed({"opacity": .4}, "opacity")

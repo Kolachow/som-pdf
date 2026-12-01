@@ -646,7 +646,7 @@ def test_line_that_cannot_be_typed(editor, tmp_path, said):
 
 
 def test_look_while_typing(editor, tmp_path):
-    """Kolor i rozmiar wybrane w trakcie pisania zostają, a pisze się dalej."""
+    """Kolor wybrany w trakcie pisania dotyczy następnych liter, rozmiar – całości; pisze się dalej."""
     e = opened(editor, tmp_path, raw(THREE))
     e.click(50, 147)
     e.key(Qt.Key_F2)
@@ -659,7 +659,7 @@ def test_look_while_typing(editor, tmp_path):
     e.type("d")
     e.v.finish_text()
     (o,) = e.objs
-    assert (o.part.text, o.fill) == ("abcd", "#FF0000") and e.v.content.font_size(o) == pytest.approx(20)
+    assert (o.part.text, o.fill, o.part.inks) == ("abcd", "#000000", ((3, ""), (1, "#FF0000"))) and e.v.content.font_size(o) == pytest.approx(20)
 
 
 def test_only_corners_and_proportions(editor, tmp_path):

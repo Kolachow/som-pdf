@@ -33,9 +33,10 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
   zmiana na wszystkich stronach z tym samym obrazem lub grupą. Usunięty obiekt znika z pliku; zakrycie czegoś albo
   przycięcie obrazu tylko go ukrywa.
 - **Zmiana tekstu strony** – obiektem jest też każdy wiersz tekstu: można go przesunąć, obrócić, zmienić mu rozmiar, kolor
-  i krycie, usunąć albo po dwukliku poprawić wpis. Nowe litery piszą czcionki strony; znaki, których w nich nie ma, pisze
-  podobna czcionka z tego komputera, a panel mówi która. Tekst nie przechodzi do następnego wiersza, a pisma od prawej do
-  lewej i o łączonych literach nie da się wpisać. To nie jest certyfikowane zaczernianie danych.
+  i krycie, usunąć albo po dwukliku poprawić wpis. Kolor wybrany w trakcie pisania dostają zaznaczone słowa albo to, co
+  napiszesz dalej. Nowe litery piszą czcionki strony; znaki, których w nich nie ma, pisze podobna czcionka z tego
+  komputera, a panel mówi która. Tekst nie przechodzi do następnego wiersza, a pisma od prawej do lewej i o łączonych
+  literach nie da się wpisać. To nie jest certyfikowane zaczernianie danych.
   ![Okno edycji strony](docs/okno-edycji.png)
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.

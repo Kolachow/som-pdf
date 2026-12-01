@@ -401,6 +401,11 @@ class Wording(NamedTuple):
     echoes: "dict[int, int]"                                # napis powtórzony → ten, który się czyta
 
 
+class Ink(NamedTuple):
+    """Od tego miejsca napisu inny kolor ("" – taki, jaki ma cały)."""
+    color: str
+
+
 class Typed(NamedTuple):
     """Zmiany napisów po poprawieniu wpisu."""
     items: "dict[int, tuple]"                               # napis → elementy PatchSet.set_text
@@ -555,10 +560,11 @@ class Typist:
 
     # ---- nowy wpis --------------------------------------------------------------------------
 
-    def retype(self, line: Line, new: str, substitute: "Substitute | None" = None) -> Typed:
+    def retype(self, line: Line, new: str, substitute: "Substitute | None" = None, inks=()) -> Typed:
+        """inks – kolory kawałków wpisu: (ile znaków, kolor)."""
         w = self.wording(line)
         kept, parts = self._compared(w, new)
-        writer = _Writer(self, w, line.em, substitute)
+        writer = _Writer(self, w, line.em, substitute, [c for n, c in inks for _ in range(n)])
         order = [r for r in line.runs if r.id not in w.echoes and any(c.node == r.id for c in w.cells)]
         items, shift, moved, tail = {}, {}, 0.0, 0.0
         own: "dict[int, list[tuple]]" = {}
@@ -574,7 +580,7 @@ class Typist:
             mine = own.get(r.id, [])
             if moved:
                 shift[r.id] = moved
-            if [p[1] for p in mine] != writer.mine[r.id]:
+            if [p[1] for p in mine] != writer.mine[r.id] or any(writer.ink(p) for p in mine):
                 items[r.id], d, tail = writer.write(node, mine)
                 moved += d * _along(node)
                 tail *= _along(node)
@@ -589,7 +595,7 @@ class Typist:
         """Napis, do którego należy każdy znak tego wpisu."""
         w = self.wording(line)
         out: "list[int]" = []
-        for node, i, ch in self._compared(w, text)[1]:
+        for node, i, ch, _ in self._compared(w, text)[1]:
             s = w.cells[i].text if i is not None else ch
             while len(out) < len(text) and not text.startswith(s, len(out)):
                 out.append(out[-1] if out else node)        # przerwa między napisami
@@ -598,7 +604,7 @@ class Typist:
 
     @staticmethod
     def _compared(w: Wording, new: str) -> "tuple[set[int], list[tuple]]":
-        """(zachowane znaki, [(napis, numer znaku albo None, nowy znak)]) w kolejności nowego wpisu."""
+        """(zachowane znaki, [(napis, numer znaku albo None, nowy znak, miejsce we wpisie)]) w kolejności nowego wpisu."""
         old = w.string
         p = 0
         while p < min(len(old), len(new)) and old[p] == new[p]:
@@ -632,10 +638,10 @@ class Typist:
                     if w.first[k] >= i1 and ends[k] <= i2:
                         kept.add(k)
                         if w.cells[k].node >= 0:
-                            out.append((w.cells[k].node, k, ""))
+                            out.append((w.cells[k].node, k, "", j1 + i - i1))
                         i = ends[k]
                     else:                                   # część połączenia liter
-                        out.append((home(k), None, old[i]))
+                        out.append((home(k), None, old[i], j1 + i - i1))
                         i += 1
                     near = after(k)
                 continue
@@ -643,16 +649,16 @@ class Typist:
                 near = w.owner[i1]
             elif tag == "insert" and not out and i1 < len(w.owner):
                 near = w.owner[i1]
-            for ch in unicodedata.normalize("NFC", new[j1:j2]):
-                out.append((home(near), None, ch))
+            for n, ch in enumerate(unicodedata.normalize("NFC", new[j1:j2])):
+                out.append((home(near), None, ch, min(j1 + n, j2 - 1)))
         return kept, out
 
 
 class _Writer:
     """Składa elementy TJ napisów po zmianie wpisu."""
 
-    def __init__(self, typist: Typist, w: Wording, em: float, substitute: "Substitute | None") -> None:
-        self.typist, self.w, self.substitute = typist, w, substitute
+    def __init__(self, typist: Typist, w: Wording, em: float, substitute: "Substitute | None", colors: "list[str]") -> None:
+        self.typist, self.w, self.substitute, self.colors = typist, w, substitute, colors
         self.foreign: "dict[str, str]" = {}
         self.lost: "list[str]" = []
         self.mine: "dict[int, list[int]]" = {}
@@ -667,12 +673,17 @@ class _Writer:
             if c.data and len(c.text) == 1 and c.text != UNKNOWN:
                 self.known.setdefault(c.text, []).append((typist.dom.nodes[c.node], c.data))
 
+    def ink(self, part: tuple) -> str:
+        _, i, ch, at = part
+        blank = not (ch if i is None else self.w.cells[i].text).strip()
+        return self.colors[at] if at < len(self.colors) and not blank else ""
+
     def write(self, node: Node, parts: "list[tuple]") -> "tuple[tuple, float, float]":
         """(elementy, o ile dłuższy napis, o ile z tego dłuższy odstęp za ostatnim znakiem) w jednostkach tekstu"""
         w, t = self.w, node.text
         mine = self.mine[node.id]
         items: list = []
-        total, cur, last, tail = 0.0, "", None, 0.0
+        total, cur, last, tail, ink = 0.0, "", None, 0.0, ""
 
         def rest(data: bytes, width: float) -> float:
             """Ile przesunięcia znaku leży za nim (odstęp między znakami i wyrazami)."""
@@ -693,7 +704,10 @@ class _Writer:
             total += _shift(node, lead)
         k = 0
         while k < len(parts):
-            _, i, ch = parts[k]
+            _, i, ch, _ = parts[k]
+            if (ch if i is None else w.cells[i].text).strip() and self.ink(parts[k]) != ink:      # odstęp koloru nie zmienia
+                ink = self.ink(parts[k])
+                items.append(Ink(ink))
             k += 1
             if i is not None:
                 c = w.cells[i]
@@ -735,6 +749,8 @@ class _Writer:
                 put(name, data, kern)
                 total += _advance(node, t.font, data, width) - kern / 1000.0 * _unit(node)
                 tail = rest(data, width)
+        if ink:
+            items.append(Ink(""))
         if not any(isinstance(x, bytes) for x in items):
             items, total, tail = [], 0.0, 0.0
         end = w.cells[mine[-1]].data

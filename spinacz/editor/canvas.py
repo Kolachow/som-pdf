@@ -7,10 +7,10 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QTextCharFormat,
-                           QTextCursor, QTextDocument, QTransform)
-from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem, QGraphicsTextItem, QGraphicsView, QWidget
+                           QTextCursor, QTextDocument, QTransform, qGray)
+from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem, QGraphicsTextItem, QGraphicsView, QStyle, QWidget
 
 from ..edit import dom as D
 from ..edit.dom import apply, inverse
@@ -18,7 +18,7 @@ from ..preview import PageView
 from . import draw, fallback, nodes, typeset
 from .content import MAX_NODES, Content, id_of, node_of, qt_path
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, anchored,
-                      cropped, ink, new_id, normalized, part_matrix, part_scale, placed)
+                      cropped, ink, inks, new_id, normalized, part_matrix, part_scale, placed)
 
 SELECT, CONTENT = "select", "content"
 TOOLS = (SELECT, CONTENT, TEXT, RECT, ELLIPSE, LINE, ARROW, INK)
@@ -31,6 +31,7 @@ TURN = 26                                                   # px – odległoś�
 FRAME = "#3B73B9"                                           # kartka jest biała w obu motywach
 SNAP = 6                                                    # px
 MAX_TEXT = 20000
+CARET = (2.0, 4.0)                                          # px – grubość kursora pisania: przy małym i przy dużym piśmie
 MAX_LINE = 2000                                             # znaków w wierszu strony
 MANY = 24                                                   # więcej naraz wyjętych z treści – jeden wspólny obiekt
 PASTE_STEP = 12.0                                           # pt
@@ -43,19 +44,57 @@ def plain(text: str) -> str:
     return "".join(c for c in text if c == "\n" or c >= " ")[:MAX_TEXT]
 
 
+def evened(text: str, colors: "list[str]") -> "tuple[str, list[str]]":
+    """Cały wpis w jednym własnym kolorze to kolor całego obiektu: (ten kolor, kolory znaków)."""
+    found = {c for ch, c in zip(text, colors) if ch.strip()}
+    one = found.pop() if len(found) == 1 else ""
+    return (one, []) if one else ("", colors)
+
+
+def caret_width(height: float) -> float:
+    return min(CARET[1], max(CARET[0], height / 20))
+
+
+def opposite(c: QColor) -> QColor:
+    """Kolor odwrotny; dla średnich szarości, które są do swojego odwrotnego podobne – czarny albo biały."""
+    out = QColor(255 - c.red(), 255 - c.green(), 255 - c.blue())
+    if abs(qGray(out.rgb()) - qGray(c.rgb())) >= 90:
+        return out
+    return QColor("#000000" if qGray(c.rgb()) >= 128 else "#FFFFFF")
+
+
 def in_line(text: str) -> str:
     """Wpis jednego wiersza: każdy odstęp to spacja, znaki bez szerokości znikają."""
     return "".join(" " if c.isspace() and c != "\xa0" else c for c in text if c not in "\u200b\ufeff")
 
 
-def utf16(text: str) -> int:
-    """Długość w jednostkach, w których liczy Qt."""
-    return len(text.encode("utf-16-le", "surrogatepass")) // 2
-
-
 def written(d: QTextDocument) -> str:
     """Wpisany tekst; toPlainText() zamieniłoby twarde spacje na zwykłe."""
     return d.toRawText().replace("\u2029", "\n").replace("\u2028", "\n").replace("\ufdd0", "").replace("\ufdd1", "")
+
+
+def fragments(d: QTextDocument):
+    """Kolejne kawałki o jednym wyglądzie: (miejsce, tekst, wygląd)."""
+    block = d.begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            x = it.fragment()
+            yield x.position(), x.text(), x.charFormat()
+            it += 1
+        block = block.next()
+
+
+def tints(d: QTextDocument) -> "list[str]":
+    """Własny kolor każdego znaku z written() ("" – taki jak całości)."""
+    out: "list[str]" = []
+    at = 0                                                  # w jednostkach Qt
+    for pos, text, ch in fragments(d):
+        if pos > at:                                        # końce akapitów
+            out += [out[-1] if out else ""] * (pos - at)
+        at = pos + typeset.utf16(text)
+        out += [ch.property(typeset.INK) or ""] * sum(c not in "\ufdd0\ufdd1" for c in text)
+    return out + [""] * (len(written(d)) - len(out))
 
 
 class _TextItem(QGraphicsTextItem):
@@ -88,6 +127,15 @@ class _TextItem(QGraphicsTextItem):
             e.accept()
             return
         super().keyPressEvent(e)
+
+    def paint(self, p, option, widget=None) -> None:
+        option.state &= ~QStyle.State_HasFocus              # czarna ramka Qt zasłaniałaby kursor na końcach wpisu
+        super().paint(p, option, widget)
+
+    def sceneEvent(self, e) -> bool:
+        out = super().sceneEvent(e)
+        self.view.caret_moved()
+        return out
 
     def insert(self, text: str) -> None:
         text = plain(text)
@@ -143,6 +191,13 @@ class EditView(PageView):
         self._item: "_TextItem | None" = None
         self._new_text = False
         self.look: "Obj | None" = None                      # poprawiany wiersz strony: wygląd pola, w którym się pisze
+        self._caret, self._caret_on, self._caret_color = None, False, QColor("#000000")
+        self._panel_color = ""
+        self._caret_timer = QTimer(self)                    # mruganie
+        self._caret_timer.timeout.connect(self._blink)
+        self._caret_probe = QTimer(self)                    # kolor tła pod kursorem: dopiero po całym zdarzeniu
+        self._caret_probe.setSingleShot(True)
+        self._caret_probe.timeout.connect(self._sample_caret)
         self._stretch = 1.0                                 # jego szerokość względem czcionki z tego komputera
         self._cover: "QGraphicsPolygonItem | None" = None   # zasłania poprawiany wiersz
         self._panning: "QPointF | None" = None
@@ -320,13 +375,12 @@ class EditView(PageView):
         if self._editing is not None:
             o = fn(self._editing)
             if self.look is not None:                       # rozmiar to skala pola
-                recolor, self._editing = o.fill != self._editing.fill, o
-                if recolor:
-                    self._color_line(o.fill)
+                self._editing = o
                 self._place_text()
                 self.viewport().update()
             else:
-                self._editing = replace(o, text=written(self._item.document()))
+                text, colors = self._wording()
+                self._editing = replace(o, text=text, inks=inks((1, c) for c in colors))
                 typeset.setup(self._item.document(), self._editing)
                 self._restyle()
             self.selectionChanged.emit()
@@ -624,13 +678,15 @@ class EditView(PageView):
         d.blockSignals(True)
         d.setUndoRedoEnabled(False)
         c, at = QTextCursor(d), 0
-        for count, font, scale, color in self.content.looks(o, text):
+        for count, font, scale, color, own in self.content.looks(o, text):
             family, bold, italic = fallback.similar(font)
             ch = QTextCharFormat()
             ch.setFont(typeset.qfont(replace(self.look, font=family, bold=bold, italic=italic, size=max(0.5, self.look.size * scale))))
             ch.setForeground(QColor(color if color not in ("", UNKNOWN) else "#000000"))
-            c.setPosition(utf16(text[:at]))
-            c.setPosition(utf16(text[:at + count]), QTextCursor.KeepAnchor)
+            if own:
+                ch.setProperty(typeset.INK, own)
+            c.setPosition(typeset.utf16(text[:at]))
+            c.setPosition(typeset.utf16(text[:at + count]), QTextCursor.KeepAnchor)
             c.setCharFormat(ch)
             at += count
         typeset.fit(d, self.look)
@@ -640,15 +696,55 @@ class EditView(PageView):
         self._stretch = min(4.0, max(0.25, o.w / wide)) if wide > 0 else 1.0
         self._place_text()
 
-    def _color_line(self, color: str) -> None:
-        ch = QTextCharFormat()
-        ch.setForeground(QColor(color))
-        c = QTextCursor(self._item.document())
-        c.select(QTextCursor.Document)
-        c.mergeCharFormat(ch)
-        c = self._item.textCursor()
-        c.mergeCharFormat(ch)
-        self._item.setTextCursor(c)
+    def color_text(self, color: str) -> None:
+        """W trakcie pisania: kolor zaznaczonego fragmentu, a bez zaznaczenia – tego, co będzie dalej pisane."""
+        if self.look is None and not written(self._item.document()):
+            self._editing = replace(self._editing, color=color)
+            self._restyle()
+        else:
+            ch = QTextCharFormat()
+            ch.setForeground(QColor(color))
+            ch.setProperty(typeset.INK, color)
+            c = self._item.textCursor()
+            c.mergeCharFormat(ch)
+            self._item.setTextCursor(c)
+        self._caret_probe.start()
+        self.selectionChanged.emit()
+        self.viewport().update()
+
+    def typing_color(self) -> str:
+        """Kolor zaznaczonego fragmentu albo tego, co będzie dalej pisane."""
+        o, c = self._editing, self._item.textCursor()
+        base = o.fill if self.look is not None else o.color
+
+        def color(ch: QTextCharFormat) -> str:
+            ink = ch.property(typeset.INK)
+            return ink or (base if base not in ("", UNKNOWN) else ch.foreground().color().name())
+        if not c.hasSelection():
+            return color(c.charFormat())
+        a, b = c.selectionStart(), c.selectionEnd()
+        found = {color(ch) for pos, text, ch in fragments(self._item.document()) if pos < b and pos + typeset.utf16(text) > a}
+        return found.pop() if len(found) == 1 else UNKNOWN
+
+    def displayed(self, o: Obj) -> Obj:
+        """Obiekt z kolorem, który pokazuje panel."""
+        line = o.kind == PART and o.part.kind == D.TEXT
+        if self._editing is not None and o.id == self._editing.id:
+            color = self.typing_color()
+        elif line and o.part.inks or o.kind == TEXT and o.inks:
+            color = UNKNOWN
+        else:
+            return o
+        return replace(o, fill=color) if line else replace(o, color=color)
+
+    def _wording(self) -> "tuple[str, list[str]]":
+        """Wpis z pola i własny kolor każdego znaku."""
+        d = self._item.document()
+        text, colors = written(d), tints(d)
+        if self.look is not None:
+            kept = [(x, c) for ch, c in zip(text, colors) for x in in_line(ch)]
+            text, colors = "".join(x for x, _ in kept), [c for _, c in kept]
+        return text, colors
 
     def _hide_line(self, o: Obj) -> None:
         """Poprawiany wiersz znika pod płatem w kolorze tła."""
@@ -682,6 +778,7 @@ class EditView(PageView):
         typeset.setup(d, look)
         d.setPlainText(look.text)
         self._restyle()
+        d.documentLayout().setProperty("cursorWidth", 0)    # kursor rysuje płótno (_paint_caret)
         d.contentsChanged.connect(self._text_changed)
         item.left.connect(self.finish_text)
         self.scene_.addItem(item)
@@ -689,18 +786,106 @@ class EditView(PageView):
         self.select((o.id,))
         self.setFocus()
         item.setFocus(Qt.MouseFocusReason)
+        self._caret, self._panel_color = None, ""
+        self.caret_moved()
+        self._update_cursor(self._mouse())
         self.viewport().update()
+
+    def _caret_line(self) -> "tuple[QPointF, QPointF] | None":
+        """Kursor pisania w punktach okna płótna (góra, dół)."""
+        d, c = self._item.document(), self._item.textCursor()
+        block = c.block()
+        d.documentLayout().documentSize()                   # wymusza układ
+        lay = block.layout()
+        at = c.positionInBlock()
+        line = lay.lineForTextPosition(at)
+        if not line.isValid():
+            return None
+        x = line.cursorToX(at)
+        x, y = (x[0] if isinstance(x, tuple) else x) + lay.position().x(), line.y() + lay.position().y()
+        up = line.ascent() + line.descent()
+        t = self._item.sceneTransform() * self.viewportTransform()
+        a, b = t.map(QPointF(x, y)), t.map(QPointF(x, y + up))
+        long = math.hypot(b.x() - a.x(), b.y() - a.y()) or 1.0
+        aside = QPointF(b.y() - a.y(), a.x() - b.x()) / long * caret_width(long) / 2     # za literą, a nie na niej
+        return a + aside, b + aside
+
+    def caret_moved(self) -> None:
+        if self._item is None:
+            return
+        c = self._item.textCursor()
+        if self._caret != (c.anchor(), c.position()):
+            self._caret = c.anchor(), c.position()
+            self._caret_probe.start()
+
+    def _sample_caret(self) -> None:
+        """Po każdym ruchu kursor od razu widać, w kolorze odwrotnym do tego, co pod nim."""
+        line = self._caret_line() if self._item is not None and (self.look is None or self.content is not None) else None
+        if line is None:
+            return
+        self._caret_on = False
+        back = self._under(*line)
+        if back is not None:
+            self._caret_color = opposite(back)
+        self._caret_on = True
+        flash = QApplication.cursorFlashTime()
+        if flash > 0:
+            self._caret_timer.start(flash // 2)
+        if self.typing_color() != self._panel_color:        # panel pokazuje kolor tego miejsca
+            self._panel_color = self.typing_color()
+            self.selectionChanged.emit()
+        self.viewport().update()
+
+    def _under(self, a: QPointF, b: QPointF) -> "QColor | None":
+        """Kolor, którego jest najwięcej wokół kursora pisania (od a do b)."""
+        dx, dy = b.x() - a.x(), b.y() - a.y()
+        side = max(4.0, 0.4 * math.hypot(dx, dy))           # na boki: liter jest zawsze mniej niż tła
+        area = QPolygonF([a, b]).boundingRect().adjusted(-side - 1, -side - 1, side + 1, side + 1).toAlignedRect() & self.viewport().rect()
+        if area.isEmpty():
+            return None
+        img = self.viewport().grab(area).toImage()
+        k, long = img.devicePixelRatio(), math.hypot(dx, dy) or 1.0
+        counts: "dict[tuple, list[QColor]]" = {}
+        for i in range(1, 24):
+            for j in range(-8, 9):
+                x = a.x() + dx * i / 24 - dy / long * side * j / 8 - area.x()
+                y = a.y() + dy * i / 24 + dx / long * side * j / 8 - area.y()
+                if x >= 0 and y >= 0 and img.valid(int(x * k), int(y * k)):
+                    c = img.pixelColor(int(x * k), int(y * k))
+                    counts.setdefault((c.red() >> 4, c.green() >> 4, c.blue() >> 4), []).append(c)
+        most = max(counts.values(), key=len, default=[])
+        return most[len(most) // 2] if most else None
+
+    def _blink(self) -> None:
+        line = self._caret_line() if self._item is not None else None
+        if line is None:
+            self._caret_timer.stop()
+            return
+        self._caret_on = not self._caret_on
+        self.viewport().update(QRectF(*line).normalized().adjusted(-3, -3, 3, 3).toAlignedRect())
+
+    def _paint_caret(self, p: QPainter) -> None:
+        line = self._caret_line() if self._item is not None and self._caret_on and self._item.hasFocus() else None
+        if line is None:
+            return
+        p.save()
+        p.resetTransform()
+        a, b = line
+        p.setRenderHint(QPainter.Antialiasing, abs(a.x() - b.x()) > 0.5 and abs(a.y() - b.y()) > 0.5)      # tylko ukośny
+        p.setPen(QPen(self._caret_color, caret_width(math.hypot(a.x() - b.x(), a.y() - b.y())), Qt.SolidLine, Qt.FlatCap))
+        p.drawLine(a, b)
+        p.restore()
 
     def _restyle(self) -> None:
         d, look = self._item.document(), self.look or self._editing
         d.blockSignals(True)
         d.setUndoRedoEnabled(False)                         # cofanie w polu dotyczy samego tekstu
+        own = self._item.textCursor().charFormat().property(typeset.INK) or ""       # także wybrany, ale jeszcze niczym nienapisany
         typeset.style(d, look)
         c = self._item.textCursor()
-        ch = c.charFormat()
-        ch.setFont(typeset.qfont(look))
-        ch.setForeground(QColor(look.color))
-        c.setCharFormat(ch)
+        if not c.hasSelection():
+            c.setCharFormat(typeset.charformat(look, own))
+            self._item.setTextCursor(c)
         d.setUndoRedoEnabled(True)
         d.blockSignals(False)
         self._text_changed()
@@ -708,19 +893,21 @@ class EditView(PageView):
     def _text_changed(self) -> None:
         if self._item is None:
             return
-        d, text, before = self._item.document(), written(self._item.document()), self._editing
+        d, before = self._item.document(), self._editing
+        text, colors = self._wording()
+        own = inks((1, c) for c in colors)
         if self.look is not None:
-            text = in_line(text)
-            self._editing = self.content.retyped(self._editing, text)
+            self._editing = self.content.retyped(self._editing, text, own)
             self.look = replace(self.look, text=text)
         else:
-            self._editing = typeset.measured(replace(self._editing, text=text))
+            self._editing = typeset.measured(replace(self._editing, text=text, inks=own))
         d.blockSignals(True)
         typeset.fit(d, self.look or self._editing)
         d.blockSignals(False)
         self._place_text()
-        if self.look is not None and before.part.text != self._editing.part.text:
+        if self.look is not None and before.part != self._editing.part:
             self.selectionChanged.emit()                    # panel mówi, czym zapisze nowe znaki
+        self._caret_probe.start()
         self.viewport().update()
 
     def _place_text(self) -> None:
@@ -741,10 +928,13 @@ class EditView(PageView):
         cover, self._cover = self._cover, None
         if cover is not None:
             self.scene_.removeItem(cover)
+        self._caret_timer.stop()
+        self._caret_probe.stop()
         if item is not None:
             item.left.disconnect()
             item.document().contentsChanged.disconnect(self._text_changed)
             self.scene_.removeItem(item)
+        self._update_cursor(self._mouse())
 
     def finish_text(self) -> None:
         if self._item is None:
@@ -752,7 +942,9 @@ class EditView(PageView):
         if self.look is not None:
             self._finish_line()
             return
-        o = typeset.measured(replace(self._editing, text=written(self._item.document())))
+        text, colors = self._wording()
+        one, colors = evened(text, colors)
+        o = typeset.measured(replace(self._editing, text=text, inks=inks((1, c) for c in colors), color=one or self._editing.color))
         old = next((x for x in self.objs if x.id == o.id), None)
         self._drop_text()
         if not o.text.strip():
@@ -767,14 +959,15 @@ class EditView(PageView):
         self.viewport().update()
 
     def _finish_line(self) -> None:
-        o, text = self._editing, in_line(written(self._item.document()))
+        o, (text, colors) = self._editing, self._wording()
         self._drop_text()
         left = self.content.writable(o, text)
+        one, colors = evened(left, [c for ch, c in zip(text, colors) if ch in left])
         if not text.strip():
             self.selection = ()
             o = self._without(o)
         elif left.strip():
-            o = self.content.retyped(o, left)
+            o = self.content.retyped(replace(o, fill=one or o.fill), left, inks((1, c) for c in colors))
         else:                                               # niczego z tego nie da się zapisać: zostaje dawny wpis
             o = self.content.retyped(o, self.content.text(self.part(o.id)))
         if o != self.part(o.id):
@@ -818,6 +1011,7 @@ class EditView(PageView):
         p.setRenderHint(QPainter.Antialiasing)
         self._draw_selection(p)
         p.restore()
+        self._paint_caret(p)
 
     def _draw_content(self, p: QPainter) -> None:
         """Obiekty treści, których strona jeszcze nie pokazuje tam, gdzie mają być."""
@@ -1042,8 +1236,7 @@ class EditView(PageView):
             e.accept()
             return
         if self.editing:
-            inside = self._item.contains(self._item.mapFromScene(self.mapToScene(pos.toPoint())))
-            if inside:
+            if self._over_text(pos):
                 super().mousePressEvent(e)
                 return
             self.finish_text()
@@ -1117,6 +1310,7 @@ class EditView(PageView):
             return
         if self.editing and self._drag is None:
             super().mouseMoveEvent(e)
+            self._update_cursor(pos)
             return
         d = self._drag
         if d is None:
@@ -1173,6 +1367,7 @@ class EditView(PageView):
             return
         if self.editing and self._drag is None:
             super().mouseReleaseEvent(e)
+            self._update_cursor(e.position())
             return
         if self._drag is None or e.button() != Qt.LeftButton:
             return
@@ -1240,12 +1435,21 @@ class EditView(PageView):
         self.put({o.id: self.content.reshaped(o, shape)})
         self.selectionChanged.emit()
 
+    def _mouse(self) -> "QPointF | None":
+        p = self.viewport().mapFromGlobal(QCursor.pos())
+        return QPointF(p) if self.viewport().rect().contains(p) else None
+
+    def _over_text(self, pos) -> bool:
+        """Czy mysz jest nad poprawianym tekstem albo właśnie go zaznacza."""
+        return self.scene_.mouseGrabberItem() is self._item or \
+            self._item.contains(self._item.mapFromScene(self.mapToScene(pos.toPoint())))
+
     def _update_cursor(self, pos=None) -> None:
-        if self.editing:
-            self.viewport().unsetCursor()
-            return
         shape = Qt.ArrowCursor
-        if self._space or self.locked:
+        if self.editing:
+            if pos is not None and self._over_text(pos):
+                shape = Qt.IBeamCursor
+        elif self._space or self.locked:
             shape = Qt.OpenHandCursor
         elif self.tool == TEXT:
             shape = Qt.IBeamCursor
@@ -1534,5 +1738,6 @@ def _snapped(x0: float, y0: float, x1: float, y1: float) -> "tuple[float, float]
 
 
 def _elsewhere(o: Obj, old: Obj) -> bool:
-    """Czy obiekt treści wygląda inaczej tak, że strona musi go dopiero narysować: inne miejsce, kształt albo wpis."""
-    return part_matrix(o) != part_matrix(old) or o.part.nodes != old.part.nodes or o.part.text != old.part.text
+    """Czy obiekt treści wygląda inaczej tak, że strona musi go dopiero narysować: inne miejsce, kształt, wpis albo jego kolory."""
+    return part_matrix(o) != part_matrix(old) or \
+        any(getattr(o.part, k) != getattr(old.part, k) for k in ("nodes", "text", "inks"))

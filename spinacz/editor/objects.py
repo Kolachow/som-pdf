@@ -37,6 +37,7 @@ class Part(NamedTuple):
     image: str = ""                                         # zasób, który go zastępuje
     nodes: tuple = ()                                       # nowa ścieżka: ((operator, liczby), …) w układzie obiektu
     text: "str | None" = None                               # nowy wpis wiersza
+    inks: tuple = ()                                        # kolory kawałków wpisu: ((ile znaków, kolor albo "" – jak cały), …)
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class Obj:
     spacing: float = 1.0                # odstęp wierszy względem zwykłego
     wrap: bool = False                  # szerokość stała (tekst się zawija) albo według treści
     color: str = "#000000"
+    inks: "tuple[tuple[int, str], ...]" = ()                # kawałki w innym kolorze: (ile znaków, kolor albo "" – jak cały)
     # figury
     stroke: str = "#1F4E9E"             # "" = bez linii
     width: float = 1.5
@@ -128,6 +130,29 @@ class Obj:
 
 def new_id() -> int:
     return next(_ids)
+
+
+def inks(parts) -> "tuple[tuple[int, str], ...]":
+    """Kolory kolejnych kawałków – bez pustych, z równymi sąsiadami razem; () – cały w jednym kolorze."""
+    out: "list[tuple[int, str]]" = []
+    for n, c in parts:
+        if n <= 0:
+            continue
+        if out and out[-1][1] == c:
+            n += out.pop()[0]
+        out.append((n, c))
+    if out and not out[-1][1]:
+        out.pop()
+    return tuple(out)
+
+
+def ink_of(colors, i: int) -> str:
+    """Kolor znaku numer i ("" – taki jak całości)."""
+    for n, c in colors:
+        if i < n:
+            return c
+        i -= n
+    return ""
 
 
 def rotation(angle: float) -> Matrix:
@@ -217,6 +242,9 @@ def from_json(data: str, matrix: Matrix) -> "Obj | None":
         for name, v in src.items():
             f = _FIELDS.get(name)
             if f is None:
+                continue
+            if name == "inks":
+                kw[name] = inks((int(n), _color(str(c))) for n, c in v)
                 continue
             sample = f.default if isinstance(f.default, (bool, str, float, tuple)) else 0.0 if name in "xywh" else ""
             if isinstance(sample, bool):
