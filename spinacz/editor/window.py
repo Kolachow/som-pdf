@@ -120,6 +120,7 @@ class EditorDialog(QDialog):
         self.props.changed.connect(self._props_changed)
         self.props.chosen.connect(self.view.resume_text, Qt.QueuedConnection)
         self.props.command.connect(self._command)
+        self.props.wrapped.connect(self.view.set_wrap)
         self.props.unlock.connect(self._unlock)
         self.layer.text = self._page_text
         self.layer.changed.connect(self._notes_changed)
@@ -463,7 +464,7 @@ class EditorDialog(QDialog):
                 lost += typed.lost
         return LineInfo(names.pop() if len(names) == 1 else "…", 0.0 if 0.0 in sizes else sizes.pop() if len(sizes) == 1 else c.font_size(sel[0]),
                         len(sel) == 1 and (self.view.editing or c.typable(sel[0])),
-                        tuple((name, "".join(chars)) for name, chars in foreign.items()), "".join(dict.fromkeys(lost)))
+                        tuple((name, "".join(chars)) for name, chars in foreign.items()), "".join(dict.fromkeys(lost)), self.view.wrapping())
 
     def _unwritable(self, lost: str) -> None:
         text = tr("Znaki, których nie da się zapisać: {chars}", chars=" ".join(lost)) if lost else \

@@ -38,6 +38,9 @@ class Part(NamedTuple):
     nodes: tuple = ()                                       # nowa ścieżka: ((operator, liczby), …) w układzie obiektu
     text: "str | None" = None                               # nowy wpis wiersza
     inks: tuple = ()                                        # kolory kawałków wpisu: ((ile znaków, kolor albo "" – jak cały), …)
+    para: "tuple[int, ...]" = ()                            # akapit: pierwsze napisy jego wierszy (node to pierwszy z nich)
+    into: "int | None" = None                               # wiersz jest częścią akapitu, który zaczyna ten napis
+    wide: float = 0.0                                       # nowa szerokość akapitu (strona PDF); 0 – taka, jaka była
 
 
 @dataclass(frozen=True)

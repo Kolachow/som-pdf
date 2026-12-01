@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QMenu, QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
                                QWidgetAction)
 
@@ -198,6 +198,7 @@ class LineInfo(NamedTuple):
     typable: bool                                           # czy da się poprawić wpis
     foreign: "tuple[tuple[str, str], ...]" = ()             # (czcionka zastępcza, znaki)
     lost: str = ""
+    wrap: "tuple[bool, bool] | None" = None                 # czy poprawia się cały akapit i czy można to zmienić; None – nie ma wyboru
 
 
 class Props(QFrame):
@@ -205,6 +206,7 @@ class Props(QFrame):
     command = Signal(str)                                   # front back duplicate delete edit replace crop nodes open restore
     unlock = Signal()                                       # podać hasło właściciela
     chosen = Signal()                                       # skończony wybór wartości – można pisać dalej
+    wrapped = Signal(bool)                                  # poprawiać cały akapit czy sam wiersz
 
     def __init__(self, theme: Theme, parent=None) -> None:
         super().__init__(parent)
@@ -346,6 +348,11 @@ class Props(QFrame):
     def _build_line(self) -> None:
         """Wiersz tekstu strony."""
         self.line_box, v = self._group()
+        self.line_wrap = QCheckBox(tr("Zmieniaj cały akapit"))
+        self.line_wrap.setToolTip(tr("Tekst zawija się i przechodzi do następnych wierszy akapitu"))
+        self.line_wrap.setCursor(Qt.PointingHandCursor)
+        self.line_wrap.clicked.connect(lambda on: self.wrapped.emit(on))
+        v.addWidget(self.line_wrap)
         v.addWidget(label(tr("Czcionka")))
         self.line_font = QLabel()
         self.line_font.setWordWrap(True)
@@ -550,6 +557,10 @@ class Props(QFrame):
         self.line_box.setVisible(line is not None)
         if line is None:
             return
+        self.line_wrap.setVisible(line.wrap is not None)
+        if line.wrap is not None:
+            self.line_wrap.setChecked(line.wrap[0])
+            self.line_wrap.setEnabled(line.wrap[1])
         self.line_font.setText(line.font or "–")
         notes = [tr("Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.", chars=" ".join(chars), font=name)
                  for name, chars in line.foreign]

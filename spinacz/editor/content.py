@@ -11,11 +11,11 @@ from pymupdf import mupdf
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QImage, QPainterPath, QPainterPathStroker, QTransform
 
-from ..edit import colors, dom as D, textline
+from ..edit import colors, dom as D, paragraph, textline
 from ..edit.delta import Delta
 from ..edit.dom import Box, Matrix, Node, PageDom, apply, inverse, mul
 from ..edit.isolate import Scratch
-from ..edit.patch import PatchSet, paints, parse_path
+from ..edit.patch import PatchSet, Seg, paints, parse_path
 from ..edit.resources import get, lookup
 from ..pdfcore import FITZ_LOCK
 from . import fallback
@@ -73,14 +73,17 @@ class Content:
                 self.lines[first] = line
                 self.line_of.update(dict.fromkeys(line.ids, first))
         self._typist: "textline.Typist | None" = None
-        self._typed: "dict[tuple[int, str], textline.Typed]" = {}
+        self._typed: "dict[tuple, textline.Typed | paragraph.Composed]" = {}
+        self._flows: "paragraph.Flows | None" = None
+        self._alone: "dict[int, paragraph.Flow | None]" = {}
+        self._paragraphs: "dict[tuple[int, bool], Obj | None]" = {}
 
     def close(self) -> None:
         with FITZ_LOCK:
             scratch, self._scratch = self._scratch, None
             if scratch is not None:
                 scratch.close()
-            self._typist = None
+            self._typist = self._flows = None
         self._sprites.clear()
 
     # ------------------------------------------------------------- spis
@@ -115,6 +118,12 @@ class Content:
         """Obiekty strony, z których składa się obiekt edytora."""
         line = self.lines.get(i)
         return [i] if line is None else line.ids
+
+    def nodes_of(self, o: Obj) -> "list[int]":
+        """Obiekty strony, które zmienia ten obiekt edytora."""
+        if o.part.para:
+            return [k for i in o.part.para for k in self.lines[i].ids]
+        return self.members(o.part.node)
 
     def box(self, i: int) -> "tuple[float, float, float, float]":
         """Ramka obiektu na ekranie, przycięta do strony z zapasem."""
@@ -247,8 +256,12 @@ class Content:
 
     def _line_frame(self, line: textline.Line) -> "tuple[float, float, float, float, float]":
         """Ramka wiersza wzdłuż jego linii pisma."""
+        return self._along_frame(line, line.a0, line.a1, line.hi, line.lo)
+
+    def _along_frame(self, line: textline.Line, a0: float, a1: float, hi: float, lo: float) -> "tuple[float, float, float, float, float]":
+        """Ramka w kierunku pisma; hi i lo – od linii pisma tego wiersza."""
         m = self.to_screen
-        (ax, ay), (bx, by), (cx, cy) = (apply(m, *line.at(a, b)) for a, b in ((line.a0, line.hi), (line.a1, line.hi), (line.a0, line.lo)))
+        (ax, ay), (bx, by), (cx, cy) = (apply(m, *line.at(a, b)) for a, b in ((a0, hi), (a1, hi), (a0, lo)))
         w, h = max(math.hypot(bx - ax, by - ay), MIN_FRAME), max(math.hypot(cx - ax, cy - ay), MIN_FRAME)
         angle = round(math.degrees(math.atan2(by - ay, bx - ax)), 4)
         mx, my = (bx + cx) / 2, (by + cy) / 2
@@ -331,7 +344,7 @@ class Content:
                 return left * fw - margin <= lx <= right * fw + margin and top * fh - margin <= ly <= bottom * fh + margin
             if o.part.nodes:
                 x0, y0, x1, y1 = fx, fy, fx + fw, fy + fh
-            elif o.part.text is not None:                   # ramka po zmianie wpisu
+            elif o.part.text is not None or o.part.para:    # ramka po zmianie wpisu
                 x0, y0, x1, y1 = replace(o, x=fx, y=fy, w=fw, h=fh, angle=angle).bounds()
         if not (x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin):
             return False
@@ -450,25 +463,147 @@ class Content:
             self._typist = textline.Typist(self.doc, self.dom)
         return self._typist
 
+    def _wording(self, o: Obj) -> textline.Wording:
+        flow = self.flow(o)
+        return flow.wording if flow is not None else self.typist().wording(self.lines[o.part.node])
+
     def text(self, o: Obj) -> str:
-        """Wpis wiersza."""
+        """Wpis wiersza albo akapitu."""
         if o.part.text is not None:
             return o.part.text
         with FITZ_LOCK:
-            return self.typist().wording(self.lines[o.part.node]).string
+            return self._wording(o).string
 
     def typable(self, o: Obj) -> bool:
         if o.part.kind != D.TEXT:
             return False
+        if o.part.para:
+            return True
         with FITZ_LOCK:
-            return self.typist().typable(self.lines[o.part.node])
+            return self.typist().typable(self.lines[o.part.node]) or self.paragraph(o) is not None
 
-    def typed(self, o: Obj, text: str) -> textline.Typed:
-        """Jak zapisać wiersz z tym wpisem: czym i czego się nie da."""
-        key = o.part.node, text, o.part.inks
+    # ---- akapity ------------------------------------------------------------------------------
+    def flow(self, o: Obj) -> "paragraph.Flow | None":
+        """Akapit, którym jest ten obiekt."""
+        return self._flow_of(o.part.node, len(o.part.para) == 1) if o.part.para else None
+
+    def _flow_of(self, i: int, alone: bool) -> "paragraph.Flow | None":
+        with FITZ_LOCK:
+            if self._flows is None:
+                self._flows = paragraph.Flows(self.typist(), list(self.lines.values()))
+            line = self.lines[i]
+            if not alone:
+                return None if line.free else self._flows.of(line)
+            if i not in self._alone:
+                self._alone[i] = None if line.free or not self.typist().flowing(line) else self._flows.alone(line)
+            return self._alone[i]
+
+    def paragraph(self, o: Obj, alone: bool = False) -> "Obj | None":
+        """Akapit, w którym jest ten wiersz (alone – sam wiersz, jeżeli jest w nim pismo od prawej); None – poprawia się go zwyczajnie."""
+        if o.part.para:
+            return o
+        key = o.part.node, alone
+        if key not in self._paragraphs:
+            self._paragraphs[key] = self._paragraph(o.part.node, alone)
+        return self._paragraphs[key]
+
+    def _paragraph(self, i: int, alone: bool) -> "Obj | None":
+        flow = self._flow_of(i, alone)
+        if flow is None:
+            return None if alone else self.paragraph(self.obj(i), True)
+        firsts = [min(x.ids) for x in flow.lines]
+        if any(self.obj(k) is None for k in firsts):
+            return None
+        used = {self.color(*self._ink(self.dom.nodes[k])) for k in flow.ids}
+        fill = used.pop() if len(used) == 1 else UNKNOWN
+        x, y, w, h, angle = full = self._flow_frame(flow, [paragraph.Placed(0, 0, s.a0, s.a1 - s.a0, s.b) for s in flow.lines])
+        base = self.obj(firsts[0])
+        part = base.part._replace(full=full, was=(fill, *base.part.was[1:]), para=tuple(firsts))
+        return replace(base, x=x, y=y, w=w, h=h, angle=angle, fill=fill, part=part)
+
+    def _flow_frame(self, flow: paragraph.Flow, placed) -> "tuple[float, float, float, float, float]":
+        line, last = flow.lines[0], flow.lines[-1]
+        a0, a1 = min(p.a for p in placed), max(p.a + p.width for p in placed)
+        if not flow.single:
+            left, right = flow.sides
+            a0, a1 = min(a0, left), max(a1, right)
+        return self._along_frame(line, a0, a1, line.hi, placed[-1].b + last.lo - line.b)
+
+    def as_paragraph(self, o: Obj) -> "Obj | None":
+        """Akapit, w którym jest ten wiersz, razem ze zmianami samego wiersza; None – poprawia się go zwyczajnie."""
+        base = self.paragraph(o)
+        line = self.obj(o.part.node)
+        if base is None or base is o or o == line:
+            return base
+        if len(base.part.para) > 1 or o.part.text is not None or o.part.inks:
+            base = self.paragraph(o, True)
+            if base is None or o.part.text is not None or o.part.inks:
+                return None
+        s, (cx, cy) = part_scale(o), apply(part_matrix(o), *base.center)
+        return replace(base, x=cx - base.w * s / 2, y=cy - base.h * s / 2, w=base.w * s, h=base.h * s, angle=base.angle + o.angle - line.angle,
+                       opacity=o.opacity, fill=o.fill if o.fill != line.fill else base.fill)
+
+    def settled(self, objs) -> "list[Obj]":
+        """Obiekty po zmianie: wiersze akapitów są częścią swoich akapitów i niczym więcej."""
+        mine = {k: o.part.node for o in objs if o.kind == PART for k in o.part.para[1:]}
+        out = []
+        for o in objs:
+            if o.kind == PART and o.part.node in mine:
+                continue
+            if o.kind != PART or o.part.into is None:
+                out.append(o)
+        lines = []
+        for k, i in mine.items():
+            o = self.obj(k)
+            lines.append(replace(o, part=o.part._replace(removed=True, into=i)))
+        return [*lines, *out]
+
+    def placed(self, o: Obj, text: str) -> "list[tuple[int, int, float, float, float, bool]]":
+        """Wiersze akapitu z tym wpisem: (od, do – znaki, lewy koniec, szerokość, linia pisma, czy wyjustowany) w układzie jego ramki
+        przed zmianą rozmiaru."""
+        flow = self._wide(o)
+        got = self.typed(o, text)
+        k = math.hypot(*self.to_screen[:2])
+        a0 = min([p.a for p in got.lines] + ([] if flow.single else [flow.sides[0]]))
+        top = flow.lines[0].b + flow.lines[0].hi
+        return [(p.start, p.end, (p.a - a0) * k, p.width * k, abs(top - p.b) * k, p.even) for p in got.lines]
+
+    def _wide(self, o: Obj) -> paragraph.Flow:
+        return paragraph.widened(self.flow(o), o.part.wide)
+
+    def reflowed(self, o: Obj, text: str, inks=(), wide: "float | None" = None) -> Obj:
+        """Akapit z nowym wpisem, kolorami kawałków albo szerokością; jego początek zostaje na miejscu."""
+        base = self.paragraph(self.obj(o.part.node), len(o.part.para) == 1)
+        flow = self.flow(o)
+        wide = o.part.wide if wide is None else wide
+        if flow.single or abs(wide - (flow.end - flow.start)) < 1e-6:
+            wide = 0.0
+        part = o.part._replace(text=None if text == flow.wording.string else text, inks=tuple(inks), wide=wide)
+        full = base.part.full
+        if part.text is not None or part.inks or wide:
+            o2 = replace(o, part=part)
+            full = self._flow_frame(self._wide(o2), self.typed(o2, text).lines)
+        part = part._replace(full=full)
+        _, _, w, h, _ = o.part.full
+        new = replace(o, w=o.w * full[2] / w, h=o.h * full[3] / h, part=part)
+        corner = (1.0, 0.0) if flow.rtl else (0.0, 0.0)
+        if new.w != o.w or new.h != o.h:
+            new = anchored(o, new, corner, corner)
+        if part == base.part and all(abs(getattr(new, k) - getattr(base, k)) < 1e-6 for k in "xywh"):
+            new = replace(new, x=base.x, y=base.y, w=base.w, h=base.h)
+        return new
+
+    def typed(self, o: Obj, text: str) -> "textline.Typed | paragraph.Composed":
+        """Jak zapisać wiersz albo akapit z tym wpisem: czym i czego się nie da."""
+        key = o.part.node, text, o.part.inks, o.part.para, o.part.wide
         if key not in self._typed:
             with FITZ_LOCK:
-                self._typed[key] = self.typist().retype(self.lines[o.part.node], text, fallback.write, o.part.inks)
+                flow = self.flow(o)
+                if flow is not None:
+                    got = paragraph.compose(self.typist(), flow, text, fallback.write, o.part.inks, o.part.wide)
+                else:
+                    got = self.typist().retype(self.lines[o.part.node], text, fallback.write, o.part.inks)
+            self._typed[key] = got
             while len(self._typed) > 500:
                 del self._typed[next(iter(self._typed))]
         return self._typed[key]
@@ -477,26 +612,26 @@ class Content:
         """Wpis bez znaków, których nie da się zapisać."""
         lost = self.typed(o, text).lost
         with FITZ_LOCK:
-            old = self.typist().wording(self.lines[o.part.node]).string
+            old = self._wording(o).string
         return "".join(c for c in text if c not in lost or c in old)
 
     def font(self, o: Obj):
-        """Czcionka, którą napisana jest największa część wiersza."""
-        nodes = [self.dom.nodes[k] for k in self.members(o.part.node)]
+        """Czcionka, którą napisana jest największa część wpisu."""
+        nodes = [self.dom.nodes[k] for k in self.nodes_of(o)]
         return max(nodes, key=lambda n: len(n.string.strip())).text.font
 
-    def rewritten(self, o: Obj) -> "textline.Typed | None":
-        """Nowy zapis wiersza, jeżeli trzeba go zapisać od nowa (inny wpis albo kolory jego kawałków)."""
-        if o.part.kind != D.TEXT or o.part.removed or o.part.text is None and not o.part.inks:
+    def rewritten(self, o: Obj) -> "textline.Typed | paragraph.Composed | None":
+        """Nowy zapis, jeżeli trzeba pisać od nowa (inny wpis, kolory jego kawałków, szerokość akapitu)."""
+        if o.part.kind != D.TEXT or o.part.removed or o.part.text is None and not o.part.inks and not o.part.wide:
             return None
         return self.typed(o, self.text(o))
 
     def looks(self, o: Obj, text: str) -> "list[tuple[int, object, float, str, str]]":
         """Kawałki wpisu o jednym wyglądzie: (ile znaków, czcionka, rozmiar względem wiersza, kolor, kolor samego kawałka)."""
         line = self.lines[o.part.node]
-        size = {r.id: r.em / line.em for r in line.runs}
+        size = {r.id: r.em / line.em for k in o.part.para or (o.part.node,) for r in self.lines[k].runs}
         with FITZ_LOCK:
-            owners = self.typist().owners(line, text)
+            owners = self.typist().owners(self._wording(o), text)
         known: "dict[int, tuple]" = {}
         out: "list[tuple]" = []
         for i, k in enumerate(owners):
@@ -517,11 +652,15 @@ class Content:
     def font_size(self, o: Obj) -> float:
         """Rozmiar pisma na ekranie; 0 – nie ma jednego (pismo pionowe)."""
         line = self.lines[o.part.node]
+        if o.part.para:
+            return line.em * math.hypot(*self.to_screen[:2]) * o.h / o.part.full[3]
         return 0.0 if line.free else line.em / (line.hi - line.lo) * o.h
 
     def baseline(self, o: Obj) -> float:
         """Linia pisma jako ułamek wysokości ramki."""
         line = self.lines[o.part.node]
+        if o.part.para:
+            return line.hi * math.hypot(*self.to_screen[:2]) / o.part.full[3]
         return line.hi / (line.hi - line.lo)
 
     def sized(self, o: Obj, size: float) -> Obj:
@@ -529,11 +668,18 @@ class Content:
         if not self.font_size(o):
             return o
         k = size / self.font_size(o)
-        at = (0.0, self.baseline(o))
+        if o.part.para and not self.flow(o).single:         # szerokość zostaje, wiersze dzielą się od nowa
+            flow = self.flow(o)
+            at = (1.0, 0.0) if flow.rtl else (0.0, 0.0)
+            big = anchored(o, replace(o, w=o.w * k, h=o.h * k), at, at)
+            return self.reflowed(big, self.text(o), o.part.inks, (o.part.wide or flow.end - flow.start) / k)
+        at = (1.0 if o.part.para and self.flow(o).rtl else 0.0, self.baseline(o))
         return anchored(o, replace(o, w=o.w * k, h=o.h * k), at, at)
 
     def retyped(self, o: Obj, text: str, inks=()) -> Obj:
         """Wiersz z nowym wpisem i kolorami jego kawałków; początek wiersza zostaje na miejscu."""
+        if o.part.para:
+            return self.reflowed(o, text, inks)
         i = o.part.node
         x, y, w, h, angle = old = self.obj(i).part.full
         part = o.part._replace(text=None, full=old, inks=tuple(inks))
@@ -555,11 +701,13 @@ class Content:
     # ------------------------------------------------------------- zmiany
     def same(self, o: Obj) -> bool:
         """Czy obiekt niczym nie różni się od oryginału."""
-        return o == self.obj(o.part.node)
+        return o == self.obj(o.part.node) or bool(o.part.para) and o == self.paragraph(self.obj(o.part.node), len(o.part.para) == 1)
 
     def patch(self, ps: PatchSet, o: Obj, images, place: bool = True, fonts: "fallback.Substitutes | None" = None) -> None:
         """Dokłada do łatki zmiany obiektu. place=False – bez przesunięcia (wygląd w pierwotnym miejscu)."""
         part, node = o.part, self.dom.nodes[o.part.node]
+        if part.into is not None:                           # zapisuje go akapit
+            return
         if part.kind == D.TEXT:
             self._patch_line(ps, o, place, fonts)
             return
@@ -610,8 +758,9 @@ class Content:
         """Znaki, które wiersz napisze czcionkami zastępczymi."""
         typed = self.rewritten(o)
         if typed is not None:
-            for k, items in typed.items.items():
-                fonts.use(self.dom.nodes[k].text.font, "".join(ch for ch, _ in typed.foreign), items)
+            chars = "".join(ch for ch, _ in typed.foreign)
+            for k, items in [(p.node, p.items) for p in typed.pieces] if o.part.para else typed.items.items():
+                fonts.use(self.dom.nodes[k].text.font, chars, items)
 
     def _patch_line(self, ps: PatchSet, o: Obj, place: bool, fonts: "fallback.Substitutes | None") -> None:
         part, line = o.part, self.lines[o.part.node]
@@ -622,27 +771,46 @@ class Content:
         m = part_matrix(o) if place else D.IDENTITY
         for c in self._loose(o, not place) or () if not part.removed else ():
             ps.unclip(c)
-        for n in (self.dom.nodes[k] for k in line.ids):
-            if part.removed:
+        whole = o.fill if o.fill != part.was[0] else ""
+
+        def written(n: Node, items) -> list:
+            """Napis z prawdziwymi czcionkami i kolorami."""
+            items, res = fonts.resolve(items)
+            for r in res:
+                ps.add(r)
+            return [y for x in items for y in ([c for c, _ in self._native(n, x.color or whole)] if isinstance(x, textline.Ink) else [x])]
+        for n in (self.dom.nodes[k] for k in self.nodes_of(o)):
+            if part.removed or typed is not None and part.para and n.id in typed.drop and n.id != typed.anchor:
                 ps.delete(n)
                 continue
-            whole = o.fill if o.fill != part.was[0] else ""
             if whole:
                 for c, stroke in self._native(n, whole):
                     ps.recolor(n, c, stroke)
             if o.opacity != part.was[3]:
                 ps.alpha(n, o.opacity)
-            if typed is not None and n.id in typed.items:
-                items, res = fonts.resolve(typed.items[n.id])
-                ps.set_text(n, [y for x in items for y in
-                                ([c for c, _ in self._native(n, x.color or whole)] if isinstance(x, textline.Ink) else [x])])
-                for r in res:
-                    ps.add(r)
-            d = typed.shift.get(n.id, 0.0) if typed is not None else 0.0
-            if d:
-                ps.transform(n, (1.0, 0.0, 0.0, 1.0, d * line.u[0], d * line.u[1]))
+            if typed is not None and part.para:
+                if n.id == typed.anchor:
+                    ps.set_text(n, [self._seg(line, p, written(self.dom.nodes[p.node], p.items), whole) for p in typed.pieces])
+                d = typed.shift.get(n.id, (0.0, 0.0))
+                d = d[0] * line.u[0] + d[1] * line.v[0], d[0] * line.u[1] + d[1] * line.v[1]
+                if d != (0.0, 0.0):
+                    ps.transform(n, (1.0, 0.0, 0.0, 1.0, *d))
+            elif typed is not None:
+                if n.id in typed.items:
+                    ps.set_text(n, written(n, typed.items[n.id]))
+                d = typed.shift.get(n.id, 0.0)
+                if d:
+                    ps.transform(n, (1.0, 0.0, 0.0, 1.0, d * line.u[0], d * line.u[1]))
             if m != D.IDENTITY:
                 ps.transform(n, mul(mul(self.to_screen, m), self.matrix))
+
+    def _seg(self, line: textline.Line, p: paragraph.Piece, items: list, whole: str) -> Seg:
+        """Kawałek akapitu w swoim miejscu strony i swoim kolorze."""
+        n = self.dom.nodes[p.node]
+        t = mul(n.text.tm, n.ctm)
+        colors_ = dict((stroke, c) for c, stroke in self._native(n, whole))
+        x, y = line.at(p.a, p.b - line.b)
+        return Seg(n, (*t[:4], x, y), tuple(items), colors_.get(False), colors_.get(True))
 
     def _native(self, n: Node, color: str) -> "list[tuple[D.NativeColor, bool]]":
         """Kolor liter napisu ("" – dotychczasowy) tak, jak zapisuje się go w tym napisie: [(kolor, czy obrysu)]."""
@@ -657,7 +825,7 @@ class Content:
         """Czy obiekt w nowym miejscu wyglądałby inaczej: leży we wspólnym przycięciu kilku obiektów, w grupie albo w masce
         albo jest wypełniony wzorem (wzór nie przesuwa się z obiektem)."""
         moved = part_matrix(o) != D.IDENTITY
-        if not moved and not o.part.nodes and o.part.text is None:
+        if not moved and not o.part.nodes and o.part.text is None and not o.part.wide:
             return False
         if moved and self._patterned(o):
             return True
@@ -669,8 +837,14 @@ class Content:
         """Przycięcia do usunięcia, żeby wiersz było widać w całości; None – któregoś usunąć nie można, bo obcina coś innego
         (alone: niczego innego tam nie ma)."""
         line = self.lines[o.part.node]
+        ids = self.nodes_of(o)
         moved, grown = not alone and part_matrix(o) != D.IDENTITY, None
-        if o.part.text is not None:
+        if o.part.para:
+            if self.rewritten(o) is not None:
+                pad, at = 0.25 * self.font_size(o) / max(part_scale(o), 1e-6), placed(*o.part.full)
+                _, _, w, h, _ = o.part.full
+                grown = Box.of([apply(self.matrix, *apply(at, x / w, y / h)) for x in (0.0, w) for y in (pad, h - pad)])
+        elif o.part.text is not None:
             grow = self.typed(o, o.part.text).grow
             if grow > 0:
                 pad = 0.25 * (line.hi - line.lo)            # ramka wiersza jest wyższa od liter
@@ -683,7 +857,7 @@ class Content:
             new = Box.of([apply(self.matrix, *apply(at, x, y)) for x in (0.0, o.w) for y in (pad, o.h - pad)])
         page = Box.of([apply(self.matrix, *p) for p in ((0, 0), (self.size[0], 0), (0, self.size[1]), self.size)])
         out: "dict[int, D.Clip]" = {}
-        for n in (self.dom.nodes[k] for k in line.ids):
+        for n in map(self.dom.nodes.__getitem__, ids):
             s = n.scope
             if moved and (s.held if s is not None else n.held):
                 return None
@@ -694,7 +868,7 @@ class Content:
                     if grown is not None and not _inside(grown, c.box):
                         out[c.id] = c
                 elif not _inside(new & page, c.box):
-                    if not c.fixed and (alone or self._idle(c, line.ids)):
+                    if not c.fixed and (alone or self._idle(c, ids)):
                         out[c.id] = c
                     elif not alone:
                         return None
@@ -773,7 +947,7 @@ class Content:
         return self._scratch
 
     def _all(self, objs) -> "list[int]":
-        return [k for o in objs for k in self.members(o.part.node)]
+        return [k for o in objs for k in self.nodes_of(o)]
 
     def _inner(self, o: Obj, objs: "dict[int, Obj]") -> "list[Obj]":
         """Zmienione obiekty z wnętrza grupy."""
@@ -803,7 +977,7 @@ class Content:
         own = QRectF(x, y, w, h)
         found = [own]
         if n.kind == D.TEXT:                                # litery wystają ponad ramkę wiersza i poza jego końce
-            return 0.5 * h
+            return min(0.5 * h, self.font_size(o) / max(part_scale(o), 1e-6)) if o.part.para else 0.5 * h
         if n.kind == D.PATH and o.stroke:
             found.append(self._stroked(qt_path(self.shape(o), mul(n.ctm, self.to_screen)), o.width))
         elif n.kind == D.GROUP:

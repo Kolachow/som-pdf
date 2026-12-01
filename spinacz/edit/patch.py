@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from . import lexer
 from .delta import Delta, Edit
@@ -20,6 +21,15 @@ _PATH_OPS = frozenset(("m", "l", "c", "v", "y", "h", "re", "W", "W*", "S", "s", 
 
 class CannotEdit(ValueError):
     """Tego obiektu nie da się tak zmienić (np. napis o rozmiarze zero)."""
+
+
+class Seg(NamedTuple):
+    """Kawałek wpisu w innym miejscu i w wyglądzie innego napisu (tego samego strumienia)."""
+    node: Node                                              # czyj wygląd
+    matrix: Matrix                                          # układ tekstu → strona PDF
+    items: tuple                                            # jak w set_text
+    fill: "NativeColor | None" = None                       # None – bez znaczenia
+    stroke: "NativeColor | None" = None
 
 
 @dataclass
@@ -104,7 +114,7 @@ class PatchSet:
 
     def set_text(self, node: Node, items) -> None:
         """Nowy napis: kody, odstępy, nazwy czcionek (dodanych przez add() albo takich, które zna już ta treść) i kolory.
-        To, co za nim, zostaje na miejscu; kolor przywraca ten, kto go zmienił."""
+        To, co za nim, zostaje na miejscu; kolor przywraca ten, kto go zmienił. Albo same kawałki (Seg)."""
         if node.kind != TEXT:
             raise CannotEdit("rodzaj")
         self._change(node).text = tuple(items)
@@ -190,7 +200,7 @@ class PatchSet:
 
     def _text_edits(self, node: Node, change: _Change, raw: bytes) -> "list[Edit]":
         path, start, end = node.anchor
-        text = change.text if change.text is None or any(isinstance(x, bytes) for x in change.text) else ()
+        text = change.text if change.text is None or any(isinstance(x, (bytes, Seg)) for x in change.text) else ()
         deleted = change.delete or text == ()
         if node.text.render >= 4 and (deleted or change.matrix or text is not None):
             raise CannotEdit("przycięcie tekstem")          # napis jest też przycięciem dla reszty strony
@@ -208,7 +218,7 @@ class PatchSet:
             out.append(Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm "))
             m = None
         if m or text is not None:
-            return [*out, Edit(path, start, end, b" ".join((b"", before, self._placed_text(node, raw, m, text), after, b"")))]
+            return [*out, Edit(path, start, end, b" ".join((b"", before, self._placed_text(node, raw, m, text, change), after, b"")))]
         if not before:
             return out
         return [*out, Edit(path, start, start, b" " + before + b" "), Edit(path, end, end, b" " + after + b" ")]
@@ -279,7 +289,7 @@ class PatchSet:
         return b" ".join(code)
 
     @staticmethod
-    def _placed_text(node: Node, raw: bytes, m: "Matrix | None", text: "tuple | None") -> bytes:
+    def _placed_text(node: Node, raw: bytes, m: "Matrix | None", text: "tuple | None", change: _Change) -> bytes:
         """Napis w nowym miejscu albo z nową treścią; to, co za nim, zostaje tam, gdzie było."""
         t = node.text
         if t.font is None:
@@ -287,7 +297,9 @@ class PatchSet:
         unit = t.size * (1.0 if t.font.wmode else t.th)
         if abs(unit) < 1e-9:
             raise CannotEdit("rozmiar")
-        if text is not None:
+        if text and isinstance(text[0], Seg):
+            show = _segments(node, text, m, change)
+        elif text is not None:
             show = _typed(node, text)
         elif t.op in ("'", '"'):
             show = lexer.literal(next(lexer.operators(raw)).args[-1]) + b" Tj"
@@ -328,6 +340,47 @@ def _typed(node: Node, items: tuple) -> bytes:
             out.append(lexer.named(x or t.font_name) + b" " + number(t.size) + b" Tf")
             cur = x
     flush()
+    return b" ".join(out)
+
+
+def _segments(anchor: Node, segs: "tuple[Seg, ...]", m: "Matrix | None", change: _Change) -> bytes:
+    """Kawałki, każdy w swoim miejscu; na koniec stan tekstu i kolory takie, jak przed nimi."""
+    inv = inverse(anchor.ctm)
+    if inv is None:
+        raise CannotEdit("macierz")
+    out: "list[bytes]" = []
+    own = anchor.text
+    cur, paint = own, [change.fill or anchor.fill, change.stroke or anchor.stroke]
+    first = list(paint)
+
+    def look(t) -> None:
+        nonlocal cur
+        if (t.font_name, t.size) != (cur.font_name, cur.size):
+            if not t.font_name or not own.font_name:
+                raise CannotEdit("czcionka")
+            out.append(lexer.named(t.font_name) + b" " + number(t.size) + b" Tf")
+        for new, old, op in ((t.tc, cur.tc, b"Tc"), (t.tw, cur.tw, b"Tw"), (t.th * 100.0, cur.th * 100.0, b"Tz"),
+                             (t.rise, cur.rise, b"Ts"), (t.render, cur.render, b"Tr")):
+            if new != old:
+                out.append(number(new) + b" " + op)
+        cur = t
+
+    def color(k: int, new: "NativeColor | None") -> None:
+        if new is not None and new.code != paint[k].code:
+            if not new.code or not first[k].code:
+                raise CannotEdit("kolor")
+            out.append(new.code)
+            paint[k] = new
+
+    for s in segs:
+        look(s.node.text)
+        color(0, s.fill)
+        color(1, s.stroke)
+        out.append(numbers(*mul(mul(s.matrix, m) if m else s.matrix, inv)) + b" Tm")
+        out.append(_typed(s.node, s.items))
+    look(own)
+    color(0, first[0])
+    color(1, first[1])
     return b" ".join(out)
 
 

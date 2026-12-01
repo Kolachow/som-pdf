@@ -26,7 +26,8 @@ WALLS = 200_000                                             # tyle bajtów ście
 ASCENT, DESCENT = (0.6, 1.0), (-0.35, -0.1)                 # granice wysokości ramki (w plikach bywają dowolne liczby)
 UNKNOWN = "�"                                          # znak, którego znaczenia plik nie podaje
 # pisma, w których kształt znaku zależy od sąsiednich albo od kierunku: wpis można przesunąć i usunąć, ale nie poprawić
-_JOINED = ((0x0590, 0x08FF), (0x0900, 0x109F), (0x1780, 0x17FF), (0x1800, 0x18AF), (0xFB1D, 0xFDFF), (0xFE70, 0xFEFC))
+_SHAPED = ((0x0900, 0x109F), (0x1780, 0x17FF), (0x1800, 0x18AF))
+_JOINED = ((0x0590, 0x08FF), (0xFB1D, 0xFDFF), (0xFE70, 0xFEFC), *_SHAPED)
 
 
 class _Run(NamedTuple):
@@ -129,21 +130,26 @@ def lines(dom: PageDom, ids) -> "list[Line]":
             continue
         angle = round(math.degrees(math.atan2(r.u[1], r.u[0])), 1) % 360
         buckets.setdefault((n.anchor.path, angle, r.up, n.layers), []).append(r)
-    thin = []
-    if any(len(runs) > 1 for runs in buckets.values()):     # linie tabeli rozdzielają komórki
-        left = WALLS
-        for n in dom.nodes:
-            b = n.bbox
-            if n.kind != PATH or max(b.x1 - b.x0, b.y1 - b.y0) <= 3:
-                continue
-            if min(b.x1 - b.x0, b.y1 - b.y0) < 2.5:
-                thin.append(b)
-            elif left > 0 and n.anchor.end - n.anchor.start <= left:
-                left -= n.anchor.end - n.anchor.start
-                thin += _sides(dom, n)
+    thin = rules(dom) if any(len(runs) > 1 for runs in buckets.values()) else []     # linie tabeli rozdzielają komórki
     for (_, angle, *_), runs in buckets.items():
         out += _Grouping(dom, runs, thin if angle % 90 == 0 else []).lines()
     return out
+
+
+def rules(dom: PageDom) -> "list[Box]":
+    """Cienkie linie strony, także boki prostokątów."""
+    thin: "list[Box]" = []
+    left = WALLS
+    for n in dom.nodes:
+        b = n.bbox
+        if n.kind != PATH or max(b.x1 - b.x0, b.y1 - b.y0) <= 3:
+            continue
+        if min(b.x1 - b.x0, b.y1 - b.y0) < 2.5:
+            thin.append(b)
+        elif left > 0 and n.anchor.end - n.anchor.start <= left:
+            left -= n.anchor.end - n.anchor.start
+            thin += _sides(dom, n)
+    return thin
 
 
 def _sides(dom: PageDom, n: Node) -> "list[Box]":
@@ -423,8 +429,8 @@ def _width(font: PdfFont, data: bytes) -> float:
     return font.glyph(int.from_bytes(data, "big")).width
 
 
-def joined(s: str) -> bool:
-    return any(a <= ord(c) <= b for c in s for a, b in _JOINED)
+def joined(s: str, among=_JOINED) -> bool:
+    return any(a <= ord(c) <= b for c in s for a, b in among)
 
 
 class Typist:
@@ -478,8 +484,31 @@ class Typist:
             text.append(c.text)
         return Wording("".join(text), out, owner, first, echoes)
 
+    def visible(self, line: Line) -> "list[tuple[str, float, float]]":
+        """Widoczne znaki wiersza w kolejności na papierze: (znak, od, do)."""
+        out: "list[tuple[str, float, float]]" = []
+        pen, first = 0.0, True
+        runs = {r.id: r for r in line.runs}
+        for c in self.wording(line).cells:
+            if c.node < 0:
+                first = True                                # za przerwą stoi następny napis
+                continue
+            node = self.dom.nodes[c.node]
+            if first:
+                pen = runs[c.node].pen
+            pen += _shift(node, c.before) * _along(node) if c.data else 0.0
+            wide, first = c.adv * _along(node), False
+            if c.text.strip():
+                out.append((c.text, pen, pen + wide))
+            pen += wide
+        return out
+
     def typable(self, line: Line) -> bool:
-        """Czy wpis można poprawić: jeden kierunek, pismo, w którym znaki są od siebie niezależne."""
+        """Czy wpis można poprawić w samym wierszu: jeden kierunek, pismo, w którym znaki są od siebie niezależne."""
+        return self.flowing(line) and not joined(self.wording(line).string)
+
+    def flowing(self, line: Line) -> bool:
+        """To samo, ale także pismo od prawej (zapisuje je edit.paragraph)."""
         if line.free or line.up < 0:
             return False
         for r in line.runs:
@@ -487,7 +516,7 @@ class Typist:
             if t.font is None or t.font.wmode or t.render >= 4 or abs(_unit(self.dom.nodes[r.id])) < 1e-9:
                 return False
         w = self.wording(line)
-        if not w.string.strip() or joined(w.string) or w.string.count(UNKNOWN) > len(w.string) / 2:
+        if not w.string.strip() or joined(w.string, _SHAPED) or w.string.count(UNKNOWN) > len(w.string) / 2:
             return False
         reach = -math.inf
         for r in line.runs:                                 # napisy jeden na drugim
@@ -591,16 +620,15 @@ class Typist:
                 shift[echo] = shift[of]
         return Typed(items, shift, moved - tail, tuple(writer.foreign.items()), "".join(dict.fromkeys(writer.lost)))
 
-    def owners(self, line: Line, text: str) -> "list[int]":
+    def owners(self, w: Wording, text: str) -> "list[int]":
         """Napis, do którego należy każdy znak tego wpisu."""
-        w = self.wording(line)
         out: "list[int]" = []
         for node, i, ch, _ in self._compared(w, text)[1]:
             s = w.cells[i].text if i is not None else ch
             while len(out) < len(text) and not text.startswith(s, len(out)):
                 out.append(out[-1] if out else node)        # przerwa między napisami
             out += [node] * len(s)
-        return (out + [out[-1] if out else line.ids[0]] * len(text))[:len(text)]
+        return (out + [out[-1] if out else next(c.node for c in w.cells if c.node >= 0)] * len(text))[:len(text)]
 
     @staticmethod
     def _compared(w: Wording, new: str) -> "tuple[set[int], list[tuple]]":

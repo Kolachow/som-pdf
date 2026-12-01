@@ -14,9 +14,11 @@ from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsPolygonItem,
 
 from ..edit import dom as D
 from ..edit.dom import apply, inverse
+from ..edit.paragraph import SOFT
 from ..preview import PageView
 from . import draw, fallback, nodes, typeset
 from .content import MAX_NODES, Content, id_of, node_of, qt_path
+from .flowfield import FlowLayout, Row
 from .notes import FORM
 from .notes_view import NotesLayer
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, PART, RECT, TEXT, UNKNOWN, WATERMARK, Obj, anchored,
@@ -70,6 +72,11 @@ def in_line(text: str) -> str:
     return "".join(" " if c.isspace() and c != "\xa0" else c for c in text if c not in "\u200b\ufeff")
 
 
+def in_paragraph(text: str) -> str:
+    """Wpis akapitu: koniec wiersza zostaje."""
+    return "\n".join(map(in_line, text.split("\n")))
+
+
 def written(d: QTextDocument) -> str:
     """Wpisany tekst; toPlainText() zamieniłoby twarde spacje na zwykłe."""
     return d.toRawText().replace("\u2029", "\n").replace("\u2028", "\n").replace("\ufdd0", "").replace("\ufdd1", "")
@@ -111,7 +118,7 @@ class _TextItem(QGraphicsTextItem):
         self.setFlag(QGraphicsItem.ItemIsFocusable, True)
 
     def keyPressEvent(self, e) -> None:
-        if e.key() == Qt.Key_Escape or self.view.look is not None and e.key() in (Qt.Key_Return, Qt.Key_Enter):
+        if e.key() == Qt.Key_Escape or self.view.look is not None and not self.view.flowing and e.key() in (Qt.Key_Return, Qt.Key_Enter):
             self.view.finish_text()
             self.view.setFocus()
             e.accept()
@@ -119,7 +126,7 @@ class _TextItem(QGraphicsTextItem):
         if e.matches(QKeySequence.Copy) or e.matches(QKeySequence.Cut):      # sam tekst: na płótnie jest powiększony
             c = self.textCursor()
             if c.hasSelection():
-                QGuiApplication.clipboard().setText(c.selectedText().replace("\u2029", "\n").replace("\u2028", "\n"))
+                QGuiApplication.clipboard().setText(c.selectedText().replace("\u2029", "\n").replace("\u2028", "\n").replace(SOFT, ""))
                 if e.matches(QKeySequence.Cut):
                     c.removeSelectedText()
             e.accept()
@@ -160,8 +167,8 @@ class _TextItem(QGraphicsTextItem):
     def insert(self, text: str) -> None:
         text = plain(text)
         if self.view.look is not None:
-            room = MAX_LINE - len(written(self.document())) + len(self.textCursor().selectedText())
-            text = in_line(text)[:max(0, room)]
+            room = (MAX_TEXT if self.view.flowing else MAX_LINE) - len(written(self.document())) + len(self.textCursor().selectedText())
+            text = (in_paragraph if self.view.flowing else in_line)(text)[:max(0, room)]
         self.textCursor().insertText(text)
 
     def dropEvent(self, e) -> None:
@@ -211,6 +218,8 @@ class EditView(PageView):
         self._item: "_TextItem | None" = None
         self._new_text = False
         self.look: "Obj | None" = None                      # poprawiany wiersz strony: wygląd pola, w którym się pisze
+        self.wrap = True                                    # poprawia się cały akapit, a nie sam wiersz
+        self._opened: "tuple[Obj, int, object] | None" = None    # poprawiany wpis przed zmianami, wybrany wiersz i miejsce kliknięcia
         self._caret, self._caret_on, self._caret_color = None, False, QColor("#000000")
         self._panel_color = ""
         self._caret_timer = QTimer(self)                    # mruganie
@@ -384,7 +393,7 @@ class EditView(PageView):
         self._update_cursor()
 
     def commit(self, objs, merge: str = "") -> None:
-        objs = tuple(objs)
+        objs = tuple(objs if self.content is None else self.content.settled(objs))
         self._stop_drag()
         if objs != self.objs:
             old = self.changed()
@@ -400,6 +409,8 @@ class EditView(PageView):
             o = fn(self._editing)
             if self.look is not None:                       # rozmiar to skala pola
                 self._editing = o
+                if self.flowing:
+                    self._item.document().documentLayout().relay()
                 self._place_text()
                 self.viewport().update()
             else:
@@ -425,6 +436,8 @@ class EditView(PageView):
             if o.kind != PART or o.part.removed:
                 continue
             old = self.part(oid)
+            if old is not None and o.part.para and not old.part.para:
+                old = self.content.as_paragraph(old)
             if old is None or not _elsewhere(o, old):
                 continue
             if self.content.cut(o):                         # w nowym miejscu byłby ucięty – staje się osobnym obiektem
@@ -452,7 +465,8 @@ class EditView(PageView):
 
     def _without(self, o: Obj) -> Obj:
         """Obiekt treści usunięty ze strony (bez pozostałych zmian)."""
-        o = self.content.obj(o.part.node)
+        line = self.content.obj(o.part.node)
+        o = self.content.paragraph(line, len(o.part.para) == 1) if o.part.para else line
         return replace(o, part=o.part._replace(removed=True))
 
     def _lifted(self, objs: "list[Obj]", together: bool = False) -> "dict[int, Obj] | None":
@@ -680,6 +694,8 @@ class EditView(PageView):
             self.select((o.id,))
             self.unwritable.emit("")
             return
+        line, o = o, self.to_write(o)
+        self._opened = o, line.id, pos
         text = self.content.text(o)
         family, bold, italic = fallback.similar(self.content.font(o))
         self.look = Obj(TEXT, 0, 0, 1, 1, id=o.id, text=text, font=family, size=max(0.5, self.content.font_size(o)), bold=bold, italic=italic,
@@ -698,6 +714,52 @@ class EditView(PageView):
             c.select(QTextCursor.Document)
         self._item.setTextCursor(c)
 
+    def to_write(self, o: Obj) -> Obj:
+        """Co otwiera się do pisania: akapit tego wiersza (jeżeli nic w nim jeszcze nie zmieniono) albo sam wiersz."""
+        p = self.content.as_paragraph(o)
+        if p is None:
+            return o
+        if o.part.para or len(p.part.para) == 1 or self.wrap and not any(id_of(k) in self.changed() for k in p.part.para):
+            return p
+        return self.content.paragraph(o, True) or o
+
+    def wrapping(self) -> "tuple[bool, bool] | None":
+        """Wybrany tekst w akapicie: (czy poprawia się cały akapit, czy można to zmienić); None – nie ma wyboru."""
+        sel = self.selected()
+        if len(sel) != 1 or sel[0].kind != PART or sel[0].part.kind != D.TEXT or self.content is None:
+            return None
+        o, whole = sel[0], self.wrap
+        if self._editing is not None:
+            whole = bool(o.part.para)
+        if o.id in self.changed():
+            return None
+        p = self.content.paragraph(self.content.obj(o.part.node))
+        if p is None or len(p.part.para) < 2 or any(id_of(k) in self.changed() for k in p.part.para):
+            return None
+        return whole, self._editing is None or o == self._opened[0]
+
+    def set_wrap(self, on: bool) -> None:
+        self.wrap = on
+        if self._editing is not None and self.look is not None and self.wrapping() == (not on, True):
+            _, line, pos = self._opened
+            self._drop_text()
+            self.begin_line(self.part(line), pos)
+
+    @property
+    def flowing(self) -> bool:
+        """Czy pisze się w akapicie."""
+        return self._editing is not None and self._editing.kind == PART and bool(self._editing.part.para)
+
+    def _rows(self) -> "list[Row]":
+        """Wiersze pola, w którym poprawia się akapit."""
+        o, (text, colors) = self._editing, self._wording()
+        o = replace(o, part=o.part._replace(inks=inks((1, c) for c in colors)))
+        k = typeset.K * self.look.size / self.content.font_size(o) * o.h / o.part.full[3]
+        at = [0]
+        for c in text:
+            at.append(at[-1] + typeset.utf16(c))
+        return [Row(at[a], at[b], x * k, w * k, y * k, even) for a, b, x, w, y, even in self.content.placed(o, text)]
+
     def _format_line(self, o: Obj, text: str) -> None:
         """Wygląd kolejnych kawałków wiersza i jego prawdziwa szerokość."""
         d = self._item.document()
@@ -715,9 +777,13 @@ class EditView(PageView):
             c.setPosition(typeset.utf16(text[:at + count]), QTextCursor.KeepAnchor)
             c.setCharFormat(ch)
             at += count
-        typeset.fit(d, self.look)
+        if not self.flowing:
+            typeset.fit(d, self.look)
         d.setUndoRedoEnabled(True)
         d.blockSignals(False)
+        if self.flowing:
+            self._place_text()
+            return
         wide = d.idealWidth() / typeset.K
         self._stretch = min(4.0, max(0.25, o.w / wide)) if wide > 0 else 1.0
         self._place_text()
@@ -768,13 +834,13 @@ class EditView(PageView):
         d = self._item.document()
         text, colors = written(d), tints(d)
         if self.look is not None:
-            kept = [(x, c) for ch, c in zip(text, colors) for x in in_line(ch)]
+            kept = [(x, c) for ch, c in zip(text, colors) for x in (in_paragraph if self.flowing else in_line)(ch)]
             text, colors = "".join(x for x, _ in kept), [c for _, c in kept]
         return text, colors
 
     def _hide(self, o: Obj) -> None:
         """Poprawiany tekst, który jest już na obrazie strony, znika pod płatem w kolorze tła."""
-        pad = 0.06 * o.h
+        pad = 0.06 * (1.2 * self.content.font_size(o) if o.kind == PART and o.part.para else o.h)
         m, t = o.matrix(), self.page_transform()
         area = t.map(QPolygonF([QPointF(*apply(m, x, y)) for x, y in
                                 ((-pad, -pad), (o.w + pad, -pad), (o.w + pad, o.h + pad), (-pad, o.h + pad))]))
@@ -802,6 +868,8 @@ class EditView(PageView):
         d.setDocumentMargin(0)
         d.setUseDesignMetrics(True)
         typeset.setup(d, look)
+        if self.flowing:
+            d.setDocumentLayout(FlowLayout(d, self._rows, self.content.flow(o).rtl))
         d.setPlainText(look.text)
         self._restyle()
         d.contentsChanged.connect(self._text_changed)
@@ -926,9 +994,10 @@ class EditView(PageView):
             self.look = replace(self.look, text=text)
         else:
             self._editing = typeset.measured(replace(self._editing, text=text, inks=own))
-        d.blockSignals(True)
-        typeset.fit(d, self.look or self._editing)
-        d.blockSignals(False)
+        if not self.flowing:
+            d.blockSignals(True)
+            typeset.fit(d, self.look or self._editing)
+            d.blockSignals(False)
         self._place_text()
         if self.look is not None and before.part != self._editing.part:
             self.selectionChanged.emit()                    # panel mówi, czym zapisze nowe znaki
@@ -937,7 +1006,10 @@ class EditView(PageView):
 
     def _place_text(self) -> None:
         o = self._editing
-        if self.look is not None:
+        if self.flowing:
+            k = self.content.font_size(o) / self.look.size
+            t = QTransform.fromScale(k / typeset.K, k / typeset.K) * QTransform(*o.matrix())
+        elif self.look is not None:
             up = typeset.baseline(self._item.document())
             x, y = apply(o.matrix(), 0.0, self.content.baseline(o) * o.h)
             k = self.content.font_size(o) / self.look.size
@@ -985,6 +1057,7 @@ class EditView(PageView):
 
     def _finish_line(self) -> None:
         o, (text, colors) = self._editing, self._wording()
+        was, line, _ = self._opened
         self._drop_text()
         left = self.content.writable(o, text)
         one, colors = evened(left, [c for ch, c in zip(text, colors) if ch in left])
@@ -994,9 +1067,11 @@ class EditView(PageView):
         elif left.strip():
             o = self.content.retyped(replace(o, fill=one or o.fill), left, inks((1, c) for c in colors))
         else:                                               # niczego z tego nie da się zapisać: zostaje dawny wpis
-            o = self.content.retyped(o, self.content.text(self.part(o.id)))
-        if o != self.part(o.id):
+            o = self.content.retyped(o, self.content.text(was), was.part.inks)
+        if o != was:
             self.put({o.id: o})
+        elif o.id not in self.changed():                    # wpis został taki, jaki był
+            self.selection = (line,)
         self.selectionChanged.emit()
         self.viewport().update()
         if left != text:
@@ -1792,4 +1867,4 @@ def _snapped(x0: float, y0: float, x1: float, y1: float) -> "tuple[float, float]
 def _elsewhere(o: Obj, old: Obj) -> bool:
     """Czy obiekt treści wygląda inaczej tak, że strona musi go dopiero narysować: inne miejsce, kształt, wpis albo jego kolory."""
     return part_matrix(o) != part_matrix(old) or \
-        any(getattr(o.part, k) != getattr(old.part, k) for k in ("nodes", "text", "inks"))
+        any(getattr(o.part, k) != getattr(old.part, k) for k in ("nodes", "text", "inks", "wide"))
