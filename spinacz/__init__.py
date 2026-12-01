@@ -8,4 +8,4 @@ ORG_NAME = "SoM"
 # poprzednia nazwa programu (Spinacz PDF) – skąd przenieść ustawienia i co posprzątać
 LEGACY_ORG_NAME = "Spinacz"
 LEGACY_APP_ID = "SpinaczPDF"
-__version__ = "1.7.0"
+__version__ = "1.8.0"
