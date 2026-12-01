@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 import traceback
+from dataclasses import replace
 
 from PySide6.QtCore import QEventLoop, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QPainter, QPalette
@@ -464,6 +465,7 @@ class MainWindow(QMainWindow):
         self.sel_label.setObjectName("Muted")
         self.sel_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.sel_label.setMinimumWidth(0)
+        self.tb_edit = self._tool("square-pen", N_("Edytuj stronę (Ctrl+E)"))
         self.tb_rot_l = self._tool("rotate-ccw", N_("Obróć w lewo (Shift+R)"))
         self.tb_rot_r = self._tool("rotate-cw", N_("Obróć w prawo (R)"))
         self.tb_dup = self._tool("copy", N_("Duplikuj (Ctrl+D)"))
@@ -472,6 +474,10 @@ class MainWindow(QMainWindow):
         self.tb_sort = self._tool("layers", N_("Uporządkuj według plików i numerów stron"))
         self.tb_delete = self._tool("trash-2", N_("Usuń zaznaczone strony (Del)"))
         self.tb_clear = self._tool("eraser", N_("Wyczyść cały dokument"))
+        tools.addWidget(self.tb_edit)
+        tools.addSpacing(4)
+        tools.addWidget(_vdiv(18))
+        tools.addSpacing(4)
         for w in (self.tb_rot_l, self.tb_rot_r):
             tools.addWidget(w)
         tools.addSpacing(4)
@@ -712,6 +718,7 @@ class MainWindow(QMainWindow):
         self.updates.closeProgram.connect(self._close_for_update)
         self.btn_theme.clicked.connect(lambda: self.toggle_theme())
         self.btn_panel.toggled.connect(self.set_preview_visible)
+        self.tb_edit.clicked.connect(lambda: self.edit_page())
         self.tb_rot_l.clicked.connect(lambda: self.rotate_selected(-90))
         self.tb_rot_r.clicked.connect(lambda: self.rotate_selected(90))
         self.tb_dup.clicked.connect(lambda: self.duplicate_selected())
@@ -1606,6 +1613,7 @@ class MainWindow(QMainWindow):
             b.setEnabled(n > 0)
         self.btn_split.setEnabled(n > 0 or bool(self.ws.sources))
         self.tb_clear.setEnabled(n > 0)
+        self.tb_edit.setEnabled(n > 0)
         self.tb_reverse.setEnabled(n > 1)
         self.tb_sort.setEnabled(n > 1)
         self.doc_hint.setVisible(n > 0)
@@ -1725,6 +1733,51 @@ class MainWindow(QMainWindow):
     def _preview_dialog_closed(self, _result: int) -> None:
         if self._preview_dialog is not None:
             self.settings.setValue("previewGeometry", self._preview_dialog.saveGeometry())
+
+    # ================================================ edycja
+    def edit_page(self, row: "int | None" = None) -> None:
+        """Okno edycji: na stronie row albo bieżącej; zmienione strony to jeden krok cofania."""
+        if self._busy or not self.ws.items:
+            return
+        if row is None:
+            rows = self.comp_grid.selected_rows()
+            row = rows[0] if rows else max(0, self._preview_row if self._preview_ctx == "comp" else 0)
+        row = min(max(row, 0), len(self.ws.items) - 1)
+        from .editor.window import EditorDialog
+        dlg = EditorDialog(self.ws, self.render, self.theme, self.ws.items, row, self._open_for_edit, self)
+        geo = self.settings.value("editorGeometry")
+        if geo is not None:
+            dlg.restoreGeometry(geo)
+        else:
+            scr = self.screen().availableGeometry()
+            dlg.resize(int(scr.width() * 0.78), int(scr.height() * 0.88))
+        try:
+            done = dlg.exec() == EditorDialog.Accepted
+            self.settings.setValue("editorGeometry", dlg.saveGeometry())
+            pages, at = dlg.result_pages, dlg.item.uid
+        finally:
+            dlg.deleteLater()
+        if done and pages:
+            items = [replace(it, page=pages[it.uid]) if it.uid in pages else it for it in self.ws.items]
+            n = len(pages)
+            self.ws.apply(Lazy.n(n, "Zmień {n} stronę", "Zmień {n} strony", "Zmień {n} stron"), items=items, select=[at])
+
+    def _open_for_edit(self, path: str, pump, cancelled):
+        """Plik wstawiany w edycji jako obraz (None = przerwano albo zrezygnowano z podania hasła)."""
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            fmt = importers.detect(path)
+            prepared = None
+            if fmt is not None and fmt.id != "pdf" and pdfcore.can_open(path):
+                prepared = self._converter.convert(path, fmt, pump, cancelled)
+            return pdfcore.open_source(path, 0, self._ask_password, prepared=prepared, fmt=fmt)
+        except ConvertError as exc:
+            raise pdfcore.convert_error(exc, os.path.basename(path))
+        except (ConvertCancelled, PasswordCancelled):
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+            self._converter.close()
 
     # ================================================ menu kontekstowe
     def _menu_add(self, m: QMenu, text: str, slot, icon_name: str, shortcut=None, enabled: bool = True) -> QAction:

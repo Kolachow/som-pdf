@@ -16,13 +16,14 @@ import pymupdf as fitz
 from pymupdf import mupdf
 
 from . import lexer
-from .resources import get, keys, present
+from .resources import get, keys, page_resources, present
 
 APP_KEY = "SoMPDF"
 FORMAT = 1
 PREFIX = "SoM"                                              # nazwy naszych zasobów zaczynają się od tego
 CATEGORIES = ("Font", "XObject", "ExtGState")
 MAX_INDEX = 32 * 1024 * 1024
+MAX_OBJECTS = 5000                                          # obiekty jednego zasobu (np. wstawionej strony PDF)
 _REF = re.compile(r"@(\d+)@")
 _XREF = re.compile(r"(\d+) 0 R\b")
 _PIECE = re.compile(rb"/Artifact <</SoM \d+>> BDC\n(.*)\nEMC\n", re.S)
@@ -285,6 +286,16 @@ def read(doc: fitz.Document, pno: int) -> "Overlay | None":
         return None
 
 
+def export(doc: fitz.Document, page_xref: int, name: str) -> Res:
+    """Zasób strony z wszystkim, do czego się odwołuje."""
+    return _export(doc, page_resources(doc, page_xref), name)
+
+
+def shift(text: str, by: int) -> str:
+    """Odwołania przesunięte, gdy obiekty zasobu stają się częścią większego."""
+    return _REF.sub(lambda m: f"@{int(m.group(1)) + by}@", text)
+
+
 def _export(doc: fitz.Document, resources, name: str) -> Res:
     for category in CATEGORIES:
         obj = get(mupdf.pdf_dict_gets(resources, category), name)
@@ -293,15 +304,16 @@ def _export(doc: fitz.Document, resources, name: str) -> Res:
     else:
         raise KeyError(name)
     order = [mupdf.pdf_to_num(obj)]
+    index = {order[0]: 0}
     objects = []
     for n in order:                                         # rośnie w trakcie: kolejne odwołania
-        if len(order) > 64:
+        if len(order) > MAX_OBJECTS:
             raise ValueError("zbyt wiele obiektów")
         text = re.sub(r"/Length \d+( 0 R)?", "", doc.xref_object(n, compressed=True, ascii=True))
         for m in _XREF.finditer(text):
-            if int(m.group(1)) not in order:
+            if index.setdefault(int(m.group(1)), len(order)) == len(order):
                 order.append(int(m.group(1)))
-        text = _XREF.sub(lambda m: f"@{order.index(int(m.group(1)))}@", text)
+        text = _XREF.sub(lambda m: f"@{index[int(m.group(1))]}@", text)
         objects.append((text, doc.xref_stream_raw(n) if doc.xref_is_stream(n) else None))
     return Res(category, name, tuple(objects))
 

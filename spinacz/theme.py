@@ -355,6 +355,53 @@ QToolButton::menu-indicator {{
     image: none;
     width: 0px;
 }}
+QToolButton#EditTool {{
+    padding: 5px 8px 4px 8px;
+    font-size: 8.5pt;
+    min-width: 46px;
+}}
+QToolButton#EditTool::menu-indicator {{
+    image: none;
+    width: 0px;
+}}
+QPushButton#Segment {{
+    padding: 5px 10px;
+    font-weight: 600;
+    color: {t.muted};
+    background: transparent;
+}}
+QPushButton#Segment:checked {{
+    background: {t.accent_soft};
+    border-color: {t.accent};
+    color: {t.accent_ink};
+}}
+QToolButton#PlaceButton {{
+    background: {t.surface};
+    border: 1px solid {t.border_strong};
+    border-radius: 6px;
+}}
+QToolButton#PlaceButton:checked {{
+    background: {t.accent};
+    border-color: {t.accent};
+}}
+QToolButton#SignatureButton {{
+    background: #FFFFFF;
+    border: 1px solid {t.border};
+}}
+QToolButton#SignatureButton:hover, QToolButton#SignatureButton:focus {{
+    border-color: {t.accent};
+}}
+QToolButton#ColorButton {{
+    background: {t.surface};
+    border: 1px solid {t.border};
+    padding: 4px 8px;
+}}
+QToolButton#ColorButton:hover {{
+    border-color: {t.border_strong};
+}}
+QToolButton#ColorButton:focus {{
+    border-color: {t.accent};
+}}
 QToolButton#LangButton {{
     padding: 5px 7px 5px 5px;
     font-size: 8.5pt;

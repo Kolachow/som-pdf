@@ -1,0 +1,387 @@
+"""Panel właściwości zaznaczonych obiektów (albo narzędzia, którym zaraz powstanie nowy)."""
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget,
+                               QWidgetAction)
+
+from .. import icons
+from ..i18n import N_, tr
+from ..theme import Theme
+from . import typeset
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, RECT, SIGNATURE, TEXT, WATERMARK, Obj)
+
+KIND_NAMES = {TEXT: N_("Tekst"), IMAGE: N_("Obraz"), RECT: N_("Prostokąt"), ELLIPSE: N_("Elipsa"), LINE: N_("Linia"),
+              ARROW: N_("Strzałka"), INK: N_("Rysunek odręczny")}
+ROLE_NAMES = {WATERMARK: N_("Znak wodny"), SIGNATURE: N_("Podpis")}
+SIZES = ("6", "7", "8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "60", "72", "96", "144")
+WIDTHS = ("0.5", "0.75", "1", "1.5", "2", "3", "4", "6", "8", "12")
+ANGLES = ("-90", "-45", "-15", "0", "15", "45", "90", "180")
+SPACINGS = ("1", "1.15", "1.25", "1.5", "2", "3")
+PALETTE = ("#000000", "#4D4D4D", "#999999", "#FFFFFF", "#C0281C", "#E07B1A", "#F2C21A", "#FFF2A8",
+           "#2E8B44", "#1B7F8C", "#1F4E9E", "#203080", "#7A3FA0", "#C2417F", "#8A5A2B", "#CFE3F7")
+DASH_NAMES = (("", N_("Ciągła")), ("dash", N_("Kreskowana")), ("dot", N_("Kropkowana")))
+
+
+def number(text: str) -> "float | None":
+    try:
+        return float(text.replace(",", ".").strip())
+    except ValueError:
+        return None
+
+
+def swatch(color: str, theme: Theme, size: int = 18, dpr: float = 2.0) -> QIcon:
+    pm = QPixmap(round(size * dpr), round(size * dpr))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor(theme.border_strong), 1))
+    p.setBrush(QColor(color) if color else QColor(theme.surface))
+    p.drawRoundedRect(1, 1, size - 2, size - 2, 4, 4)
+    if not color:
+        p.setPen(QPen(QColor(theme.danger), 1.6))
+        p.drawLine(4, size - 4, size - 4, 4)
+    p.end()
+    return QIcon(pm)
+
+
+def label(text: str, buddy: "QWidget | None" = None) -> QLabel:
+    """Podpis nad polem."""
+    lab = QLabel(text)
+    lab.setObjectName("SectionLabel")
+    if buddy is not None:
+        lab.setBuddy(buddy)
+        buddy.setAccessibleName(text)
+    return lab
+
+
+def segments(choices) -> "tuple[QButtonGroup, QHBoxLayout]":
+    """Przełącznik: przyciski obok siebie, wciśnięty jeden."""
+    group = QButtonGroup()
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    for i, (_code, text) in enumerate(choices):
+        b = QPushButton(text)
+        b.setCheckable(True)
+        b.setAutoDefault(False)
+        b.setObjectName("Segment")
+        b.setCursor(Qt.PointingHandCursor)
+        group.addButton(b, i)
+        row.addWidget(b, 1)
+    group.button(0).setChecked(True)
+    return group, row
+
+
+class FontBox(QFontComboBox):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFontFilters(QFontComboBox.ScalableFonts)
+        self.setMinimumContentsLength(12)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, e) -> None:
+        super().wheelEvent(e) if self.hasFocus() else e.ignore()
+
+
+class ColorButton(QToolButton):
+    """Kolor: gotowe próbki, dowolny kolor, ewentualnie „brak”."""
+    picked = Signal(str)
+
+    def __init__(self, theme: Theme, none: bool = False, parent=None) -> None:
+        super().__init__(parent)
+        self.theme, self.none = theme, none
+        self.color = "#000000"
+        self.setPopupMode(QToolButton.InstantPopup)
+        self.setIconSize(QSize(20, 20))
+        self.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setObjectName("ColorButton")
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFocusPolicy(Qt.TabFocus)                    # kliknięcie nie kończy pisania w polu tekstowym
+        menu = QMenu(self)
+        grid = QWidget()
+        g = QGridLayout(grid)
+        g.setContentsMargins(6, 4, 6, 4)
+        g.setSpacing(2)
+        for i, c in enumerate(PALETTE):
+            b = QToolButton()
+            b.setIcon(swatch(c, theme, 20))
+            b.setIconSize(QSize(20, 20))
+            b.setAutoRaise(True)
+            b.setAccessibleName(c)
+            b.setToolTip(c)
+            b.clicked.connect(lambda _=False, c=c: (menu.close(), self._pick(c)))
+            g.addWidget(b, i // 8, i % 8)
+        act = QWidgetAction(menu)
+        act.setDefaultWidget(grid)
+        menu.addAction(act)
+        menu.addSeparator()
+        if none:
+            menu.addAction(tr("Brak", ctx="kolor")).triggered.connect(lambda: self._pick(""))
+        menu.addAction(tr("Inny kolor…")).triggered.connect(self._other)
+        self.setMenu(menu)
+        self.set_color(self.color)
+
+    def set_color(self, color: str) -> None:
+        self.color = color
+        self.setIcon(swatch(color, self.theme, 20))
+        self.setText(color.upper() if color else tr("Brak", ctx="kolor"))
+
+    def _pick(self, color: str) -> None:
+        self.set_color(color)
+        self.picked.emit(color)
+
+    def _other(self) -> None:
+        c = QColorDialog.getColor(QColor(self.color or "#000000"), self.window(), tr("Kolor"))
+        if c.isValid():
+            self._pick(c.name())
+
+
+class Props(QFrame):
+    changed = Signal(object, str)                           # {pole: wartość}, klucz łączenia zmian
+    command = Signal(str)                                   # front back duplicate delete
+
+    def __init__(self, theme: Theme, parent=None) -> None:
+        super().__init__(parent)
+        self.theme = theme
+        self._filling = False
+        self.setObjectName("Panel")
+        self.setFixedWidth(276)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(2, 4, 2, 4)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setFocusPolicy(Qt.NoFocus)
+        outer.addWidget(area)
+        body = QWidget()
+        area.setWidget(body)
+        self.lay = QVBoxLayout(body)
+        self.lay.setContentsMargins(14, 12, 14, 12)
+        self.lay.setSpacing(12)
+        self.title = QLabel()
+        self.title.setObjectName("PanelTitle")
+        self.title.setWordWrap(True)
+        self.lay.addWidget(self.title)
+        self.hint = QLabel()
+        self.hint.setObjectName("Muted")
+        self.hint.setWordWrap(True)
+        self.lay.addWidget(self.hint)
+        self._build_text()
+        self._build_figure()
+        self._build_common()
+        self.lay.addStretch(1)
+
+    # ------------------------------------------------------------- budowa
+    def _group(self) -> "tuple[QWidget, QVBoxLayout]":
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        self.lay.addWidget(w)
+        return w, v
+
+    def _row(self, layout, *pairs) -> None:
+        """Pola obok siebie, każde z podpisem nad sobą."""
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        for text, widget, stretch in pairs:
+            col = QVBoxLayout()
+            col.setSpacing(3)
+            col.addWidget(label(text, widget))
+            col.addWidget(widget)
+            row.addLayout(col, stretch)
+        layout.addLayout(row)
+
+    def _tool(self, icon: str, tip: str, checkable: bool = False) -> QToolButton:
+        b = QToolButton()
+        b.setIcon(icons.icon(icon, self.theme))
+        b.setIconSize(QSize(18, 18))
+        b.setCheckable(checkable)
+        b.setAutoRaise(True)
+        b.setToolTip(tip)
+        b.setAccessibleName(tip)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setFocusPolicy(Qt.TabFocus)
+        return b
+
+    def _values(self, values, field: str, low: float, high: float) -> QComboBox:
+        c = QComboBox()
+        c.setEditable(True)
+        c.setInsertPolicy(QComboBox.NoInsert)
+        c.setMinimumContentsLength(4)
+        c.setFocusPolicy(Qt.StrongFocus)
+        c.addItems(values)
+
+        def done(*_a) -> None:
+            v = number(c.currentText())
+            if v is not None and not self._filling:
+                self._emit(field, min(high, max(low, v)))
+        c.activated.connect(done)
+        c.lineEdit().editingFinished.connect(done)
+        return c
+
+    def _emit(self, field: str, value, merge: str = "") -> None:
+        if not self._filling:
+            self.changed.emit({field: value}, merge)
+
+    def _build_text(self) -> None:
+        self.text_box, v = self._group()
+        self.font_ = FontBox()
+        self.font_.currentFontChanged.connect(lambda f: self._emit("font", f.family()))
+        v.addWidget(label(tr("Czcionka"), self.font_))
+        v.addWidget(self.font_)
+        self.size = self._values(SIZES, "size", 2, 1000)
+        self.spacing = self._values(SPACINGS, "spacing", 0.5, 5)
+        self._row(v, (tr("Rozmiar (pt)"), self.size, 1), (tr("Odstęp wierszy"), self.spacing, 1))
+        row = QHBoxLayout()
+        row.setSpacing(2)
+        self.bold = self._tool("bold", tr("Pogrubienie"), True)
+        self.italic = self._tool("italic", tr("Kursywa"), True)
+        self.underline = self._tool("underline", tr("Podkreślenie"), True)
+        for b, f in ((self.bold, "bold"), (self.italic, "italic"), (self.underline, "underline")):
+            b.clicked.connect(lambda on, f=f: self._emit(f, bool(on)))
+            row.addWidget(b)
+        row.addStretch(1)
+        self.align = QButtonGroup(self)
+        for i, (name, tip) in enumerate((("align-left", tr("Do lewej")), ("align-center", tr("Do środka")),
+                                         ("align-right", tr("Do prawej")), ("align-justify", tr("Wyjustuj")))):
+            b = self._tool(name, tip, True)
+            self.align.addButton(b, i)
+            row.addWidget(b)
+        self.align.idClicked.connect(lambda i: self._emit("align", ("left", "center", "right", "justify")[i]))
+        v.addLayout(row)
+        self.color = ColorButton(self.theme)
+        self.color.picked.connect(lambda c: self._emit("color", c))
+        v.addWidget(label(tr("Kolor"), self.color))
+        v.addWidget(self.color)
+
+    def _build_figure(self) -> None:
+        self.figure_box, v = self._group()
+        self.stroke = ColorButton(self.theme, none=True)
+        self.stroke.picked.connect(lambda c: self._emit("stroke", c))
+        self.line_color = ColorButton(self.theme)
+        self.line_color.picked.connect(lambda c: self._emit("stroke", c))
+        self.width_ = self._values(WIDTHS, "width", 0.1, 200)
+        self.dash = QComboBox()
+        for code, name in DASH_NAMES:
+            self.dash.addItem(tr(name), code)
+        self.dash.activated.connect(lambda _i: self._emit("dash", self.dash.currentData()))
+        v.addWidget(label(tr("Kolor linii"), self.stroke))
+        v.addWidget(self.stroke)
+        v.addWidget(self.line_color)
+        self._row(v, (tr("Grubość (pt)"), self.width_, 2), (tr("Rodzaj linii"), self.dash, 3))
+        self.fill = ColorButton(self.theme, none=True)
+        self.fill.picked.connect(lambda c: self._emit("fill", c))
+        self.fill_label = label(tr("Wypełnienie"), self.fill)
+        v.addWidget(self.fill_label)
+        v.addWidget(self.fill)
+
+    def _build_common(self) -> None:
+        self.common_box, v = self._group()
+        self.opacity = QSlider(Qt.Horizontal)
+        self.opacity.setRange(5, 100)
+        self.opacity.setPageStep(10)
+        self.opacity_label = QLabel()
+        self.opacity_label.setObjectName("Muted")
+        self.opacity_label.setMinimumWidth(self.opacity_label.fontMetrics().horizontalAdvance("100%") + 4)
+        self.opacity_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.opacity.valueChanged.connect(self._opacity_changed)
+        v.addWidget(label(tr("Krycie"), self.opacity))
+        row = QHBoxLayout()
+        row.addWidget(self.opacity, 1)
+        row.addWidget(self.opacity_label)
+        v.addLayout(row)
+        self.angle = self._values(ANGLES, "angle", -180, 180)
+        self.angle_label = label(tr("Obrót (°)"), self.angle)
+        v.addWidget(self.angle_label)
+        v.addWidget(self.angle)
+        self.commands = QWidget()
+        row = QHBoxLayout(self.commands)
+        row.setContentsMargins(0, 6, 0, 0)
+        row.setSpacing(2)
+        for icon, tip, name in (("bring-to-front", tr("Przenieś na wierzch"), "front"),
+                                ("send-to-back", tr("Przenieś na spód"), "back"),
+                                ("copy", tr("Duplikuj (Ctrl+D)"), "duplicate"), ("trash-2", tr("Usuń (Del)"), "delete")):
+            b = self._tool(icon, tip)
+            b.clicked.connect(lambda _=False, n=name: self.command.emit(n))
+            row.addWidget(b)
+        row.addStretch(1)
+        v.addWidget(self.commands)
+
+    def _opacity_changed(self, v: int) -> None:
+        self.opacity_label.setText(f"{v}%")
+        self._emit("opacity", v / 100, "opacity")
+
+    # ------------------------------------------------------------- stan
+    def show_objects(self, objs: "list[Obj]", tool: "Obj | None", page_count: int) -> None:
+        """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź."""
+        shown = objs or ([tool] if tool is not None else [])
+        self._filling = True
+        try:
+            if not shown:
+                self.title.setText(tr("Właściwości"))
+                self.hint.setText(tr("Wybierz narzędzie na górze albo kliknij obiekt dopisany do strony.\n\n"
+                                     "Dwuklik na tekście – zmiana wpisu."))
+            elif len(objs) > 1:
+                self.title.setText(tr("Zaznaczone obiekty: {n}", n=len(objs)))
+            else:
+                o = shown[0]
+                self.title.setText(tr(ROLE_NAMES[o.role]) if o.role in ROLE_NAMES else tr(KIND_NAMES[o.kind]))
+            self.hint.setVisible(not shown or not objs)
+            if shown and not objs:
+                self.hint.setText({
+                    TEXT: tr("Kliknij na stronie, gdzie ma być tekst, albo narysuj pole o stałej szerokości."),
+                    INK: tr("Rysuj po stronie z wciśniętym przyciskiem myszy."),
+                }.get(shown[0].kind, tr("Narysuj kształt na stronie (Shift – równe boki albo kąty co 15°).")))
+            kinds = {o.kind for o in shown}
+            texts = [o for o in shown if o.kind == TEXT]
+            figures = [o for o in shown if o.kind not in (TEXT, IMAGE)]
+            self.text_box.setVisible(bool(texts) and kinds == {TEXT})
+            self.figure_box.setVisible(bool(figures) and not kinds & {TEXT, IMAGE})
+            self.common_box.setVisible(bool(shown))
+            self.commands.setVisible(bool(objs))
+            if texts:
+                self._fill_text(texts[0])
+            if figures:
+                self._fill_figure(figures)
+            if shown:
+                self.opacity.setValue(round(shown[0].opacity * 100))
+                self.opacity_label.setText(f"{self.opacity.value()}%")
+                turn = bool(objs) and len(objs) == 1 and objs[0].kind not in LINES
+                self.angle.setVisible(turn)
+                self.angle_label.setVisible(turn)
+                self.angle.setEditText(f"{shown[0].angle:g}")
+        finally:
+            self._filling = False
+
+    def _fill_text(self, o: Obj) -> None:
+        family = o.font or typeset.default_family()
+        if self.font_.currentFont().family() != family:
+            self.font_.setCurrentFont(QFont(family))
+        self.size.setEditText(f"{o.size:g}")
+        self.spacing.setEditText(f"{o.spacing:g}")
+        bold, italic = typeset.faces(family)
+        self.bold.setEnabled(bold)
+        self.italic.setEnabled(italic)
+        self.bold.setChecked(o.bold and bold)
+        self.italic.setChecked(o.italic and italic)
+        self.underline.setChecked(o.underline)
+        self.align.button(("left", "center", "right", "justify").index(o.align)).setChecked(True)
+        self.color.set_color(o.color)
+
+    def _fill_figure(self, objs: "list[Obj]") -> None:
+        o = objs[0]
+        closed = all(x.kind in (RECT, ELLIPSE) for x in objs)
+        self.stroke.setVisible(closed)
+        self.line_color.setVisible(not closed)
+        (self.stroke if closed else self.line_color).set_color(o.stroke)
+        self.fill.setVisible(closed)
+        self.fill_label.setVisible(closed)
+        self.fill.set_color(o.fill)
+        self.width_.setEditText(f"{o.width:g}")
+        self.dash.setCurrentIndex(max(0, self.dash.findData(o.dash)))

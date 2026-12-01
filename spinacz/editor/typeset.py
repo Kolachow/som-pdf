@@ -1,0 +1,562 @@
+"""Tekst: układ robi Qt (każde pismo, także od prawej, z czcionkami zastępczymi), a PDF dostaje gotowe glify na gotowych
+miejscach i tę część czcionki, której potrzebuje – ekran i plik wyglądają tak samo.
+
+Czcionka trafia do pliku jako TrueType (podzbiór glifów). Czcionki zmienne i z krzywymi CFF są zapisywane jako kształty
+(Type3), a kolorowe (emoji) – jako obrazek; w obu przypadkach tekst można dalej zaznaczyć, poza obrazkami."""
+from __future__ import annotations
+
+import hashlib
+import re
+import struct
+import zlib
+from collections import OrderedDict
+from dataclasses import dataclass, replace
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QColor, QFont, QFontDatabase, QGlyphRun, QImage, QPainter, QPainterPath, QRawFont, QTextBlockFormat,
+                           QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextOption)
+
+from ..edit.overlay import Res
+from ..edit.patch import numbers as exact
+from .objects import ALIGN, Obj
+
+K = 10                                                      # układ liczony w dziesiątych punktu – rozmiary 0,5 pt są całkowite
+EMOJI_SCALE = 5                                             # piksele na punkt w kolorowych znakach
+# bez AlignAbsolute Qt zamienia strony w piśmie od prawej
+_ALIGN = dict(zip(ALIGN, (Qt.AlignLeft | Qt.AlignAbsolute, Qt.AlignHCenter, Qt.AlignRight | Qt.AlignAbsolute, Qt.AlignJustify)))
+RESTRICTED = 0x0002                                         # OS/2 fsType: czcionki nie wolno osadzać
+
+
+def numbers(*v: float) -> bytes:
+    return exact(*(round(x, 4) for x in v))
+
+
+_faces: "dict[str, tuple[bool, bool]]" = {}
+
+
+def faces(family: str) -> "tuple[bool, bool]":
+    """Czy rodzina ma krój pogrubiony i pochyły (sztucznych nie robimy – w pliku ich nie ma)."""
+    if family not in _faces:
+        styles = QFontDatabase.styles(family)
+        _faces[family] = (any(QFontDatabase.bold(family, s) for s in styles), any(QFontDatabase.italic(family, s) for s in styles))
+    return _faces[family]
+
+
+def qfont(o: Obj) -> QFont:
+    f = QFont(o.font or default_family())
+    f.setPixelSize(max(1, round(o.size * K)))
+    f.setHintingPreference(QFont.PreferNoHinting)
+    f.setStyleStrategy(QFont.PreferAntialias)
+    bold, italic = faces(f.family())
+    f.setBold(o.bold and bold)
+    f.setItalic(o.italic and italic)
+    f.setUnderline(o.underline)
+    f.setKerning(True)
+    return f
+
+
+def default_family() -> str:
+    have = set(families())
+    return next((f for f in ("Arial", "Segoe UI", "Calibri") if f in have), QFont().family())
+
+
+_embed: "dict[str, bool]" = {}
+
+
+def embeddable(family: str) -> bool:
+    """Czy twórca czcionki pozwala dołączać ją do plików."""
+    if family not in _embed:
+        table = bytes(QRawFont.fromFont(QFont(family)).fontTable("OS/2"))
+        kind = struct.unpack(">H", table[8:10])[0] if len(table) >= 10 else 0
+        _embed[family] = not (kind & RESTRICTED and not kind & 0x000C)
+    return _embed[family]
+
+
+_families: "list[str]" = []
+
+
+def families() -> "list[str]":
+    """Rodziny czcionek, które można wpisać do PDF."""
+    if not _families:
+        for f in QFontDatabase.families():
+            if f.startswith("@") or QFontDatabase.isPrivateFamily(f) or not QFontDatabase.isSmoothlyScalable(f):
+                continue
+            _families.append(f)
+    return _families
+
+
+def document(o: Obj) -> QTextDocument:
+    """Dokument Qt w skali K: ten sam służy do pisania, rysowania na ekranie i zapisu."""
+    d = QTextDocument()
+    d.setUndoRedoEnabled(False)
+    d.setDocumentMargin(0)
+    d.setUseDesignMetrics(True)
+    setup(d, o)
+    d.setPlainText(o.text)
+    style(d, o)
+    return d
+
+
+def setup(d: QTextDocument, o: Obj) -> None:
+    d.setDefaultFont(qfont(o))
+    opt = QTextOption(_ALIGN[o.align])
+    opt.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere if o.wrap else QTextOption.NoWrap)
+    opt.setUseDesignMetrics(True)
+    d.setDefaultTextOption(opt)
+
+
+def style(d: QTextDocument, o: Obj) -> None:
+    """Wygląd całego tekstu (jeden na obiekt) i szerokość."""
+    c = QTextCursor(d)
+    c.select(QTextCursor.Document)
+    ch = QTextCharFormat()
+    ch.setFont(qfont(o))
+    ch.setForeground(QColor(o.color))
+    c.setCharFormat(ch)
+    c.setBlockCharFormat(ch)                                # także dla pustego wiersza
+    b = QTextBlockFormat()
+    b.setAlignment(_ALIGN[o.align])
+    b.setLineHeight(o.spacing * 100, QTextBlockFormat.ProportionalHeight.value)
+    c.setBlockFormat(b)
+    fit(d, o)
+
+
+def fit(d: QTextDocument, o: Obj) -> None:
+    if o.wrap:
+        d.setTextWidth(max(1.0, o.w * K))
+    else:
+        d.setTextWidth(-1)
+        d.setTextWidth(max(1.0, d.idealWidth()))
+
+
+def size_of(d: QTextDocument, o: Obj) -> "tuple[float, float]":
+    s = d.size()
+    return (o.w if o.wrap else s.width() / K), s.height() / K
+
+
+_docs: "OrderedDict[tuple, QTextDocument]" = OrderedDict()
+
+
+def cached(o: Obj) -> QTextDocument:
+    key = (o.text, o.font, o.size, o.bold, o.italic, o.underline, o.align, o.spacing, o.color, o.wrap, o.w if o.wrap else 0.0)
+    d = _docs.get(key)
+    if d is None:
+        d = _docs[key] = document(o)
+        while len(_docs) > 200:
+            _docs.popitem(last=False)
+    else:
+        _docs.move_to_end(key)
+    return d
+
+
+def measured(o: Obj) -> Obj:
+    """Obiekt tekstowy z wysokością (i szerokością, gdy się nie zawija) według treści; kotwica wyrównania zostaje."""
+    w, h = size_of(cached(o), o)
+    dx = {"center": (o.w - w) / 2, "right": o.w - w}.get(o.align, 0.0)
+    out = replace(o, w=max(w, 1.0), h=max(h, 1.0))
+    if not o.angle:
+        return replace(out, x=o.x + dx)
+    # przy obrocie wokół środka ma zostać na miejscu ten sam róg
+    from ..edit.dom import apply
+    ax, ay = apply(o.matrix(), dx, 0.0)
+    bx, by = apply(out.matrix(), 0.0, 0.0)
+    return out.moved(ax - bx, ay - by)
+
+
+# ---- glify --------------------------------------------------------------------------------------
+
+@dataclass
+class Run:
+    font: QRawFont
+    size: float                                             # punkty
+    glyphs: "list[tuple[int, float, float, str]]"           # (glif, x, y linii pisma, znaki) – punkty, układ obiektu
+    ref: "QGlyphRun | None" = None
+    offset: "tuple[float, float]" = (0.0, 0.0)
+
+
+def runs(o: Obj) -> "list[Run]":
+    d = cached(o)
+    d.documentLayout().documentSize()                       # wymusza układ
+    out: "list[Run]" = []
+    block = d.begin()
+    while block.isValid():
+        lay = block.layout()
+        text = block.text()
+        units = text.encode("utf-16-le", "surrogatepass")               # Qt liczy znaki w jednostkach UTF-16
+        at = lay.position()
+        found = lay.glyphRuns(0, len(units) // 2, QTextLayout.GlyphRunRetrievalFlag.RetrieveAll) if text else ()
+        stops = _stops(lay, [g.stringIndexes() for g in found], len(units) // 2)
+        for g in found:
+            font = g.rawFont()
+            idx, pos = g.glyphIndexes(), g.positions()
+            glyphs = [(gid, (p.x() + at.x()) / K, (p.y() + at.y()) / K, s)
+                      for gid, p, s in zip(idx, pos, _clusters(units, g.stringIndexes(), len(idx), stops))]
+            out.append(Run(font, font.pixelSize() / K, glyphs, g, (at.x(), at.y())))
+        block = block.next()
+    return out
+
+
+def underlines(o: Obj) -> "list[tuple[float, float, float, float]]":
+    """(x, y środka, długość, grubość) – jedna kreska na wiersz, według czcionki tekstu."""
+    font = QRawFont.fromFont(qfont(o))
+    t = max(font.lineThickness(), font.pixelSize() / 20)
+    under = max(font.underlinePosition(), font.pixelSize() / 20)
+    out = []
+    block = cached(o).begin()
+    while block.isValid():
+        lay = block.layout()
+        for i in range(lay.lineCount()):
+            line = lay.lineAt(i)
+            r = line.naturalTextRect()
+            if line.textLength() and r.width() > 0:
+                y = line.y() + line.ascent() + under + lay.position().y()
+                out.append(tuple(v / K for v in (r.left() + lay.position().x(), y, r.width(), t)))
+        block = block.next()
+    return out
+
+
+def _stops(lay: QTextLayout, runs, length: int) -> "dict[int, int]":
+    """Gdzie kończą się znaki zaczynające się w danym miejscu: tam, gdzie zaczynają się następne albo kończy wiersz."""
+    ends = {lay.lineAt(i).textStart() for i in range(lay.lineCount())} | {length}
+    starts = sorted({i for where in runs for i in where} | ends)
+    return dict(zip(starts, starts[1:]))
+
+
+def _clusters(units: bytes, where, count: int, stops: "dict[int, int]") -> "list[str]":
+    """Znaki każdego glifu: pierwszy glif znaku (albo połączenia znaków) dostaje wszystkie, następne – nic."""
+    if len(where) != count:
+        return [""] * count
+    seen: "set[int]" = set()
+    out = []
+    for w in where:
+        out.append("" if w in seen else units[2 * w:2 * min(stops.get(w, w + 1), w + 16)].decode("utf-16-le", "replace"))
+        seen.add(w)
+    return out
+
+
+# ---- czcionki -----------------------------------------------------------------------------------
+
+def _name(font: QRawFont) -> str:
+    base = re.sub(r"[^A-Za-z0-9-]", "", f"{font.familyName()}-{font.styleName()}") or "Font"
+    return base[:60]
+
+
+class FontPool:
+    """Czcionki użyte w jednym zapisie: najpierw wszystkie napisy zgłaszają glify, potem każda czcionka powstaje raz."""
+
+    def __init__(self) -> None:
+        self._fonts: "OrderedDict[tuple, _Font]" = OrderedDict()
+
+    def of(self, font: QRawFont) -> "_Font":
+        key = (font.familyName(), font.styleName(), font.weight(), font.style().value)
+        f = self._fonts.get(key)
+        if f is None:
+            f = self._fonts[key] = _Font(font)
+        return f
+
+    def add(self, o: Obj) -> None:
+        for r in runs(o):
+            f = self.of(r.font)
+            for gid, _, _, s in r.glyphs:
+                f.use(gid, s)
+
+
+class _Font:
+    def __init__(self, font: QRawFont) -> None:
+        self.raw = font
+        self.used: "dict[int, str]" = {}
+        self._parts: "list | None" = None
+        tables = {t: len(font.fontTable(t)) for t in ("glyf", "loca", "fvar", "COLR", "CBDT", "sbix", "SVG ")}
+        self.color = any(tables[t] for t in ("COLR", "CBDT", "sbix", "SVG "))
+        self.truetype = bool(tables["glyf"] and tables["loca"]) and not tables["fvar"]
+        self.upem = font.unitsPerEm() or 1000.0
+
+    def use(self, gid: int, text: str) -> None:
+        if text and not self.used.get(gid):
+            self.used[gid] = text
+        else:
+            self.used.setdefault(gid, "")
+        self._parts = None
+
+    def parts(self) -> "list[tuple[Res, dict[int, bytes]]]":
+        """[(zasób, {glif: kod})] – Type3 mieści najwyżej 255 glifów, więc bywa ich kilka."""
+        if self._parts is None:
+            gids = sorted(self.used)
+            if self.truetype:
+                self._parts = [(_truetype(self.raw, self.used, self.upem), {g: struct.pack(">H", g) for g in gids})]
+            else:
+                self._parts = [(_type3(self.raw, part, self.used), {g: bytes([i + 1]) for i, g in enumerate(part)})
+                               for part in (gids[i:i + 255] for i in range(0, len(gids), 255))]
+        return self._parts
+
+    def advance(self, gid: int) -> float:
+        """Szerokość glifu w tysięcznych rozmiaru."""
+        r = QRawFont(self.raw)
+        r.setPixelSize(1000)
+        p = r.advancesForGlyphIndexes([gid])
+        return p[0].x() if p else 0.0
+
+
+def _flate(data: bytes, extra: str = "") -> "tuple[str, bytes]":
+    return f"<</Filter/FlateDecode{extra}>>", zlib.compress(data, 9)
+
+
+def _pdf_string(s: str) -> str:
+    return s.encode("utf-16-be", "surrogatepass").hex().upper()
+
+
+def _to_unicode(pairs: "list[tuple[bytes, str]]") -> bytes:
+    width = len(pairs[0][0]) if pairs else 2
+    rows = [f"<{code.hex().upper()}> <{_pdf_string(s)}>" for code, s in pairs if s]
+    out = ["/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+           "/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def",
+           "/CMapName /Adobe-Identity-UCS def /CMapType 2 def",
+           f"1 begincodespacerange <{'00' * width}> <{'FF' * width}> endcodespacerange"]
+    for i in range(0, len(rows), 100):
+        part = rows[i:i + 100]
+        out += [f"{len(part)} beginbfchar", *part, "endbfchar"]
+    out.append("endcmap CMapName currentdict /CMap defineresource pop end end")
+    return "\n".join(out).encode("ascii")
+
+
+def _truetype(font: QRawFont, used: "dict[int, str]", upem: float) -> Res:
+    data = subset(font, set(used))
+    big = QRawFont(font)
+    big.setPixelSize(1000)
+    gids = sorted(used)
+    widths = " ".join(f"{g} [{p.x():.4g}]" for g, p in zip(gids, big.advancesForGlyphIndexes(gids)))
+    head = bytes(font.fontTable("head"))
+    box = " ".join(f"{v * 1000 / upem:.0f}" for v in struct.unpack(">4h", head[36:44]))
+    tag = "".join(chr(65 + b % 26) for b in hashlib.sha256(data).digest()[:6])
+    name = f"{tag}+{_name(font)}"
+    italic = font.style() != QFont.StyleNormal
+    return Res.make("Font", (
+        (f"<</Type/Font/Subtype/Type0/BaseFont/{name}/Encoding/Identity-H/DescendantFonts[@1@]/ToUnicode @4@>>", None),
+        (f"<</Type/Font/Subtype/CIDFontType2/BaseFont/{name}/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>"
+         f"/FontDescriptor @2@/CIDToGIDMap/Identity/DW 0/W[{widths}]>>", None),
+        (f"<</Type/FontDescriptor/FontName/{name}/Flags {4 | (64 if italic else 0)}/FontBBox[{box}]"
+         f"/ItalicAngle {-12 if italic else 0}/Ascent {big.ascent():.0f}/Descent {-abs(big.descent()):.0f}"
+         f"/CapHeight {big.capHeight():.0f}/StemV {160 if font.weight() >= 600 else 80}/FontFile2 @3@>>", None),
+        _flate(data, f"/Length1 {len(data)}"),
+        _flate(_to_unicode([(struct.pack(">H", g), used[g]) for g in gids])),
+    ))
+
+
+def subset(font: QRawFont, gids: "set[int]") -> bytes:
+    """Czcionka TrueType z samymi potrzebnymi glifami (numery zostają)."""
+    def table(tag: str) -> bytes:
+        return bytes(font.fontTable(tag))
+
+    head, maxp, hhea, hmtx, loca, glyf = (bytearray(table(t)) for t in ("head", "maxp", "hhea", "hmtx", "loca", "glyf"))
+    total = struct.unpack(">H", maxp[4:6])[0]
+    long_loca = struct.unpack(">h", head[50:52])[0]
+    offsets = (struct.unpack(f">{total + 1}I", loca[:4 * (total + 1)]) if long_loca
+               else [2 * v for v in struct.unpack(f">{total + 1}H", loca[:2 * (total + 1)])])
+    keep = {g for g in gids if g < total} | {0}
+    todo = list(keep)
+    while todo:                                             # glify złożone potrzebują swoich części
+        g = todo.pop()
+        a, b = offsets[g], offsets[g + 1]
+        if b - a < 10 or struct.unpack(">h", glyf[a:a + 2])[0] >= 0:
+            continue
+        at = a + 10
+        while True:
+            flags, part = struct.unpack(">HH", glyf[at:at + 4])
+            if part < total and part not in keep:
+                keep.add(part)
+                todo.append(part)
+            at += 4 + (4 if flags & 1 else 2) + (2 if flags & 8 else 4 if flags & 0x40 else 8 if flags & 0x80 else 0)
+            if not flags & 0x20:
+                break
+    count = max(keep) + 1
+    body, where = bytearray(), [0]
+    for g in range(count):
+        if g in keep:
+            body += glyf[offsets[g]:offsets[g + 1]]
+            body += b"\0" * (-len(body) % 4)
+        where.append(len(body))
+    metrics = struct.unpack(">H", hhea[34:36])[0]
+    wide = bytearray()
+    for g in range(count):
+        if g not in keep:
+            wide += b"\0\0\0\0"
+        elif g < metrics:
+            wide += hmtx[4 * g:4 * g + 4]
+        else:
+            side = 4 * metrics + 2 * (g - metrics)
+            wide += hmtx[4 * (metrics - 1):4 * (metrics - 1) + 2] + (hmtx[side:side + 2] or b"\0\0")
+    struct.pack_into(">H", maxp, 4, count)
+    struct.pack_into(">H", hhea, 34, count)
+    struct.pack_into(">I", head, 8, 0)
+    struct.pack_into(">h", head, 50, 1)
+    tables = {"cvt ": table("cvt "), "fpgm": table("fpgm"), "glyf": bytes(body), "head": bytes(head), "hhea": bytes(hhea),
+              "hmtx": bytes(wide), "loca": struct.pack(f">{count + 1}I", *where), "maxp": bytes(maxp), "prep": table("prep")}
+    tables = {t: d for t, d in tables.items() if d}
+    n = len(tables)
+    power = max(p for p in range(5) if 2 ** p <= n)
+    out = bytearray(struct.pack(">IHHHH", 0x00010000, n, 16 * 2 ** power, power, 16 * n - 16 * 2 ** power))
+    at = 12 + 16 * n
+    blob = bytearray()
+    for t, d in sorted(tables.items()):
+        pad = d + b"\0" * (-len(d) % 4)
+        out += struct.pack(">4sIII", t.encode("ascii"), sum(struct.unpack(f">{len(pad) // 4}I", pad)) & 0xFFFFFFFF,
+                           at + len(blob), len(d))
+        blob += pad
+    return bytes(out + blob)
+
+
+def path_ops(path: QPainterPath, close: bool = True) -> bytes:
+    """Ścieżka Qt jako operatory PDF (bez rysowania)."""
+    out = []
+    i, n = 0, path.elementCount()
+    opened = False
+    while i < n:
+        e = path.elementAt(i)
+        if e.type == QPainterPath.MoveToElement:
+            if opened and close:
+                out.append(b"h")
+            out.append(numbers(e.x, e.y) + b" m")
+            opened = True
+        elif e.type == QPainterPath.LineToElement:
+            out.append(numbers(e.x, e.y) + b" l")
+        else:
+            a, b = path.elementAt(i + 1), path.elementAt(i + 2)
+            out.append(numbers(e.x, e.y, a.x, a.y, b.x, b.y) + b" c")
+            i += 2
+        i += 1
+    if opened and close:
+        out.append(b"h")
+    return b"\n".join(out)
+
+
+def _type3(font: QRawFont, gids: "list[int]", used: "dict[int, str]") -> Res:
+    big = QRawFont(font)
+    big.setPixelSize(1000)
+    advances = [p.x() for p in big.advancesForGlyphIndexes(gids)]
+    paths = [big.pathForGlyph(g) for g in gids]
+    box = QRectF()
+    for p in paths:
+        box = box.united(p.boundingRect())
+    procs, streams = [], []
+    for i, (g, adv, p) in enumerate(zip(gids, advances, paths)):
+        r = p.boundingRect()
+        body = numbers(adv, 0, r.left(), r.top(), r.right(), r.bottom()) + b" d1\n" + (path_ops(p) + b"\nf" if not p.isEmpty() else b"")
+        procs.append(f"/g{g} @{i + 2}@")
+        streams.append(_flate(body))
+    names = " ".join(f"/g{g}" for g in gids)
+    widths = " ".join(f"{a:.4g}" for a in advances)
+    return Res.make("Font", (
+        (f"<</Type/Font/Subtype/Type3/Name/{_name(font)}/FontMatrix[.001 0 0 -.001 0 0]/Resources<<>>"
+         f"/FontBBox[{box.left():.0f} {box.top():.0f} {box.right():.0f} {box.bottom():.0f}]"
+         f"/FirstChar 1/LastChar {len(gids)}/Widths[{widths}]/Encoding<</Type/Encoding/Differences[1 {names}]>>"
+         f"/CharProcs<<{''.join(procs)}>>/ToUnicode @1@>>", None),
+        _flate(_to_unicode([(bytes([i + 1]), used[g]) for i, g in enumerate(gids)])),
+        *streams,
+    ))
+
+
+# ---- treść PDF ----------------------------------------------------------------------------------
+
+def rgb(color: str) -> bytes:
+    c = QColor(color)
+    return numbers(round(c.redF(), 4), round(c.greenF(), 4), round(c.blueF(), 4))
+
+
+def content(o: Obj, pool: FontPool) -> "tuple[bytes, list[Res]]":
+    """Operatory rysujące tekst w układzie obiektu (y w dół) i potrzebne zasoby."""
+    out, res = [rgb(o.color) + b" rg"], {}
+    for r in runs(o):
+        font = pool.of(r.font)
+        if font.color:
+            image, box = _picture(r, o.color)
+            if image is not None:
+                res[image.name] = image
+                out.append(b"q " + numbers(box.width(), 0, 0, -box.height(), box.left(), box.bottom())
+                           + f" cm /{image.name} Do Q".encode())
+        else:
+            for part, codes in font.parts():
+                glyphs = [g for g in r.glyphs if g[0] in codes]
+                if glyphs:
+                    res[part.name] = part
+                    out.append(_show(part.name, r.size, glyphs, codes, font))
+    if o.underline:
+        out += [numbers(x, y - t / 2, w, t) + b" re f" for x, y, w, t in underlines(o)]
+    return b"\n".join(out), list(res.values())
+
+
+def _show(name: str, size: float, glyphs, codes, font: _Font) -> bytes:
+    order = sorted(glyphs, key=lambda g: (round(g[2], 3), g[1]))          # pismo od prawej Qt podaje w kolejności czytania
+    out = [f"BT /{name} ".encode() + numbers(size) + b" Tf"]
+    i = 0
+    while i < len(order):
+        _, x, y, _ = order[i]
+        parts, at, line = [], x, []
+        while i < len(order) and abs(order[i][2] - y) < 5e-4:
+            gid, gx, _, s = order[i]
+            line.append(s)
+            shift = (at - gx) * 1000 / size
+            if abs(shift) >= 0.05:
+                parts.append(numbers(round(shift, 1)))
+                at -= round(shift, 1) * size / 1000
+            parts.append(b"<" + codes[gid].hex().encode() + b">")
+            at += _advance(font, gid) * size / 1000
+            i += 1
+        show = numbers(1, 0, 0, -1, x, y) + b" Tm [" + b"".join(parts) + b"] TJ"
+        if not all(line):                                   # znak z kilku glifów: co to za tekst, mówi ActualText
+            text = "".join(g[3] for g in glyphs if abs(g[2] - y) < 5e-4)
+            show = f"/Span <</ActualText <FEFF{_pdf_string(text)}>>> BDC ".encode() + show + b" EMC"
+        out.append(show)
+    out.append(b"ET")
+    return b"\n".join(out)
+
+
+_advances: "dict[tuple, float]" = {}
+
+
+def _advance(font: _Font, gid: int) -> float:
+    key = (font.raw.familyName(), font.raw.styleName(), font.raw.weight(), gid)
+    if key not in _advances:
+        _advances[key] = float(f"{font.advance(gid):.4g}")  # dokładnie tyle, ile wpisano w szerokościach
+    return _advances[key]
+
+
+def _picture(r: Run, color: str) -> "tuple[Res | None, QRectF]":
+    """Kolorowe znaki (emoji) jako obrazek z przezroczystością."""
+    b = r.ref.boundingRect()
+    box = QRectF(b.left() + r.offset[0], b.top() + r.offset[1], b.width(), b.height()).adjusted(-K, -K, K, K)
+    s = EMOJI_SCALE / K
+    w, h = min(4000, int(box.width() * s) + 1), min(4000, int(box.height() * s) + 1)
+    img = QImage(w, h, QImage.Format_ARGB32)
+    img.fill(0)
+    p = QPainter(img)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+    p.scale(w / box.width(), h / box.height())
+    p.translate(-box.left(), -box.top())
+    p.setPen(QColor(color))
+    p.drawGlyphRun(QPointF(*r.offset), r.ref)
+    p.end()
+    return image(img), QRectF(box.left() / K, box.top() / K, box.width() / K, box.height() / K)
+
+
+def image(img: QImage) -> "Res | None":
+    """Obraz Qt (z przezroczystością) jako zasób PDF."""
+    if img.isNull():
+        return None
+    w, h = img.width(), img.height()
+    alpha = img.hasAlphaChannel()
+    rgb_ = img.convertToFormat(QImage.Format_RGB888)
+    lines = rgb_.bytesPerLine()
+    raw = bytes(rgb_.constBits())
+    raw = b"".join(raw[y * lines:y * lines + 3 * w] for y in range(h))
+    objects = []
+    if alpha:
+        a = img.convertToFormat(QImage.Format_Alpha8)
+        lines = a.bytesPerLine()
+        bits = bytes(a.constBits())
+        bits = b"".join(bits[y * lines:y * lines + w] for y in range(h))
+        alpha = bits.count(b"\xff") != len(bits)
+        if alpha:
+            objects.append(_flate(bits, f"/Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace/DeviceGray/BitsPerComponent 8"))
+    main = _flate(raw, f"/Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace/DeviceRGB/BitsPerComponent 8"
+                       + ("/SMask @1@" if alpha else ""))
+    return Res.make("XObject", [main, *objects])

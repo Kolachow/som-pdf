@@ -419,7 +419,9 @@ class PreviewPanel(QWidget):
     navigateRequested = Signal(int)     # -1 / +1
     enlargeRequested = Signal()
 
-    def __init__(self, render: RenderService, ws: Workspace, theme: Theme, large: bool = False, parent=None):
+    def __init__(self, render: RenderService, ws: Workspace, theme: Theme, large: bool = False, parent=None,
+                 view: "PageView | None" = None):
+        """view – inny widok strony (okno edycji): sama nawigacja i powiększenie, bez przycisku dużego podglądu."""
         super().__init__(parent)
         self.theme = theme
         self.large = large
@@ -428,7 +430,7 @@ class PreviewPanel(QWidget):
         self._index = 0
         self._count = 0
         self._rt = Retranslator()
-        self.view = PageView(render, ws, theme, self)
+        self.view = view if view is not None else PageView(render, ws, theme, self)
         self.view.zoomChanged.connect(self._zoom_changed)
         self.view.wheelNavigate.connect(self.navigateRequested)
 
@@ -514,7 +516,7 @@ class PreviewPanel(QWidget):
         bl.addWidget(self.btn_out)
         bl.addWidget(self.btn_zoom)
         bl.addWidget(self.btn_in)
-        if large:
+        if large or view is not None:
             # w panelu bocznym dopasowania są dostępne z menu powiększenia
             bl.addSpacing(4)
             bl.addWidget(_vdiv())
@@ -526,6 +528,8 @@ class PreviewPanel(QWidget):
             self.btn_fit_p.hide()
         bl.addStretch(1)
         bl.addWidget(self.btn_large)
+        if view is not None:
+            self.btn_large.hide()
 
         self.bar = bar
         lay.addWidget(self.info)
