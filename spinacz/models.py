@@ -62,9 +62,14 @@ class Workspace(QObject):
     def usage(self) -> dict[tuple[int, int], int]:
         out: dict[tuple[int, int], int] = {}
         for it in self.items:
-            k = (it.sid, it.page)
+            k = (it.sid, self.origin(it))
             out[k] = out.get(k, 0) + 1
         return out
+
+    def origin(self, it: PageItem) -> int:
+        """Numer strony w pliku (zmieniona wersja strony leży w dokumencie za ostatnią stroną pliku)."""
+        src = self.registry.get(it.sid)
+        return src.origin(it.page) if src is not None else it.page
 
     def index_of(self, uid: int) -> int:
         for i, it in enumerate(self.items):
@@ -185,7 +190,9 @@ class PagesModel(QAbstractListModel):
         if role == Qt.ToolTipRole:
             src = self.ws.source(it.sid)
             name = src.name if src else "?"
-            parts = [tr("Strona {n} · {file}, s. {page}", n=index.row() + 1, file=name, page=it.page + 1)]
+            parts = [tr("Strona {n} · {file}, s. {page}", n=index.row() + 1, file=name, page=self.ws.origin(it) + 1)]
+            if src is not None and it.page >= src.page_count:
+                parts.append(tr("zmieniona"))
             if it.rotation in _ROTATION_TIPS:
                 parts.append(tr(_ROTATION_TIPS[it.rotation]))
             if it.cut_after:

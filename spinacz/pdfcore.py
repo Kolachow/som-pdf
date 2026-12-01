@@ -12,12 +12,15 @@ import re
 import secrets
 import sys
 import threading
-from dataclasses import dataclass, replace
-from typing import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Callable, Iterable, Sequence
 
 from . import APP_ID, APP_NAME, conformance, i18n, importers
 from .i18n import N_, tr
 from .importers import IMAGE_EXTS, PDF_EXTS, Converted, ConvertError, Format
+
+if TYPE_CHECKING:
+    from .edit.overlay import Version
 
 
 def load_pymupdf():
@@ -99,10 +102,18 @@ class SourceDoc:
     notes: tuple[str, ...] = ()        # uwagi z zamiany na PDF (klucze NOTE_TEXTS)
     declared: tuple[str, ...] = ()     # deklarowana zgodność, np. ("PDF/A-2b",)
     signed: bool = False               # ma podpis cyfrowy
+    # zmienione wersje stron (edycja): strona page_count + k dokumentu powstała według versions[k]; page_sizes też je ma
+    versions: "list[Version]" = field(default_factory=list)
 
     @property
     def stem(self) -> str:
         return os.path.splitext(self.name)[0]
+
+    def origin(self, page: int) -> int:
+        """Strona pliku, z której powstała ta wersja (dla zwykłej strony – ona sama)."""
+        while page >= self.page_count:
+            page = self.versions[page - self.page_count].base
+        return page
 
     def close(self) -> None:
         with FITZ_LOCK:
@@ -284,6 +295,25 @@ def open_source(path: str, color_index: int, password_cb: "PasswordCallback | No
     )
 
 
+def add_version(src: SourceDoc, version: "Version") -> int:
+    """Nowa wersja strony; zwraca jej numer w dokumencie pliku. Rzuca wyjątek, gdy strony nie da się zmienić."""
+    from .edit import overlay
+
+    with FITZ_LOCK:
+        if version in src.versions:
+            return src.page_count + src.versions.index(version)
+        pno = src.page_count + len(src.versions)
+        try:
+            overlay.add_version(src.doc, pno, version)
+        except Exception:
+            while overlay.page_count(src.doc) > pno:
+                src.doc.delete_page(overlay.page_count(src.doc) - 1)
+            raise
+        src.page_sizes.append(src.page_sizes[version.base])
+        src.versions.append(version)
+    return pno
+
+
 def file_changed(src: SourceDoc) -> bool:
     """Czy plik na dysku zmienił się od czasu wczytania."""
     try:
@@ -420,9 +450,10 @@ def count_cuts(items: Sequence[PageItem]) -> int:
     return sum(1 for it in items[:-1] if it.cut_after)
 
 
-def sort_by_source(items: Sequence[PageItem], source_order: Sequence[int]) -> list[PageItem]:
+def sort_by_source(items: Sequence[PageItem], source_order: Sequence[int],
+                   sources: "dict[int, SourceDoc] | None" = None) -> list[PageItem]:
     rank = {sid: i for i, sid in enumerate(source_order)}
-    return sorted(items, key=lambda it: (rank.get(it.sid, 1 << 30), it.page))
+    return sorted(items, key=lambda it: (rank.get(it.sid, 1 << 30), _origin(it, sources or {})))
 
 
 # --------------------------------------------------------------------------
@@ -628,12 +659,19 @@ class Cancelled(Exception):
     pass
 
 
-def _runs(items: Sequence[PageItem]) -> list[list[PageItem]]:
-    """Grupuje kolejne strony z tego samego pliku (rosnąco, ten sam obrót)."""
+def _origin(it: PageItem, sources: "dict[int, SourceDoc]") -> int:
+    src = sources.get(it.sid)
+    return src.origin(it.page) if src is not None else it.page
+
+
+def _runs(items: Sequence[PageItem], sources: "dict[int, SourceDoc]") -> list[list[PageItem]]:
+    """Grupuje kolejne strony z tego samego pliku (rosnąco, ten sam obrót). Dwie wersje tej samej strony mają wspólne
+    adnotacje, więc nie mogą trafić do jednej grupy."""
     runs: list[list[PageItem]] = []
     run: list[PageItem] = []
     for it in items:
-        if run and it.sid == run[-1].sid and it.page == run[-1].page + 1 and it.rotation == run[-1].rotation:
+        if (run and it.sid == run[-1].sid and it.page == run[-1].page + 1 and it.rotation == run[-1].rotation
+                and _origin(it, sources) > _origin(run[-1], sources)):
             run.append(it)
         else:
             if run:
@@ -654,7 +692,7 @@ def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int
     """Odtwarza linki (także wewnętrzne, z przeliczonymi numerami stron)."""
     first_pos: dict[tuple[int, int], int] = {}
     for k, it in enumerate(items):
-        first_pos.setdefault((it.sid, it.page), k)
+        first_pos.setdefault((it.sid, _origin(it, sources)), k)
     for k, it in enumerate(items):
         src = sources.get(it.sid)
         if src is None:
@@ -694,7 +732,7 @@ def _copy_links(out: fitz.Document, items: Sequence[PageItem], sources: dict[int
 def _copy_outline(out: fitz.Document, items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> None:
     first_pos: dict[tuple[int, int], int] = {}
     for k, it in enumerate(items):
-        first_pos.setdefault((it.sid, it.page), k)
+        first_pos.setdefault((it.sid, _origin(it, sources)), k)
     toc, seen = [], set()
     for it in items:
         if it.sid in seen:
@@ -756,7 +794,7 @@ def _copy_catalog_extras(out: fitz.Document, items: Sequence[PageItem], sources:
     if len(sids) == 1:
         src = sources.get(sids[0])
         if src is not None:
-            whole = [it.page for it in items] == list(range(src.page_count))
+            whole = [src.origin(it.page) for it in items] == list(range(src.page_count))
             try:
                 if whole:
                     labels = src.doc.get_page_labels()
@@ -817,6 +855,15 @@ def _copy_page_keys(out: fitz.Document, start: int, src: SourceDoc, pages: Seque
                 if not mu.pdf_is_null(value):
                     new = mu.pdf_lookup_page_obj(dst_pdf, start + k)
                     mu.pdf_dict_puts(new, key, mu.pdf_graft_mapped_object(graft, value))
+            # spis dopisanych obiektów – tylko nasz (inne programy potrafią tu trzymać kopię całej strony)
+            mine = mu.pdf_dict_gets(old, "PieceInfo")
+            mine = mu.pdf_dict_gets(mine, "SoMPDF") if mu.pdf_is_dict(mine) else mine
+            if mu.pdf_is_dict(mine):
+                new = mu.pdf_lookup_page_obj(dst_pdf, start + k)
+                info = mu.pdf_new_dict(dst_pdf, 1)
+                mu.pdf_dict_puts(info, "SoMPDF", mu.pdf_graft_mapped_object(graft, mine))
+                mu.pdf_dict_puts(new, "PieceInfo", info)
+                mu.pdf_dict_puts(new, "LastModified", mu.pdf_dict_gets(mine, "LastModified"))
         except Exception as exc:
             _log(f"page keys {src.name}: {exc!r}")
 
@@ -938,7 +985,7 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
     total = total if total is not None else len(items)
     out = fitz.open()
     done = base_done
-    runs = _runs(items)
+    runs = _runs(items, sources)
 
     # Mapa przeszczepów (graft map) PyMuPDF dzieli wspólne zasoby (czcionki, obrazy) między
     # kolejnymi wstawieniami z tego samego pliku. Zamykamy ją („final”) dopiero przy ostatnim
@@ -974,9 +1021,9 @@ def build_document(items: Sequence[PageItem], sources: dict[int, SourceDoc],
             if src is None:
                 raise PdfError(tr("Brakuje pliku źródłowego dla części stron."))
             pages = epoch_pages.setdefault(sid, set())
-            pages.update(it.page for it in run if needs_own_copy(src, it.page))
+            pages.update(src.origin(it.page) for it in run if needs_own_copy(src, it.page))
             j = next_same[i]
-            final = j is None or any(it.page in pages for it in runs[j])
+            final = j is None or any(src.origin(it.page) in pages for it in runs[j])
             if final:
                 epoch_pages[sid] = set()
             for k in range(0, len(run), INSERT_CHUNK):

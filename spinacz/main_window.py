@@ -1555,7 +1555,8 @@ class MainWindow(QMainWindow):
     def sort_pages(self) -> None:
         if self._busy or not self.ws.items:
             return
-        self.ws.apply(Lazy("Uporządkuj według plików"), items=pdfcore.sort_by_source(self.ws.items, self.ws.order))
+        self.ws.apply(Lazy("Uporządkuj według plików"), items=pdfcore.sort_by_source(self.ws.items, self.ws.order,
+                                                                                          self.ws.registry))
 
     def clear_document(self) -> None:
         if self._busy or not self.ws.items:
@@ -1660,7 +1661,7 @@ class MainWindow(QMainWindow):
             src = self.ws.source(it.sid)
             if src is None:
                 return None, len(items)
-            detail = tr("{name}, s. {page}", name=src.name, page=it.page + 1)
+            detail = tr("{name}, s. {page}", name=src.name, page=src.origin(it.page) + 1)
             if it.rotation:
                 detail = " · ".join((detail, tr(ROTATION_TEXT[it.rotation])))
             label = tr("Strona {n} z {count}", n=row + 1, count=len(items))

@@ -7,6 +7,8 @@ Moduł nie importuje Qt (w wersji .exe dba o to hak rth_mpchild.py).
 Protokół (krotki przez multiprocessing.Pipe):
   → ("open", sid, path, data|None, password|None, stamp|None)   bez odpowiedzi
        stamp = (rozmiar, mtime_ns): plik niezmieniony – proces czyta go sam, bez przesyłania bajtów
+  → ("version", sid, numer, edit.overlay.Version)               bez odpowiedzi
+       zmieniona wersja strony pod podanym numerem (powtórzone polecenie nic nie robi)
   → ("close", sid)                                              bez odpowiedzi
   → ("thumb", key, sid, page, long_side_px)       ← ("thumb", key, w, h, stride, samples)
   → ("preview", job_id, sid, page, scale, clip)   ← ("preview", job_id, w, h, stride, samples, scale, clip)
@@ -62,6 +64,9 @@ def worker_main(conn) -> None:
                 if old is not None:
                     old.close()
                 docs[sid] = _open(fitz, path, data, password, stamp)
+            elif op == "version":
+                from .edit import overlay
+                overlay.add_version(docs[msg[1]], msg[2], msg[3])
             elif op == "close":
                 doc = docs.pop(msg[1], None)
                 if doc is not None:

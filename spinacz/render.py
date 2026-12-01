@@ -144,6 +144,12 @@ class RenderService(QObject):
             self._control.append(self._open_msg(src))
             self._cond.notify()
 
+    def add_version(self, src: SourceDoc, pno: int) -> None:
+        """Nowa wersja strony (edycja) – proces rysujący wykonuje ją na swoim egzemplarzu."""
+        with self._cond:
+            self._control.append(("version", src.sid, pno, src.versions[pno - src.page_count]))
+            self._cond.notify()
+
     def forget_source(self, sid: int) -> None:
         with self._cond:
             self._opened.pop(sid, None)
@@ -323,7 +329,12 @@ class RenderService(QObject):
         with self._cond:
             # po (ponownym) starcie otwórz wszystkie znane dokumenty przed innymi poleceniami
             pending_opens = {c[1] for c in self._control if c[0] == "open"}
-            reopen = [self._open_msg(src) for sid, src in self._opened.items() if sid not in pending_opens]
+            reopen = []
+            for sid, src in self._opened.items():
+                if sid not in pending_opens:
+                    reopen.append(self._open_msg(src))
+                    # te same wersje mogą jeszcze czekać w kolejce – proces wykona każdą raz
+                    reopen += [("version", sid, src.page_count + k, v) for k, v in enumerate(list(src.versions))]
             self._control = deque(reopen + list(self._control))
             self._ready = True
             self._cond.notify_all()
