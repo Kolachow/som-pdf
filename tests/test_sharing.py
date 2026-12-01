@@ -13,7 +13,7 @@ import fitz
 import pytest
 
 from spinacz import sharing
-from spinacz.sharing import mail, winshare
+from spinacz.sharing import mail, mailto, winshare
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows")
 
@@ -539,3 +539,35 @@ def test_settings_open_shortcuts(win, app):
     d.shortcuts.click()
     assert opened == [1]
     d.deleteLater()
+
+
+def test_mail_programs_of_the_system():
+    """Przeglądarki odpadają (chyba że wybrane do poczty), powtórzenia też; domyślny program jest pierwszy."""
+    P = mailto.Program
+    found = [P("Zed", r"C:\z.exe", ""), P("Edge", r"C:\Edge.exe", ""), P("Alfa", "Alfa", ""), P("alfa", "alfa", ""), P("", "x", ""), P("Opera", r"C:\o.exe", "")]
+    browsers = {r"c:\edge.exe", r"c:\o.exe"}
+    assert [p.name for p in mailto.choose(found, browsers, {r"c:\z.exe"})] == ["Zed", "Alfa"]
+    assert [p.name for p in mailto.choose(found, browsers, {r"c:\o.exe"})] == ["Opera", "Alfa", "Zed"]
+    for _ in range(3):
+        for p in mailto.programs():
+            assert p.name and p.key and (not p.icon or os.path.isabs(p.icon))
+
+
+def test_unknown_mail_program_is_not_started():
+    assert not mailto.compose(mailto.Program("Nie ma", r"C:\nie ma takiego.exe", ""), "a@b.pl")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows")
+def test_chosen_mail_program_gets_the_address(monkeypatch):
+    """Wywołanie idzie do wybranego programu z danymi adresu; niczego nie uruchamia (atrapa metody Invoke)."""
+    calls = []
+
+    class Handler:
+        def __init__(self, key):
+            self.key = key
+
+        def call(self, what, index, data, types=()):
+            calls.append((self.key, what, index, bool(data)))
+    monkeypatch.setattr(mailto, "_handlers", lambda protocol: [Handler("a"), Handler("b")])
+    monkeypatch.setattr(mailto, "_key", lambda h: h.key)
+    assert mailto.compose(mailto.Program("B", "b", ""), "a@b.pl") and calls == [("b", "Invoke", 8, True)]

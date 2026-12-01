@@ -426,13 +426,38 @@ def test_settings_dialog(app, available, settings):
 
 
 def test_author_contact(app, available, monkeypatch):
-    """„O programie” pokazuje adres autora; kliknięcie otwiera program pocztowy."""
-    opened = []
+    """Adres autora otwiera tylko listę: programy pocztowe i kopiowanie adresu."""
+    written, copied, opened = [], [], []
     monkeypatch.setattr(update_ui, "open_url", opened.append)
+    monkeypatch.setattr(update_ui.mailto, "programs", lambda: [update_ui.mailto.Program("A & B", "a", ""), update_ui.mailto.Program("C", "c", "")])
+    monkeypatch.setattr(update_ui.mailto, "compose", lambda p, to: written.append((p.key, to)) or p.key == "c")
+    warned = []
+    monkeypatch.setattr(update_ui.QMessageBox, "warning", lambda parent, title, text: warned.append(text))
+
+    class Clipboard:
+        setText = copied.append
+    monkeypatch.setattr(update_ui.QGuiApplication, "clipboard", lambda: Clipboard)
     d = update_ui.SettingsDialog(available, theme.LIGHT)
-    assert d.contact.text() == d.contact.toolTip() == CONTACT_EMAIL == "m.kolasinski@avioair.pl"
+    assert d.contact.text() == CONTACT_EMAIL == "m.kolasinski@avioair.pl" and not d.contact.toolTip()
+    shown = []
+    monkeypatch.setattr(d, "_popup", lambda m, at: shown.append([a.text() for a in m.actions() if not a.isSeparator()]))
     d.contact.click()
-    assert opened == ["mailto:" + CONTACT_EMAIL]
+    assert shown == [["A && B", "C", "Kopiuj adres e-mail"]] and not written and not opened and not copied
+    m = d.contact_menu()
+    acts = [a for a in m.actions() if not a.isSeparator()]
+    acts[0].trigger()
+    wait(app, lambda: warned)
+    assert written == [("a", CONTACT_EMAIL)] and warned == ["Nie udało się otworzyć programu „A & B”."]
+    acts[1].trigger()
+    wait(app, lambda: len(written) == 2)
+    for _ in range(5):
+        app.processEvents()
+    assert len(warned) == 1
+    acts[2].trigger()
+    assert copied == [CONTACT_EMAIL] and d.copied.text() == "Adres skopiowany"
+    monkeypatch.setattr(update_ui.mailto, "programs", lambda: [])
+    none = [a for a in d.contact_menu().actions() if not a.isSeparator()]
+    assert [(a.text(), a.isEnabled()) for a in none] == [("Nie znaleziono programu pocztowego", False), ("Kopiuj adres e-mail", True)]
     d.close()
 
 

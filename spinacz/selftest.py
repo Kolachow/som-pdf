@@ -106,7 +106,7 @@ def _share_check(path: str, tmp: str) -> "list[str]":
     import threading
     import time
 
-    from .sharing import mail, winshare
+    from .sharing import mail, mailto, winshare
     bad = []
     try:
         box: list = []
@@ -129,6 +129,11 @@ def _share_check(path: str, tmp: str) -> "list[str]":
         time.sleep(0.05)
     if compose.result() != 2:
         bad.append("mail")
+    with mailto._apartment():                               # lista programów pocztowych (może być pusta)
+        try:
+            mailto._handlers("mailto")
+        except (mailto.ShareError, OSError, AttributeError) as exc:
+            bad.append(f"mailto {exc!r}")
     return bad
 
 

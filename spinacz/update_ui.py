@@ -1,13 +1,16 @@
 """Interfejs aktualizacji: pasek powiadomienia pod nagłówkiem okna i okno ustawień."""
 from __future__ import annotations
 
-from PySide6.QtCore import QDateTime, QLocale, QSize, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                               QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+import threading
+
+from PySide6.QtCore import QDateTime, QFileInfo, QLocale, QPoint, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileIconProvider, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
+                               QProgressBar, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import APP_NAME, CONTACT_EMAIL, __version__, i18n, icons, qtlang
 from .i18n import N_, Retranslator, tr
+from .sharing import mailto
 from .theme import Theme
 from .update import controller as uc
 from .update.controller import UpdateController
@@ -231,6 +234,7 @@ class LaunchDialog(QDialog):
 
 class SettingsDialog(QDialog):
     """Ustawienia: aktualizacje i informacje o programie. Budowane od nowa przy każdym otwarciu."""
+    _written = Signal(str, bool)                            # program pocztowy, czy się otworzył
 
     def __init__(self, c: UpdateController, theme: Theme, parent=None, *, on_shortcuts=None):
         super().__init__(parent)
@@ -321,9 +325,14 @@ class SettingsDialog(QDialog):
         contact = QLabel(tr("Kontakt"))
         contact.setObjectName("Muted")
         row.addWidget(contact)
-        self.contact = self._link(CONTACT_EMAIL, "mailto:" + CONTACT_EMAIL)
+        self.contact = self._link(CONTACT_EMAIL)
+        self.contact.clicked.connect(lambda _=False: self._contact_menu())
         row.addWidget(self.contact)
+        self.copied = QLabel()
+        self.copied.setObjectName("Hint")
+        row.addWidget(self.copied)
         row.addStretch(1)
+        self._written.connect(self._compose_done)
         lay.addLayout(row)
         lay.addSpacing(12)
         row = QHBoxLayout()
@@ -348,14 +357,63 @@ class SettingsDialog(QDialog):
         self.refresh()
 
     @staticmethod
-    def _link(text: str, url: str) -> QPushButton:
+    def _link(text: str, url: str = "") -> QPushButton:
         b = QPushButton(text)
         b.setObjectName("LinkButton")
         b.setCursor(Qt.PointingHandCursor)
         b.setFocusPolicy(Qt.TabFocus)
-        b.setToolTip(url.removeprefix("mailto:"))
-        b.clicked.connect(lambda _=False: open_url(url))
+        if url:
+            b.setToolTip(url)
+            b.clicked.connect(lambda _=False: open_url(url))
         return b
+
+    # ------------------------------------------------------------- kontakt
+    def contact_menu(self) -> QMenu:
+        """Czym napisać do autora: programy pocztowe z tego komputera albo skopiowanie adresu."""
+        m = QMenu(self)
+        for p in mailto.programs():
+            a = m.addAction(self._program_icon(p.icon), p.name.replace("&", "&&"))
+            a.triggered.connect(lambda _=False, p=p: self._compose(p))
+        if m.isEmpty():
+            m.addAction(tr("Nie znaleziono programu pocztowego")).setEnabled(False)
+        m.addSeparator()
+        m.addAction(icons.icon("copy", self.theme), tr("Kopiuj adres e-mail")).triggered.connect(lambda _=False: self._copy_contact())
+        return m
+
+    def _contact_menu(self) -> None:
+        m, b = self.contact_menu(), self.contact
+        left = b.width() - m.sizeHint().width() if self.isRightToLeft() else 0
+        self._popup(m, b.mapToGlobal(QPoint(left, b.height() + 4)))
+        m.deleteLater()
+        b.setDown(False)
+
+    @staticmethod
+    def _popup(m: QMenu, at: QPoint) -> None:
+        m.exec(at)
+
+    def _program_icon(self, path: str) -> QIcon:
+        icon = QIcon(path)                                  # obrazek; z pliku programu ikonę podaje Windows
+        if not icon.availableSizes() and path:
+            icon = QFileIconProvider().icon(QFileInfo(path))
+        return icon if icon.availableSizes() else icons.icon("mail", self.theme)
+
+    def _compose(self, program: "mailto.Program") -> None:
+        def work() -> None:
+            ok = mailto.compose(program, CONTACT_EMAIL)
+            try:
+                self._written.emit(program.name, ok)
+            except RuntimeError:
+                pass                                        # okno już zamknięte
+        threading.Thread(target=work, name="spinacz-mailto", daemon=True).start()
+
+    def _compose_done(self, name: str, ok: bool) -> None:
+        if not ok:
+            QMessageBox.warning(self, APP_NAME, tr("Nie udało się otworzyć programu „{name}”.", name=name))
+
+    def _copy_contact(self) -> None:
+        QGuiApplication.clipboard().setText(CONTACT_EMAIL)
+        self.copied.setText(tr("Adres skopiowany"))
+        QTimer.singleShot(4000, self.copied, lambda: self.copied.setText(""))
 
     @staticmethod
     def _section(text: str) -> QLabel:
