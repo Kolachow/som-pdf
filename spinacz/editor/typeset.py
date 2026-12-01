@@ -63,12 +63,15 @@ def default_family() -> str:
 _embed: "dict[str, bool]" = {}
 
 
+BITMAP_ONLY = 0x0200                                        # OS/2 fsType: wolno dołączyć tylko obrazki znaków
+
+
 def embeddable(family: str) -> bool:
     """Czy twórca czcionki pozwala dołączać ją do plików."""
     if family not in _embed:
         table = bytes(QRawFont.fromFont(QFont(family)).fontTable("OS/2"))
         kind = struct.unpack(">H", table[8:10])[0] if len(table) >= 10 else 0
-        _embed[family] = not (kind & RESTRICTED and not kind & 0x000C)
+        _embed[family] = not (kind & RESTRICTED and not kind & 0x000C) and not kind & BITMAP_ONLY
     return _embed[family]
 
 
@@ -102,6 +105,7 @@ def setup(d: QTextDocument, o: Obj) -> None:
     opt = QTextOption(_ALIGN[o.align])
     opt.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere if o.wrap else QTextOption.NoWrap)
     opt.setUseDesignMetrics(True)
+    opt.setTextDirection(Qt.LayoutDirectionAuto)            # według samego tekstu, nie języka programu
     d.setDefaultTextOption(opt)
 
 
@@ -291,6 +295,15 @@ def _key(font: QRawFont) -> tuple:
     return font.familyName(), font.styleName(), font.weight(), font.style().value
 
 
+def synthetic(font: QRawFont) -> bool:
+    """Czy Qt samo pochyla albo pogrubia krój, który takiej odmiany nie ma (kształt ma wtedy tylko Qt, nie plik czcionki)."""
+    head, os2 = bytes(font.fontTable("head")), bytes(font.fontTable("OS/2"))
+    mac = struct.unpack(">H", head[44:46])[0] if len(head) >= 46 else 0
+    weight, flags = (struct.unpack(">H", os2[4:6])[0], struct.unpack(">H", os2[62:64])[0]) if len(os2) >= 64 else (400, 0)
+    italic = font.style() != QFont.StyleNormal and not (mac & 2 or flags & 0x201)
+    return italic or (font.weight() >= QFont.DemiBold and not mac & 1 and weight < 600)
+
+
 class _Font:
     def __init__(self, font: QRawFont) -> None:
         self.raw = font
@@ -298,7 +311,7 @@ class _Font:
         self._parts: "list | None" = None
         tables = {t: len(font.fontTable(t)) for t in ("glyf", "loca", "fvar", "COLR", "CBDT", "sbix", "SVG ")}
         self.color = any(tables[t] for t in ("COLR", "CBDT", "sbix", "SVG "))
-        self.truetype = bool(tables["glyf"] and tables["loca"]) and not tables["fvar"]
+        self.truetype = bool(tables["glyf"] and tables["loca"]) and not tables["fvar"] and not synthetic(font)
         self.upem = font.unitsPerEm() or 1000.0
 
     def use(self, gid: int, text: str) -> None:

@@ -6,8 +6,8 @@ import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPen, QTextCursor, QTransform)
-from PySide6.QtWidgets import QGraphicsItem, QGraphicsTextItem, QGraphicsView
+from PySide6.QtGui import (QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPen, QTextCursor, QTextDocument, QTransform)
+from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsTextItem, QGraphicsView, QWidget
 
 from ..edit.dom import apply, inverse
 from ..preview import PageView
@@ -32,6 +32,11 @@ def plain(text: str) -> str:
     return "".join(c for c in text if c == "\n" or c >= " ")[:MAX_TEXT]
 
 
+def written(d: QTextDocument) -> str:
+    """Wpisany tekst; toPlainText() zamieniłoby twarde spacje na zwykłe."""
+    return d.toRawText().replace("\u2029", "\n").replace("\u2028", "\n").replace("\ufdd0", "").replace("\ufdd1", "")
+
+
 class _TextItem(QGraphicsTextItem):
     """Pole tekstowe na płótnie (układ ten sam co w pliku)."""
     left = Signal()
@@ -47,6 +52,14 @@ class _TextItem(QGraphicsTextItem):
         if e.key() == Qt.Key_Escape:
             self.view.finish_text()
             self.view.setFocus()
+            e.accept()
+            return
+        if e.matches(QKeySequence.Copy) or e.matches(QKeySequence.Cut):      # sam tekst: na płótnie jest powiększony
+            c = self.textCursor()
+            if c.hasSelection():
+                QGuiApplication.clipboard().setText(c.selectedText().replace("\u2029", "\n").replace("\u2028", "\n"))
+                if e.matches(QKeySequence.Cut):
+                    c.removeSelectedText()
             e.accept()
             return
         if e.matches(QKeySequence.Paste):                   # sam tekst, bez cudzego formatowania
@@ -65,6 +78,9 @@ class _TextItem(QGraphicsTextItem):
 
     def focusOutEvent(self, e) -> None:
         super().focusOutEvent(e)
+        side, now = self.view.side, QApplication.focusWidget()
+        if side is not None and now is not None and (now is side or side.isAncestorOf(now)):
+            return                                          # wygląd pisanego tekstu wybiera się w panelu obok
         # okno z listą czcionek albo menu zabiera fokus tylko na chwilę
         if e.reason() not in (Qt.PopupFocusReason, Qt.ActiveWindowFocusReason, Qt.MenuBarFocusReason, Qt.OtherFocusReason):
             self.left.emit()
@@ -96,7 +112,9 @@ class EditView(PageView):
         self._item: "_TextItem | None" = None
         self._new_text = False
         self._panning: "QPointF | None" = None
+        self._pan_button = Qt.LeftButton
         self._space = False
+        self.side: "QWidget | None" = None                  # panel, którego użycie nie kończy pisania
         self.setDragMode(QGraphicsView.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -137,7 +155,7 @@ class EditView(PageView):
     # ------------------------------------------------------------- stan
     def load(self, objs: "tuple[Obj, ...]", selection: "tuple[int, ...]" = ()) -> None:
         self._drop_text()
-        self._live, self._drag, self._guides = {}, None, []
+        self._stop_drag()
         self.objs = objs
         ids = {o.id for o in objs}
         self.select(tuple(i for i in selection if i in ids), force=True)
@@ -155,8 +173,12 @@ class EditView(PageView):
             self.selectionChanged.emit()
             self.viewport().update()
 
+    def _stop_drag(self) -> None:
+        self._live, self._drag, self._guides = {}, None, []
+
     def set_tool(self, tool: str) -> None:
         self.finish_text()
+        self._stop_drag()
         if tool != self.tool:
             self.tool = tool
             if tool != SELECT:
@@ -165,16 +187,19 @@ class EditView(PageView):
         self._update_cursor()
 
     def commit(self, objs, merge: str = "") -> None:
-        self.objs = tuple(objs)
-        self._live = {}
-        self.committed.emit(self.objs, merge)
+        objs = tuple(objs)
+        self._stop_drag()
+        if objs != self.objs:
+            self.objs = objs
+            # łączą się tylko zmiany tych samych obiektów
+            self.committed.emit(objs, f"{merge} {self.selection}" if merge else "")
         self.viewport().update()
 
     def replace_selected(self, fn, merge: str = "") -> None:
         """Zmiana zaznaczonych (z panelu): fn(obj) → obj."""
         if self._editing is not None:
             o = fn(self._editing)
-            self._editing = replace(o, text=self._item.toPlainText())
+            self._editing = replace(o, text=written(self._item.document()))
             typeset.setup(self._item.document(), self._editing)
             self._restyle()
             self.selectionChanged.emit()
@@ -203,8 +228,16 @@ class EditView(PageView):
         self.paste([o for o in self.objs if o.id in self.selection])
 
     def paste(self, objs, shift: float = PASTE_STEP) -> None:
-        if objs:
-            self.add(*(replace(o, id=new_id(), x=o.x + shift, y=o.y + shift) for o in objs))
+        if not objs:
+            return
+        bounds = [o.bounds() for o in objs]
+        x0, y0 = min(b[0] for b in bounds) + shift, min(b[1] for b in bounds) + shift
+        x1, y1 = max(b[2] for b in bounds) + shift, max(b[3] for b in bounds) + shift
+        dx = dy = shift
+        if x0 > self._src_w - 10 or y0 > self._src_h - 10 or x1 < 10 or y1 < 10:      # skopiowane z większej strony
+            x, y = self.center_point()
+            dx, dy = shift + x - (x0 + x1) / 2, shift + y - (y0 + y1) / 2
+        self.add(*(replace(o, id=new_id(), x=o.x + dx, y=o.y + dy) for o in objs))
 
     def reorder(self, to_front: bool) -> None:
         sel = [o for o in self.objs if o.id in self.selection]
@@ -214,6 +247,7 @@ class EditView(PageView):
     # ------------------------------------------------------------- tekst
     def begin_text(self, o: Obj, new: bool = False) -> None:
         self.finish_text()
+        self._stop_drag()
         self._editing, self._new_text = o, new
         item = self._item = _TextItem(self)
         d = item.document()
@@ -253,7 +287,7 @@ class EditView(PageView):
     def _text_changed(self) -> None:
         if self._item is None:
             return
-        self._editing = typeset.measured(replace(self._editing, text=self._item.toPlainText()))
+        self._editing = typeset.measured(replace(self._editing, text=written(self._item.document())))
         d = self._item.document()
         d.blockSignals(True)
         typeset.fit(d, self._editing)
@@ -277,7 +311,7 @@ class EditView(PageView):
     def finish_text(self) -> None:
         if self._item is None:
             return
-        o = typeset.measured(replace(self._editing, text=self._item.toPlainText()))
+        o = typeset.measured(replace(self._editing, text=written(self._item.document())))
         old = next((x for x in self.objs if x.id == o.id), None)
         self._drop_text()
         if not o.text.strip():
@@ -389,7 +423,8 @@ class EditView(PageView):
     def _hit(self, pos) -> "Obj | None":
         x, y = self.at(pos)
         m = REACH * self._px()
-        top = [o for o in reversed(self.objs) if not o.under] + [o for o in reversed(self.objs) if o.under]
+        # znak wodny zajmuje pół strony: najpierw to, co poza nim
+        top = sorted(reversed(self.objs), key=lambda o: (o.role == WATERMARK, o.under))
         # środek pustej ramki łapie tylko już zaznaczony obiekt
         return next((o for o in top if o.hit(x, y, m)),
                     next((o for o in top if o.id in self.selection and o.kind not in LINES
@@ -398,9 +433,12 @@ class EditView(PageView):
     def mousePressEvent(self, e) -> None:
         if self.entry is None:
             return
+        if self._drag is not None or self._panning is not None:
+            e.accept()                                      # drugi przycisk w trakcie przeciągania
+            return
         pos = e.position()
         if e.button() == Qt.MiddleButton or (e.button() == Qt.LeftButton and (self._space or self.locked)):
-            self._panning = pos
+            self._panning, self._pan_button = pos, e.button()
             self.viewport().setCursor(Qt.ClosedHandCursor)
             e.accept()
             return
@@ -502,24 +540,24 @@ class EditView(PageView):
 
     def mouseReleaseEvent(self, e) -> None:
         if self._panning is not None:
-            self._panning = None
-            self._update_cursor()
+            if e.button() == self._pan_button:
+                self._panning = None
+                self._update_cursor()
             return
         if self.editing and self._drag is None:
             super().mouseReleaseEvent(e)
             return
-        d, self._drag = self._drag, None
-        self._guides = []
-        if d is None:
+        if self._drag is None or e.button() != Qt.LeftButton:
             return
+        d, live = self._drag, self._live
+        self._stop_drag()
         kind = d["kind"]
         if kind == "create":
             self._finish_create(d)
         elif kind == "ink":
             o = d.get("obj") or ink([d["points"]], **self._figure_style(INK))
             self.commit([*self.objs, o])                    # narzędzie zostaje: następna kreska
-        elif self._live:
-            live = self._live
+        elif live:
             self.commit([live.get(o.id, o) for o in self.objs])
             self.selectionChanged.emit()
         self.viewport().update()
@@ -743,6 +781,20 @@ class EditView(PageView):
             e.ignore()
             return
         e.accept()
+
+    def focusOutEvent(self, e) -> None:
+        self._space = False
+        super().focusOutEvent(e)
+
+    def focusInEvent(self, e) -> None:
+        super().focusInEvent(e)
+        if self._item is not None:
+            self._item.setFocus()
+
+    def resume_text(self) -> None:
+        """Po zmianie wyglądu w panelu pisze się dalej."""
+        if self._item is not None and self.side is not None and self.side.isAncestorOf(self.window().focusWidget() or self):
+            self.setFocus()
 
     def keyReleaseEvent(self, e) -> None:
         if e.key() == Qt.Key_Space and not e.isAutoRepeat() and self._space:

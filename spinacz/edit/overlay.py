@@ -24,8 +24,11 @@ PREFIX = "SoM"                                              # nazwy naszych zaso
 CATEGORIES = ("Font", "XObject", "ExtGState")
 MAX_INDEX = 32 * 1024 * 1024
 MAX_OBJECTS = 5000                                          # obiekty jednego zasobu (np. wstawionej strony PDF)
-_REF = re.compile(r"@(\d+)@")
-_XREF = re.compile(r"(\d+) 0 R\b")
+_TEXT = r"(\((?:[^()\\]|\\.)*\)|/[^\s/<>\[\](){}%]*)"                # napisy i nazwy: w nich to, co wygląda jak odwołanie, nim nie jest
+_REF = re.compile(_TEXT + r"|@(\d+)@", re.S)
+_XREF = re.compile(_TEXT + r"|\b(\d+) 0 R\b", re.S)
+_STATES = re.compile(rb"\((?:[^()\\]|\\.)*\)|%[^\r\n]*|<<|>>|<[0-9A-Fa-f\s]*>"
+                     rb"|(?<![^\s\x00\[\]()<>{}])([qQ]|BI)(?![^\s\x00\[\]()<>{}/%])|([()<])", re.S)
 _PIECE = re.compile(rb"/Artifact <</SoM \d+>> BDC\n(.*)\nEMC\n", re.S)
 
 
@@ -60,6 +63,10 @@ class Overlay(NamedTuple):
     @property
     def pieces(self) -> "tuple[Piece, ...]":
         return self.under + self.over
+
+
+class CannotEdit(ValueError):
+    """Do tej strony nie da się nic dopisać (np. uszkodzona treść)."""
 
 
 class Version(NamedTuple):
@@ -120,22 +127,62 @@ def add_version(doc: fitz.Document, pno: int, version: Version) -> None:
 def _balance(buf: bytes) -> "tuple[int, int]":
     """(ile razy treść zdejmuje więcej stanów, niż zapisała; ile zostawia niezdjętych)."""
     depth = low = 0
-    for op in lexer.operators(buf):
-        if op.name == "q":
+    for m in _STATES.finditer(buf):
+        name = m.group(1)
+        if name == b"q":
             depth += 1
-        elif op.name == "Q":
+        elif name == b"Q":
             depth -= 1
             low = min(low, depth)
+        elif name or m.group(2):                            # obraz w treści, zagnieżdżone nawiasy – potrzebny pełny odczyt
+            return _exact_balance(buf)
     return -low, depth - low
 
 
+def _exact_balance(buf: bytes) -> "tuple[int, int]":
+    depth = low = 0
+    last = None
+    for last in lexer.operators(buf + b"\n/SoM MP\n"):
+        if last.name == "q":
+            depth += 1
+        elif last.name == "Q":
+            depth -= 1
+            low = min(low, depth)
+    if last is None or last.name != "MP":                   # niezamknięty napis albo obraz pochłonąłby to, co dopiszemy
+        raise CannotEdit("niezamknięta treść strony")
+    return -low, depth - low
+
+
+def _states(doc: fitz.Document, pno: int) -> "tuple[int, int]":
+    """_balance treści strony (liczone raz)."""
+    obj = mupdf.pdf_resolve_indirect(mupdf.pdf_lookup_page_obj(_pdf(doc), pno))
+    streams = _contents(obj)
+    key = tuple(mupdf.pdf_to_num(s) for s in streams)
+    known = doc.__dict__.setdefault("_som_states", {})
+    if key not in known:
+        try:
+            known[key] = _balance(b"\n".join(doc.xref_stream(n) or b"" for n in key))
+        except Exception as exc:
+            known[key] = exc
+    if isinstance(known[key], Exception):
+        raise CannotEdit(str(known[key])) from known[key]
+    return known[key]
+
+
+def check(doc: fitz.Document, pno: int, following: int) -> None:
+    """Rzuca wyjątek, gdy stronie pno nie da się zrobić wersji (o numerze following)."""
+    if page_count(doc) < following:
+        raise CannotEdit("spis stron nie zgadza się z plikiem")
+    _states(doc, pno)
+
+
 def _contents(obj) -> list:
+    """Strumienie treści; wpisy, które nimi nie są, MuPDF też pomija."""
     c = mupdf.pdf_dict_gets(obj, "Contents")
     if not present(c):
         return []
-    if mupdf.pdf_is_array(c):
-        return [mupdf.pdf_array_get(c, i) for i in range(mupdf.pdf_array_len(c))]
-    return [c]
+    items = [mupdf.pdf_array_get(c, i) for i in range(mupdf.pdf_array_len(c))] if mupdf.pdf_is_array(c) else [c]
+    return [x for x in items if mupdf.pdf_is_stream(x)]
 
 
 def _parse(text: str, pdf):
@@ -168,7 +215,7 @@ def _install(doc: fitz.Document, res: Res):
             raise KeyError(res.name)                        # miał już tu być (render.RenderService._version_msg)
         nums = [mupdf.pdf_create_object(pdf) for _ in res.objects]
         for n, (text, data) in zip(nums, res.objects):
-            mupdf.pdf_update_object(pdf, n, _parse(_REF.sub(lambda m: f"{nums[int(m.group(1))]} 0 R", text), pdf))
+            mupdf.pdf_update_object(pdf, n, _parse(_REF.sub(lambda m: m.group(1) or f"{nums[int(m.group(2))]} 0 R", text), pdf))
             if data is not None:
                 mupdf.pdf_update_stream(pdf, mupdf.pdf_new_indirect(pdf, n, 0), _buffer(data), 1)
         num = known[res.name] = nums[0]
@@ -203,7 +250,7 @@ def _digest(data) -> str:
 def apply(doc: fitz.Document, base: int, overlay: Overlay) -> int:
     """Nowa strona: kopia base z dopisanymi obiektami. base nie może mieć ich sama (strip)."""
     def change(pdf, obj) -> None:
-        low, extra = _balance(doc.load_page(base).read_contents() or b"")
+        low, extra = _states(doc, base)
         head, tail = bytearray(), bytearray(b"\n" + b"Q\n" * (1 + extra))
         index = []
         for i, piece in enumerate(overlay.pieces):
@@ -253,13 +300,10 @@ def _stored(doc: fitz.Document, pno: int):
     return info, head, tail, streams
 
 
-_BROKEN = (KeyError, TypeError, ValueError, AttributeError, RuntimeError)
-
-
 def has_objects(doc: fitz.Document, pno: int) -> bool:
     try:
         return _stored(doc, pno) is not None
-    except _BROKEN:
+    except Exception:                                       # plik może być dowolnie uszkodzony
         return False
 
 
@@ -284,7 +328,7 @@ def read(doc: fitz.Document, pno: int) -> "Overlay | None":
         obj = mupdf.pdf_resolve_indirect(mupdf.pdf_lookup_page_obj(_pdf(doc), pno))
         res = mupdf.pdf_dict_gets(obj, "Resources")
         return Overlay(tuple(pieces[0]), tuple(pieces[1]), tuple(_export(doc, res, n) for n in names))
-    except _BROKEN:
+    except Exception:
         return None
 
 
@@ -295,7 +339,7 @@ def export(doc: fitz.Document, page_xref: int, name: str) -> Res:
 
 def shift(text: str, by: int) -> str:
     """Odwołania przesunięte, gdy obiekty zasobu stają się częścią większego."""
-    return _REF.sub(lambda m: f"@{int(m.group(1)) + by}@", text)
+    return _REF.sub(lambda m: m.group(1) or f"@{int(m.group(2)) + by}@", text)
 
 
 def _export(doc: fitz.Document, resources, name: str) -> Res:
@@ -313,9 +357,9 @@ def _export(doc: fitz.Document, resources, name: str) -> Res:
             raise ValueError("zbyt wiele obiektów")
         text = re.sub(r"/Length \d+( 0 R)?", "", doc.xref_object(n, compressed=True, ascii=True))
         for m in _XREF.finditer(text):
-            if index.setdefault(int(m.group(1)), len(order)) == len(order):
-                order.append(int(m.group(1)))
-        text = _XREF.sub(lambda m: f"@{index[int(m.group(1))]}@", text)
+            if m.group(2) and index.setdefault(int(m.group(2)), len(order)) == len(order):
+                order.append(int(m.group(2)))
+        text = _XREF.sub(lambda m: m.group(1) or f"@{index[int(m.group(2))]}@", text)
         objects.append((text, doc.xref_stream_raw(n) if doc.xref_is_stream(n) else None))
     return Res(category, name, tuple(objects))
 

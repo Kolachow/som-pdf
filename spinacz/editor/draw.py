@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections import OrderedDict
 
 import pymupdf as fitz
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -11,12 +10,13 @@ from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPainterPath, QPaint
 
 from ..edit import overlay as ov
 from ..edit.dom import Matrix, mul
+from ..pdfcore import FITZ_LOCK
 from . import typeset
 from .objects import ARROW, DASHES, ELLIPSE, IMAGE, INK, LINES, RECT, TEXT, Obj, to_json
 from .typeset import numbers
 
 ROUND = 2.0
-PREVIEW_PIXELS = 4_000_000
+PREVIEW_PIXELS = 24_000_000
 
 
 # ---- kształty -----------------------------------------------------------------------------------
@@ -94,7 +94,7 @@ class Images:
     def __init__(self) -> None:
         self.resources: "dict[str, ov.Res]" = {}
         self._size: "dict[str, tuple[float, float]]" = {}
-        self._view: "OrderedDict[str, QImage]" = OrderedDict()
+        self._view: "dict[str, QImage | None]" = {}
 
     def add(self, res: ov.Res) -> None:
         self.resources[res.name] = res
@@ -103,7 +103,12 @@ class Images:
         """Strona dokumentu (także z zamienionego pliku graficznego) jako formularz: (nazwa, szerokość, wysokość)."""
         tmp, one = fitz.open(), fitz.open()
         try:
-            one.insert_pdf(src, from_page=pno, to_page=pno)
+            if any(not layer.get("on", True) for layer in src.get_ocgs().values()):
+                # wyłączone warstwy zostałyby w formularzu widoczne – tylko to, co widać
+                one.close()
+                one = fitz.open("pdf", src.convert_to_pdf(pno, pno + 1))
+            else:
+                one.insert_pdf(src, from_page=pno, to_page=pno)
             turn = one[0].rotation
             r = one[0].rect
             one[0].set_rotation(0)                          # show_pdf_page źle liczy strony z własnym obrotem
@@ -118,21 +123,18 @@ class Images:
             one.close()
         if form is None:
             raise ValueError("pusta strona")
-        text, stream = form.objects[0]
-        if "/Group" not in text:                            # całość ma mieć jedno krycie
-            text = text.rstrip()[:-2] + "/Group<</S/Transparency>>>>"
-        res = ov.Res.make("XObject", ((text, stream), *form.objects[1:]))
-        self.add(res)
-        self._size[res.name] = (r.width, r.height)
-        return res.name, r.width, r.height
+        return self._wrapped(form, b"/I Do", r.width, r.height)
 
     def add_image(self, img: QImage) -> "tuple[str, float, float]":
         """Obraz ze schowka albo podpis: (nazwa, szerokość, wysokość w punktach przy 144 dpi)."""
         inner = typeset.image(img)
         w, h = img.width() / 2, img.height() / 2
-        body = numbers(w, 0, 0, h, 0, 0) + b" cm /I Do"
+        return self._wrapped(inner, numbers(w, 0, 0, h, 0, 0) + b" cm /I Do", w, h)
+
+    def _wrapped(self, inner: ov.Res, body: bytes, w: float, h: float) -> "tuple[str, float, float]":
+        """Zasób w formularzu o wymiarach w × h od zera (takim znajdzie go ponowna edycja) i z jednym kryciem całości."""
         shifted = tuple((ov.shift(text, 1), data) for text, data in inner.objects)
-        res = ov.Res.make("XObject", ((f"<</Type/XObject/Subtype/Form/BBox[0 0 {w:g} {h:g}]/Group<</S/Transparency>>"
+        res = ov.Res.make("XObject", ((f"<</Type/XObject/Subtype/Form/BBox[0 0 {w:.4f} {h:.4f}]/Group<</S/Transparency>>"
                                        "/Resources<</XObject<</I @1@>>>>>>", body), *shifted))
         self.add(res)
         self._size[res.name] = (w, h)
@@ -147,27 +149,25 @@ class Images:
         return self._size[name]
 
     def view(self, name: str, w: float, h: float) -> "QImage | None":
-        """Podgląd (najwyżej PREVIEW_PIXELS pikseli)."""
+        """Podgląd; im więcej obrazów, tym mniejszy (razem mieszczą się w pamięci, więc żadnego nie trzeba rysować drugi raz)."""
         if name in self._view:
             return self._view[name]
         if name not in self.resources:
             return None
-        bw, bh = self.size(name)
-        doc = fitz.open()
-        try:
-            doc.new_page(width=max(bw, 1), height=max(bh, 1))
-            piece = ov.Piece("", f"q /{name} Do Q".encode(), (name,))
-            n = ov.apply(doc, 0, ov.Overlay((), (piece,), (self.resources[name],)))
-            z = min(4.0, (PREVIEW_PIXELS / max(bw * bh, 1.0)) ** 0.5)
-            pix = doc[n].get_pixmap(matrix=fitz.Matrix(z, z), alpha=True)
-            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGBA8888_Premultiplied).copy()
-        except (RuntimeError, ValueError):
-            img = None
-        finally:
-            doc.close()
+        img = None
+        with contextlib.suppress(Exception), FITZ_LOCK:     # np. strona, której MuPDF nie umie narysować
+            bw, bh = self.size(name)
+            doc = fitz.open()
+            try:
+                doc.new_page(width=max(bw, 1), height=max(bh, 1))
+                piece = ov.Piece("", f"q /{name} Do Q".encode(), (name,))
+                n = ov.apply(doc, 0, ov.Overlay((), (piece,), (self.resources[name],)))
+                z = min(4.0, (PREVIEW_PIXELS / max(len(self.resources), 6) / max(bw * bh, 1.0)) ** 0.5)
+                pix = doc[n].get_pixmap(matrix=fitz.Matrix(z, z), alpha=True)
+                img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGBA8888_Premultiplied).copy()
+            finally:
+                doc.close()
         self._view[name] = img
-        while len(self._view) > 30:
-            self._view.popitem(last=False)
         return img
 
 

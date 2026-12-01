@@ -165,6 +165,7 @@ class RenderService(QObject):
         with self._cond:
             self._opened.pop(sid, None)
             self._control.append(("close", sid))
+            self._sent = {k for k in self._sent if k[0] != sid}
             self._queue = deque(k for k in self._queue if k[0] != sid)
             self._pending = {k for k in self._pending if k[0] != sid}
             self._sticky = {k for k in self._sticky if k[0] != sid}

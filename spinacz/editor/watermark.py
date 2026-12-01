@@ -6,10 +6,10 @@ from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QRadioButton, QSlider, QToolButton, QVBoxLayout, QWidget)
 
-from .. import icons, pdfcore
+from .. import APP_NAME, icons, pdfcore
 from ..i18n import N_, tr
 from ..pdfcore import PageItem
 from ..preview import PreviewEntry, PreviewPanel
@@ -18,7 +18,7 @@ from ..widgets import apply_titlebar, set_prop
 from . import typeset
 from .canvas import EditView
 from .objects import IMAGE, TEXT, WATERMARK, Obj, normalized
-from .props import ColorButton, FontBox, label, number, segments
+from .props import ColorButton, FontBox, decimal, label, number, segments
 
 TEXTS = (N_("KOPIA"), N_("WZÓR"), N_("POUFNE"), N_("PROJEKT"), N_("DO AKCEPTACJI"))
 ANGLES = ("-45", "-30", "0", "30", "45", "90", "-90")
@@ -87,6 +87,17 @@ def settings_of(o: Obj, page_w: float, page_h: float, rotation: int, images) -> 
         t = build(replace(s, place=place), page_w, page_h, rotation, images)
         return math.hypot(t.center[0] - o.center[0], t.center[1] - o.center[1])
     return replace(s, place=min(range(9), key=off))
+
+
+def numbers_text(rows: "list[int]") -> str:
+    """Numery stron (od 1) z zakresami: „1-3, 7”."""
+    out: "list[list[int]]" = []
+    for r in sorted(rows):
+        if out and out[-1][1] == r - 1:
+            out[-1][1] = r
+        else:
+            out.append([r, r])
+    return ", ".join(str(a + 1) if a == b else f"{a + 1}-{b + 1}" for a, b in out)
 
 
 class WatermarkDialog(QDialog):
@@ -316,7 +327,7 @@ class WatermarkDialog(QDialog):
         self.opacity.setValue(s.opacity)
         for lab, sl in ((self.size_label, self.size), (self.opacity_label, self.opacity)):
             lab.setText(f"{sl.value()}%")
-        self.angle.setEditText(f"{s.angle:g}")
+        self.angle.setEditText(decimal(s.angle))
         self.places.button(s.place).setChecked(True)
         (self.under if s.under else self.over).setChecked(True)
         self._filling = False
@@ -366,7 +377,12 @@ class WatermarkDialog(QDialog):
         self.error.hide()
         pages = self._wanted()
         s = self.settings()
-        self.btn_ok.setEnabled(pages is not None and bool(s.text.strip() if s.kind == TEXT else s.image))
+        ready = bool(s.text.strip() if s.kind == TEXT else s.image) and number(self.angle.currentText()) is not None
+        if ready and s.kind == TEXT and not typeset.embeddable(s.font):
+            ready = False
+            self.error.setText(tr("Twórca czcionki „{name}” nie pozwala dołączać jej do plików PDF. Wybierz inną.", name=s.font))
+            self.error.show()
+        self.btn_ok.setEnabled(pages is not None and ready)
         self.btn_remove.setEnabled(pages is not None)
 
     # ------------------------------------------------------------- podgląd
@@ -399,7 +415,16 @@ class WatermarkDialog(QDialog):
     def _finish(self, remove: bool) -> None:
         pages = self._wanted()
         if pages:
-            self.remove, self.pages = remove, [p for p in pages if not self.locked(self.items[p])]
+            self.remove = remove
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                self.pages = [p for p in pages if not self.locked(self.items[p])]
+            finally:
+                QApplication.restoreOverrideCursor()
+            skipped = [p for p in pages if p not in set(self.pages)]
+            if skipped:
+                QMessageBox.information(self, APP_NAME, tr("Pominięte strony, których nie można zmieniać: {pages}",
+                                                           pages=numbers_text(skipped)))
             self.accept()
 
     def showEvent(self, e) -> None:

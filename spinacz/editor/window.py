@@ -6,7 +6,7 @@ import os
 import time
 from dataclasses import replace
 
-from PySide6.QtCore import QEventLoop, QMimeData, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEventLoop, QMimeData, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon, QImage, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLineEdit, QMenu,
                                QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
@@ -21,12 +21,13 @@ from . import signature, typeset
 from .canvas import SELECT, EditView, plain
 from .objects import ARROW, ELLIPSE, IMAGE, INK, LINE, RECT, TEXT, WATERMARK, Obj, from_json, new_id
 from .props import KIND_NAMES, Props
-from .session import Session
+from .session import PageError, Session
 from .watermark import WatermarkDialog
 
 FIGURES = ((RECT, "square"), (ELLIPSE, "circle"), (LINE, "slash"), (ARROW, "move-up-right"), (INK, "pencil"))
 MARK = "application/x-sompdf-objects"
 PART = 0.6                                                  # nowy obraz zajmuje najwyżej taką część strony
+_token = os.urandom(16)                                     # w schowku: obiekty skopiowane w tym programie
 _clipboard: "list[tuple[Obj, object]]" = []                 # skopiowane obiekty i zasoby ich obrazów
 
 
@@ -48,7 +49,7 @@ def load_styles(styles: "dict[str, Obj]", data: str) -> "dict[str, Obj]":
             kw = {k: STYLE_FIELDS[k](v) for k, v in values.items() if k in STYLE_FIELDS}
             o = from_json(json.dumps({"m": [1, 0, 0, 1, 0, 0], "o": {"kind": kind, "x": 0, "y": 0, "w": 1, "h": 1, **kw}}),
                           (1.0, 0.0, 0.0, 1.0, 0.0, 0.0))
-            if kind in styles and o is not None:
+            if kind in styles and o is not None and (not o.font or typeset.embeddable(o.font)):
                 styles[kind] = replace(o, opacity=max(0.05, o.opacity))
     except (AttributeError, TypeError, ValueError):
         pass
@@ -98,7 +99,9 @@ class EditorDialog(QDialog):
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu)
         self.panel.navigateRequested.connect(self._navigate)
+        self.view.side = self.props
         self.props.changed.connect(self._props_changed)
+        self.props.chosen.connect(self.view.resume_text, Qt.QueuedConnection)
         self.props.command.connect(self._command)
         self.props.unlock.connect(self._unlock)
         self._settle = QTimer(self)
@@ -360,7 +363,7 @@ class EditorDialog(QDialog):
             return self._load_image(path, parent)
         except PdfError as exc:
             QMessageBox.warning(parent, APP_NAME, str(exc))
-        except (RuntimeError, ValueError):
+        except Exception:                                   # uszkodzony plik – MuPDF i Pillow zgłaszają różne błędy
             QMessageBox.warning(parent, APP_NAME, tr("Nie udało się wstawić pliku „{name}”.", name=os.path.basename(path)))
         return None
 
@@ -440,7 +443,7 @@ class EditorDialog(QDialog):
         res = self.session.images.resources
         _clipboard[:] = [(o, res.get(o.image)) for o in sel]
         mime = QMimeData()
-        mime.setData(MARK, b"1")
+        mime.setData(MARK, QByteArray(_token))
         text = "\n".join(o.text for o in sel if o.kind == TEXT)
         if text:
             mime.setText(text)
@@ -456,7 +459,7 @@ class EditorDialog(QDialog):
         mime = QGuiApplication.clipboard().mimeData()
         if mime is None:
             return
-        if mime.hasFormat(MARK) and _clipboard:
+        if bytes(mime.data(MARK)) == _token and _clipboard:
             for _, res in _clipboard:
                 if res is not None:
                     self.session.images.add(res)
@@ -586,6 +589,7 @@ class EditorDialog(QDialog):
     def accept(self) -> None:
         if self._busy:
             return
+        self.view.setFocus()                                # wartość wpisywana właśnie w panelu
         self.view.finish_text()
         started, self._busy = time.monotonic(), True
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -600,14 +604,16 @@ class EditorDialog(QDialog):
         error = None
         try:
             self.result_pages = self.session.result(progress)
-        except Exception as exc:
-            error = str(exc)
+        except PageError as exc:
+            error = exc
         finally:
             self._busy = False
             self.overlay.stop()
             QApplication.restoreOverrideCursor()
         if error is not None:
-            QMessageBox.warning(self, APP_NAME, tr("Nie udało się wprowadzić zmian.\n\n{error}", error=error))
+            row = next((i for i, it in enumerate(self.items) if it.uid == error.uid), self.row)
+            self.show_page(row)
+            QMessageBox.warning(self, APP_NAME, tr("Nie udało się zmienić strony {n}.\n\n{error}", n=row + 1, error=error))
             return
         self._remember_styles()
         super().accept()

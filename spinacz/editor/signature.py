@@ -91,7 +91,7 @@ class Signature:
             if kind == IMAGE:
                 img = QImage.fromData(base64.b64decode(d["png"]), "PNG")
                 return cls(IMAGE, color, image=img, path=path) if not img.isNull() else None
-        except (KeyError, TypeError, ValueError):
+        except Exception:                                   # plik mógł się uszkodzić w dowolny sposób
             pass
         return None
 

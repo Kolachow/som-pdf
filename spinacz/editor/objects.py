@@ -153,7 +153,7 @@ def from_json(data: str, matrix: Matrix) -> "Obj | None":
     try:
         d = json.loads(data)
         src, old = d["o"], tuple(float(v) for v in d["m"])
-        if src["kind"] not in KINDS or len(old) != 6:
+        if src["kind"] not in KINDS or len(old) != 6 or not all(math.isfinite(v) and abs(v) < 1e6 for v in old):
             return None
         kw: dict = {}
         for name, v in src.items():
@@ -170,10 +170,12 @@ def from_json(data: str, matrix: Matrix) -> "Obj | None":
                 kw[name] = v
             elif isinstance(sample, tuple):
                 kw[name] = tuple(tuple((float(a), float(b)) for a, b in s) for s in v if s)
+                if not all(math.isfinite(c) and abs(c) < 1e6 for s in kw[name] for p in s for c in p):
+                    return None
             else:
                 kw[name] = str(v)
         o = Obj(**kw)
-    except (KeyError, TypeError, ValueError, OverflowError):
+    except (KeyError, TypeError, ValueError, OverflowError, RecursionError, AttributeError):
         return None
     if o.kind not in LINES and (o.w <= 0 or o.h <= 0):
         return None

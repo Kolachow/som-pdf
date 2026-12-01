@@ -1,14 +1,16 @@
 """Panel właściwości zaznaczonych obiektów (albo narzędzia, którym zaraz powstanie nowy)."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget,
                                QWidgetAction)
 
-from .. import icons
-from ..i18n import N_, tr
+from .. import icons, pdfcore
+from ..i18n import N_, language, tr
 from ..theme import Theme
 from . import typeset
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, RECT, SIGNATURE, TEXT, WATERMARK, Obj)
@@ -27,9 +29,17 @@ DASH_NAMES = (("", N_("Ciągła")), ("dash", N_("Kreskowana")), ("dot", N_("Krop
 
 def number(text: str) -> "float | None":
     try:
-        return float(text.replace(",", ".").strip())
+        v = float(text.replace(",", ".").replace("\u2212", "-").strip())
     except ValueError:
         return None
+    return v if math.isfinite(v) else None
+
+
+def decimal(v: float) -> str:
+    """Liczba tak, jak zapisuje się ją w języku programu."""
+    s = f"{v:.2f}".rstrip("0").rstrip(".")
+    s = "0" if s in ("-0", "") else s
+    return s if language() in pdfcore._DECIMAL_POINT_LANGS else s.replace(".", ",")
 
 
 def swatch(color: str, theme: Theme, size: int = 18, dpr: float = 2.0) -> QIcon:
@@ -75,7 +85,28 @@ def segments(choices) -> "tuple[QButtonGroup, QHBoxLayout]":
     return group, row
 
 
+class ValueBox(QComboBox):
+    closed = Signal()                                       # zamknięta lista
+    _open = False
+
+    def wheelEvent(self, e) -> None:
+        super().wheelEvent(e) if self.hasFocus() else e.ignore()
+
+    def showPopup(self) -> None:
+        self._open = True
+        super().showPopup()
+
+    def hidePopup(self) -> None:
+        super().hidePopup()
+        if self._open:                                      # Qt woła to też bez otwartej listy
+            self._open = False
+            self.closed.emit()
+
+
 class FontBox(QFontComboBox):
+    closed = Signal()
+    _open = False
+
     def __init__(self) -> None:
         super().__init__()
         self.setFontFilters(QFontComboBox.ScalableFonts)
@@ -85,6 +116,16 @@ class FontBox(QFontComboBox):
 
     def wheelEvent(self, e) -> None:
         super().wheelEvent(e) if self.hasFocus() else e.ignore()
+
+    def showPopup(self) -> None:
+        self._open = True
+        super().showPopup()
+
+    def hidePopup(self) -> None:
+        super().hidePopup()
+        if self._open:                                      # Qt woła to też bez otwartej listy
+            self._open = False
+            self.closed.emit()
 
 
 class ColorButton(QToolButton):
@@ -145,11 +186,13 @@ class Props(QFrame):
     changed = Signal(object, str)                           # {pole: wartość}, klucz łączenia zmian
     command = Signal(str)                                   # front back duplicate delete
     unlock = Signal()                                       # podać hasło właściciela
+    chosen = Signal()                                       # skończony wybór wartości – można pisać dalej
 
     def __init__(self, theme: Theme, parent=None) -> None:
         super().__init__(parent)
         self.theme = theme
         self._filling = False
+        self._shown: "dict[str, str]" = {}
         self.setObjectName("Panel")
         self.setFixedWidth(276)
         outer = QVBoxLayout(self)
@@ -216,20 +259,34 @@ class Props(QFrame):
         return b
 
     def _values(self, values, field: str, low: float, high: float) -> QComboBox:
-        c = QComboBox()
+        c = ValueBox()
         c.setEditable(True)
         c.setInsertPolicy(QComboBox.NoInsert)
         c.setMinimumContentsLength(4)
         c.setFocusPolicy(Qt.StrongFocus)
-        c.addItems(values)
+        c.addItems([decimal(float(v)) for v in values])
 
         def done(*_a) -> None:
             v = number(c.currentText())
-            if v is not None and not self._filling:
+            if v is None:
+                c.setEditText(self._shown.get(field, ""))
+            elif not self._filling:
+                c.lineEdit().setModified(False)
                 self._emit(field, min(high, max(low, v)))
+
+        def typed() -> None:
+            if c.lineEdit().isModified():                   # samo wejście do pola niczego nie zmienia
+                done()
         c.activated.connect(done)
-        c.lineEdit().editingFinished.connect(done)
+        c.closed.connect(self.chosen)
+        c.lineEdit().returnPressed.connect(self.chosen)
+        c.lineEdit().editingFinished.connect(typed)
         return c
+
+    def _show(self, c: QComboBox, field: str, v: float) -> None:
+        self._shown[field] = decimal(v)
+        c.setCurrentIndex(c.findText(self._shown[field]))   # inaczej Qt po wyjściu z pola uznałoby wpis za wybrany z listy
+        c.setEditText(self._shown[field])
 
     def _emit(self, field: str, value, merge: str = "") -> None:
         if not self._filling:
@@ -239,6 +296,8 @@ class Props(QFrame):
         self.text_box, v = self._group()
         self.font_ = FontBox()
         self.font_.currentFontChanged.connect(lambda f: self._emit("font", f.family()))
+        self.font_.closed.connect(self.chosen)
+        self.font_.lineEdit().returnPressed.connect(self.chosen)
         v.addWidget(label(tr("Czcionka"), self.font_))
         v.addWidget(self.font_)
         self.size = self._values(SIZES, "size", 2, 1000)
@@ -368,7 +427,7 @@ class Props(QFrame):
                 turn = bool(objs) and len(objs) == 1 and objs[0].kind not in LINES
                 self.angle.setVisible(turn)
                 self.angle_label.setVisible(turn)
-                self.angle.setEditText(f"{shown[0].angle:g}")
+                self._show(self.angle, "angle", shown[0].angle)
         finally:
             self._filling = False
 
@@ -376,8 +435,8 @@ class Props(QFrame):
         family = o.font or typeset.default_family()
         if self.font_.currentFont().family() != family:
             self.font_.setCurrentFont(QFont(family))
-        self.size.setEditText(f"{o.size:g}")
-        self.spacing.setEditText(f"{o.spacing:g}")
+        self._show(self.size, "size", o.size)
+        self._show(self.spacing, "spacing", o.spacing)
         bold, italic = typeset.faces(family)
         self.bold.setEnabled(bold)
         self.italic.setEnabled(italic)
@@ -396,5 +455,5 @@ class Props(QFrame):
         self.fill.setVisible(closed)
         self.fill_label.setVisible(closed)
         self.fill.set_color(o.fill)
-        self.width_.setEditText(f"{o.width:g}")
+        self._show(self.width_, "width", o.width)
         self.dash.setCurrentIndex(max(0, self.dash.findData(o.dash)))

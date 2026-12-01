@@ -33,6 +33,14 @@ class Step:
     merge: str = ""
 
 
+class PageError(Exception):
+    """Nie udało się zmienić strony uid."""
+
+    def __init__(self, uid: int, text: str) -> None:
+        super().__init__(text)
+        self.uid = uid
+
+
 class Session:
     def __init__(self, ws, render) -> None:
         self.ws, self.render = ws, render
@@ -54,6 +62,8 @@ class Session:
 
     def _load(self, item: PageItem) -> Page:
         src = self.ws.source(item.sid)
+        with FITZ_LOCK:
+            ov.check(src.doc, item.page, src.page_count + len(src.versions))
         base, found = item.page, None
         if item.page >= src.page_count:
             v = src.versions[item.page - src.page_count]
@@ -103,12 +113,15 @@ class Session:
 
     def set(self, changes: "dict[int, tuple[Obj, ...]]", merge: str = "") -> None:
         last = self._undo[-1]
+        changes = {uid: objs for uid, objs in changes.items() if objs != last.objs.get(uid, self.pages[uid].objs if uid in self.pages else ())}
+        if not changes:
+            return
         step = Step(next(iter(changes)) if len(changes) == 1 else None, {**last.objs, **changes}, merge)
         if merge and last.merge == merge and last.uid == step.uid and len(self._undo) > 1 and not self._redo:
             self._undo[-1] = step
         else:
             self._undo.append(step)
-            del self._undo[1:max(1, len(self._undo) - MAX_STEPS)]
+            del self._undo[:max(0, len(self._undo) - MAX_STEPS - 1)]
         self._redo.clear()
 
     @property
@@ -176,9 +189,9 @@ class Session:
             if progress is not None:
                 progress(i, len(pages))
             src = self.ws.source(page.item.sid)
-            overlay = self._overlay(page, self._undo[-1].objs[page.item.uid])
-            if not overlay.pieces:
-                out[page.item.uid] = page.base
-            else:
-                out[page.item.uid] = self.version(src, ov.Version(page.base, overlay))
+            try:
+                overlay = self._overlay(page, self._undo[-1].objs[page.item.uid])
+                out[page.item.uid] = page.base if not overlay.pieces else self.version(src, ov.Version(page.base, overlay))
+            except Exception as exc:
+                raise PageError(page.item.uid, str(exc)) from exc
         return out

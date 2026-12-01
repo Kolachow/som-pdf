@@ -925,6 +925,12 @@ def test_copy_paste(app, editor, clip):
     assert len(e.objs) == 1
     e.d._navigate(1)
     e.key(Qt.Key_V, Qt.ControlModifier)
+    from spinacz.editor import window
+    foreign = QMimeData()
+    foreign.setData(window.MARK, b"inny program")                       # skopiowane w drugim oknie programu
+    own, clip.data = clip.data, foreign
+    e.key(Qt.Key_V, Qt.ControlModifier)
+    clip.data = own
     assert len(e.objs) == 1 and e.objs[0].x == 32.0                     # na innej stronie w tym samym miejscu
     m = QMimeData()
     m.setText("ze\tschowka\r\n" + "długi wiersz " * 20)
@@ -1057,6 +1063,10 @@ def test_watermark_dialog_rejects_bad_pages(app, win, editor):
     from spinacz.editor.watermark import WatermarkDialog
     e = editor()
     d = WatermarkDialog(e.d.session, win.ws, win.render, win.theme, win.ws.items, 0, None, e.d._locked, e.d)
+    for angle, ok in (("inf", False), ("abc", False), ("", False), ("30", True)):
+        d.angle.setEditText(angle)
+        d._check()
+        assert d.btn_ok.isEnabled() is ok
     for text, ok in (("", False), ("9", False), ("1-2", True), ("x", False)):
         d.range.setChecked(True)
         d.range_edit.setText(text)
@@ -1116,15 +1126,21 @@ def test_props_panel_follows_selection(app, editor):
     e.v.add(typeset.measured(Obj(TEXT, 20, 20, 1, 1, text="abc", font="Arial", size=17.5, bold=True)), Obj(LINE, 20, 100, 50, 50, width=3.0))
     text, line = e.objs
     e.v.select((text.id,))
-    assert p.text_box.isVisibleTo(p) and not p.figure_box.isVisibleTo(p) and p.size.currentText() == "17.5" and p.bold.isChecked()
+    assert p.text_box.isVisibleTo(p) and not p.figure_box.isVisibleTo(p) and p.size.currentText() == "17,5" and p.bold.isChecked()
     e.v.select((line.id,))
     assert p.figure_box.isVisibleTo(p) and not p.fill.isVisibleTo(p) and not p.angle.isVisibleTo(p) and p.width_.currentText() == "3"
-    p.width_.setCurrentText("4,5")
-    p.width_.lineEdit().editingFinished.emit()
-    assert e.objs[1].width == 4.5
-    p.width_.setCurrentText("abc")
-    p.width_.lineEdit().editingFinished.emit()
-    assert e.objs[1].width == 4.5
+    def enter(combo, text):
+        combo.lineEdit().selectAll()
+        combo.lineEdit().insert(text)
+        combo.lineEdit().editingFinished.emit()
+    enter(p.width_, "4,5")
+    assert e.objs[1].width == 4.5 and p.width_.currentText() == "4,5"
+    for bad in ("abc", "inf", "nan", "1e400", ""):
+        enter(p.width_, bad)
+        assert e.objs[1].width == 4.5 and p.width_.currentText() == "4,5"
+    n = len(e.d.session._undo)
+    p.width_.lineEdit().editingFinished.emit()                          # wejście do pola i wyjście
+    assert len(e.d.session._undo) == n
     e.v.select((text.id, line.id))
     assert not p.text_box.isVisibleTo(p) and not p.figure_box.isVisibleTo(p) and p.commands.isVisibleTo(p)
     p.opacity.setValue(40)
@@ -1153,3 +1169,259 @@ def test_render_sends_resources_once(app, win, editor):
     with pytest.raises(Exception):
         ov.add_version(fresh, n, second[3])
     assert fresh.page_count == n + 1                                    # zwykła kopia – numery się zgadzają
+
+
+# ---------------------------------------------------------------------- po przeglądzie
+
+@pytest.mark.parametrize("m", ["[NaN,0,0,1,0,0]", "[1,0,0,1,Infinity,0]", "[1e300,0,0,1,0,0]", "[1,0,0,1,0]", '"abcdef"'])
+def test_foreign_numbers_are_finite(m):
+    assert from_json('{"m":%s,"o":{"kind":"rect","x":0,"y":0,"w":1,"h":1}}' % m, ID) is None
+    assert from_json('{"m":[1,0,0,1,0,0],"o":{"kind":"ink","x":0,"y":0,"w":1,"h":1,"points":[[[0,Infinity]]]}}', ID) is None
+    assert from_json('{"m":[1,0,0,1,0,0],"o":' + "[" * 5000 + "]" * 5000 + "}", ID) is None
+
+
+@pytest.mark.parametrize("text", ["אבג abc 123.", "abc אבג 123."])
+def test_reading_direction_follows_the_text(app, text):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from spinacz.editor import typeset
+    got = []
+    for i, way in enumerate((Qt.LeftToRight, Qt.RightToLeft)):
+        QApplication.setLayoutDirection(way)
+        try:
+            o = typeset.measured(Obj(TEXT, 20, 20, 1, 1, text=text, font="Arial", size=18 + i * 1e-6))
+            got.append([(g, round(x, 2)) for r in typeset.runs(o) for g, x, _, _ in r.glyphs])
+        finally:
+            QApplication.setLayoutDirection(Qt.LeftToRight)
+    assert got[0] == got[1]
+    glyphs = [(x, s) for r in typeset.runs(o) for _, x, _, s in r.glyphs]
+    first = next(x for x, s in glyphs if s == text[0])
+    last = next(x for x, s in glyphs if s == ".")
+    assert (first > last) is (text[0] == "א")                           # zdanie zaczyna się od strony swojego pisma
+
+
+def test_slanted_substitute_letters_look_the_same(app):
+    """Litery spoza kroju Qt pochyla samo – w pliku mają być tak samo pochylone."""
+    from spinacz.editor import typeset
+    for family, text in (("Brush Script MT", "Żółw"), ("Arial", "★日本")):
+        if family not in typeset.families():
+            continue
+        o = typeset.measured(Obj(TEXT, 20, 20, 1, 1, text=text, font=family, size=60, italic=True, bold=family == "Arial"))
+        fakes = [r for r in typeset.runs(o) if typeset.synthetic(r.font)]
+        d, n = written([o], app)
+        assert not fakes or "Type3" in {f[2] for f in d.get_page_fonts(n)}
+        assert "".join(sorted("".join(d[n].get_text().split()))) == "".join(sorted(text))
+
+
+def test_inserted_page_keeps_its_size_when_edited_again(app, tmp_path):
+    from spinacz.editor import draw
+    for i, kw in enumerate(({"rotate": 90}, {"crop": (30, 20, 250, 330)}, {"rotate": 270, "crop": (30, 20, 250, 330)})):
+        src = fitz.open(make(tmp_path / f"wst{i}.pdf", pages=1, **kw))
+        images = draw.Images()
+        name, w, h = images.add_page(src)
+        again = draw.Images()
+        again.add(images.resources[name])
+        assert all(abs(a - b) < .01 for a, b in zip(again.size(name), (w, h))), kw
+
+
+def test_hidden_layers_stay_hidden(app):
+    from spinacz.editor import draw
+    src = fitz.open()
+    p = src.new_page(width=100, height=100)
+    p.draw_rect((0, 0, 100, 100), fill=(1, 0, 0), color=None, oc=src.add_ocg("ukryta", on=False))
+    p.insert_text((10, 50), "widać")
+    images = draw.Images()
+    img = images.view(*images.add_page(src))
+    assert img.pixelColor(5, 5).alpha() == 0
+
+
+def test_damaged_page_does_not_break_drawing(app):
+    from spinacz.editor import draw
+    src = fitz.open()
+    p = src.new_page(width=100, height=100)
+    p.insert_text((10, 50), "x")
+    src.update_stream(p.get_contents()[0], b"q " * 4000)
+    images = draw.Images()
+    images.view(*images.add_page(src))                                  # bez wyjątku
+
+
+@pytest.mark.parametrize("content", [b"BT (niezamkniety", b"q 1 0 0 1 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID xxx"])
+def test_page_that_would_swallow_objects_is_locked(session, tmp_path, content):
+    d = fitz.open(make(tmp_path / "zla.pdf"))
+    d.update_stream(d[0].get_contents()[0], content)
+    out = str(tmp_path / "zla2.pdf")
+    d.save(out)
+    s, src = session(out)
+    assert s.page(s.ws.items[0]).broken and not s.page(s.ws.items[1]).broken
+
+
+def test_missing_content_is_like_an_empty_page(session, tmp_path):
+    d = fitz.open(make(tmp_path / "bez.pdf"))
+    d.xref_set_key(d[0].xref, "Contents", "999 0 R")
+    d.xref_set_key(d[1].xref, "Contents", f"[999 0 R {d[1].get_contents()[0]} 0 R]")
+    out = str(tmp_path / "bez2.pdf")
+    d.save(out)
+    s, src = session(out)
+    s.set({it.uid: (Obj(RECT, 20, 20, 60, 60, fill="#FF0000"),) for it in s.ws.items if not s.page(it).broken})
+    pages = s.result()
+    assert len(pages) == 3
+    for p in pages.values():
+        assert src.doc[p].get_pixmap().pixel(50, 50) == (255, 0, 0)
+    assert "Strona 2" in src.doc[pages[s.ws.items[1].uid]].get_text()
+
+
+def test_balance_fast_and_exact_agree():
+    for buf in (b"q Q q q Q", b"Q Q q", b"(q) Tj /q gs q<71>Tj%q\nq", b"((q) Q) Tj q", b"[(Q)-3(q)]TJ q\x00Q(\\\\)q", b"<</A<71>>>BDC q EMC",
+                b"BI /W 1 /H 1 /BPC 8 /CS /G ID q EI Q", b"q\rQ\nqQ Qq", b"1 0 0 1 0 0 cm/Im0 Do Q", b""):
+        assert ov._balance(buf) == ov._exact_balance(buf), buf
+
+
+def test_error_names_the_page(session):
+    from spinacz.editor.session import PageError
+    s, src = session()
+    it = s.ws.items[2]
+    s.page(it)
+    s.set({it.uid: (Obj(IMAGE, 1, 1, 5, 5, image="SoMXbrak"),)})
+    with pytest.raises(PageError) as e:
+        s.result()
+    assert e.value.uid == it.uid
+
+
+def test_long_history_and_empty_steps(session):
+    from spinacz.editor import session as mod
+    s, src = session()
+    it = s.ws.items[0]
+    for i in range(mod.MAX_STEPS + 20):
+        s.set({it.uid: (Obj(RECT, float(i), 0, 5, 5, id=1),)})
+    s.set({it.uid: s.objs(it)})                                         # nic nowego
+    seen = []
+    while s.undo():
+        seen.append(s.objs(it)[0].x)
+    assert seen[0] == mod.MAX_STEPS + 18 and seen[-1] == 19 and len(seen) == mod.MAX_STEPS
+    s.redo()
+    s.set({it.uid: s.objs(it)})
+    assert s.can_redo                                                   # zapis bez zmiany nie kasuje „ponów”
+
+
+def test_tool_change_stops_dragging(app, editor):
+    from PySide6.QtCore import Qt
+    e = editor()
+    e.v.set_tool(RECT)
+    e.mouse("press", 50, 50)
+    e.mouse("move", 90, 90)
+    e.v.set_tool("select")
+    e.mouse("move", 120, 120)
+    e.mouse("release", 120, 120)
+    assert e.objs == ()
+    e.v.add(Obj(RECT, 50, 50, 60, 60, fill="#FF0000"))
+    e.mouse("press", 80, 80)
+    e.mouse("move", 100, 100)
+    e.mouse("press", 100, 100, button=Qt.MiddleButton)
+    e.mouse("release", 100, 100, button=Qt.MiddleButton)
+    e.key(Qt.Key_Delete)
+    n = len(e.d.session._undo)
+    e.mouse("move", 110, 110)
+    e.mouse("release", 110, 110)
+    assert e.objs == () and not e.v._live and len(e.d.session._undo) == n
+
+
+def test_panel_keeps_typed_text(app, editor):
+    """Rozmiar można wybrać przed pisaniem – użycie panelu nie kończy pola."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    e = editor()
+    e.d.activateWindow()
+    e.v.set_tool(TEXT)
+    e.click(60, 80)
+    e.d.props.size.setFocus()
+    app.processEvents()
+    assert e.v.editing
+    le = e.d.props.size.lineEdit()
+    le.selectAll()
+    le.insert("33")
+    QTest.keyClick(le, Qt.Key_Return)
+    app.processEvents()
+    assert e.d.isVisible() and e.d.focusWidget() is e.v                 # Enter wraca do pisania, okno zostaje
+    e.type("Duze")
+    e.d.props.size.setFocus()
+    app.processEvents()
+    e.v.setFocus()
+    e.type(" litery")
+    e.v.finish_text()
+    assert (e.objs[0].text, e.objs[0].size) == ("Duze litery", 33.0)
+
+
+def test_hard_space_and_copied_text(app, editor, clip):
+    from PySide6.QtCore import Qt
+    e = editor()
+    e.v.add(Obj(TEXT, 50, 50, 100, 20, text="100 zł", font="Arial", size=14))
+    e.mouse("double", *e.objs[0].center)
+    copied = []
+    clip.setText = copied.append
+    e.key(Qt.Key_C, Qt.ControlModifier)
+    e.v.finish_text()
+    assert e.objs[0].text == "100 zł" and copied == ["100 zł"]
+
+
+def test_watermark_does_not_cover_other_objects(editor):
+    e = editor()
+    e.v.add(Obj(RECT, 100, 100, 60, 60, fill="#FF0000"), Obj(TEXT, 20, 50, 260, 250, text="KOPIA", role=WATERMARK))
+    e.v.select(())
+    e.click(130, 130)
+    assert e.v.selected()[0].kind == RECT
+    e.click(40, 250)
+    assert e.v.selected()[0].role == WATERMARK
+
+
+def test_pasted_objects_land_on_the_page(editor):
+    e = editor()
+    e.v.paste([Obj(RECT, 900, 1000, 50, 50)], 0.0)
+    x0, y0, x1, y1 = e.objs[0].bounds()
+    assert 0 < x0 < x1 < 300 and 0 < y0 < y1 < 400
+
+
+def test_value_being_typed_is_not_lost(app, editor):
+    from spinacz.editor import typeset
+    e = editor()
+    e.v.add(typeset.measured(Obj(TEXT, 50, 50, 1, 1, text="abc", font="Arial", size=14)))
+    le = e.d.props.size.lineEdit()
+    e.d.props.size.setFocus()
+    le.selectAll()
+    le.insert("40")
+    assert e.d.props.size.lineEdit().isModified()
+    e.d.accept()
+    assert app.focusWidget() is None or e.d.session.objs(e.d.items[0])[0].size == 40.0
+
+
+def test_properties_of_many_objects_stay_different(app, editor):
+    e = editor()
+    e.v.add(Obj(LINE, 10, 10, 50, 0, width=1.0), Obj(LINE, 10, 30, 50, 0, width=5.0))
+    e.d.props.width_.lineEdit().editingFinished.emit()                  # klik w pole i wyjście
+    assert [o.width for o in e.objs] == [1.0, 5.0]
+    e.d.props.width_.activated.emit(0)                                  # świadomy wybór z listy
+    assert len({o.width for o in e.objs}) == 1
+
+
+def test_signature_of_damaged_file(folder):
+    from spinacz.editor import signature as sg
+    os.makedirs(folder)
+    for i, bad in enumerate(("[" * 20000, '{"kind":"ink","strokes":[[[1e999,1]]],"width":1e999}', '{"kind":"text","text":"x","font":{}}')):
+        with open(os.path.join(folder, f"x{i}.json"), "w", encoding="utf-8") as f:
+            f.write(bad)
+    sg.saved()
+
+
+def test_references_inside_strings_are_kept(app):
+    src = fitz.open()
+    p = src.new_page(width=100, height=100)
+    p.insert_text((10, 50), "x")
+    x = src.get_new_xref()
+    src.update_object(x, "<</Type/XObject/Subtype/Form/BBox[0 0 9 9]/Info(x 12 0 R @7@ \\( 3 0 R y)/Name/A@1@>>")
+    src.update_stream(x, b"0 0 9 9 re f")
+    src.xref_set_key(p.xref, "Resources", f"<</XObject<</F {x} 0 R>>>>")
+    form = ov.export(src, p.xref, "F")
+    assert len(form.objects) == 1 and "12 0 R @7@" in form.objects[0][0]
+    d = fitz.open()
+    d.new_page()
+    n = ov.apply(d, 0, ov.Overlay((), (ov.Piece("{}", b"q /F Do Q", (form.name,)),), (form,)))
+    assert any("12 0 R @7@" in d.xref_object(d.get_page_xobjects(n)[i][0], ascii=True) for i in range(len(d.get_page_xobjects(n))))
