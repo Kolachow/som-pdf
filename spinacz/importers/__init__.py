@@ -40,14 +40,15 @@ class Converted:
 _BMP = re.compile(rb"BM.{4}\0\0\0\0", re.S)
 _PCX = re.compile(rb"\x0a[\0\2-\5][\0\1][\1\2\4\x08].{60}\0", re.S)
 _SVG = re.compile(rb"<(?:\w+:)?svg[\s>]|<\0s\0v\0g\0")
-_PS = re.compile(rb"[\x04\0\t\r\n\f ]{0,32}%!(?!/)|\xc5\xd0\xd3\xc6")
+_PDF = re.compile(rb"%PDF-|%!PS-Adobe-\d\.\d PDF-\d")        # drugi nagłówek: stary zapis PDF
+_PS = re.compile(rb"[\x04\0\t\r\n\f ]{0,32}%!(?!/|PS-Adobe-\d\.\d PDF-)|\xc5\xd0\xd3\xc6")
 # polecenia PCL: reset, zmiana języka, parametry (np. ESC&l2A, ESC(s3T, ESC*p100X); nagłówek PCL XL
 PCL_ESC = re.compile(rb"\x1b(?:E|%-?\d+[ABX]|[&*()][a-z]?-?\d*[A-Z@])|[)(] HP-PCL XL")
 _PCL = re.compile(rb"[\0\t\r\n\f ]{0,32}(?:" + PCL_ESC.pattern + rb")")
 _AVIF = re.compile(rb"....ftyp(avif|avis|.{4,60}avif)", re.S)
 
 FORMATS: tuple[Format, ...] = (
-    Format("pdf", (".pdf",), lambda h: b"%PDF-" in h[:1024]),
+    Format("pdf", (".pdf",), lambda h: bool(_PDF.search(h[:1024]))),
     Format("png", (".png",), lambda h: h.startswith(b"\x89PNG\r\n\x1a\n"), "raster"),
     Format("jpeg", (".jpg", ".jpeg"), lambda h: h.startswith(b"\xff\xd8\xff"), "raster"),
     Format("bmp", (".bmp",), lambda h: bool(_BMP.match(h)), "raster"),

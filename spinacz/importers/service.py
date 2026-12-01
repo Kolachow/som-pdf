@@ -67,6 +67,8 @@ class ConvertService:
             if time.monotonic() > end:
                 self.kill()
                 raise ConvertError("timeout")
+        if reply[3]:                                       # proces właśnie się kończy
+            self.close()
         if reply[0] != "ok":
             raise ConvertError(reply[1], reply[2])
         return Converted(reply[1], tuple(reply[2]))
@@ -98,4 +100,10 @@ class ConvertService:
                 self._conn.close()
         except (OSError, EOFError):
             pass
+        proc = self._proc
         self._conn = self._proc = None
+        if proc is not None:
+            from .ghost import remove_temp, temp_folder
+            if os.path.isdir(temp_folder(proc.pid)):       # rzadko: interpreter trzymał plik do końca procesu
+                proc.join(2.0)
+                remove_temp(proc.pid)

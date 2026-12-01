@@ -10,6 +10,7 @@ from . import lexer
 from .dom import (BLACK_FILL, BLACK_STROKE, EVERYTHING, GROUP, IDENTITY, IMAGE, PATH, SHADING, TEXT, Anchor, Box, Matrix,
                   NativeColor, Node, PageDom, Scope, TextState, apply, mul)
 from .fonts import PdfFont
+from .resources import identity, lookup, own, page_resources
 
 MAX_FORMS = 12
 MAX_STACK = 512
@@ -17,6 +18,9 @@ MAX_OPS = 3_000_000
 _CONSTRUCT = frozenset(("m", "l", "c", "v", "y", "h", "re"))
 _PAINT = frozenset(("S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "n"))
 _STROKES = frozenset(("S", "s", "B", "B*", "b", "b*"))
+_DEVICE = {"g": b"/DeviceGray cs", "rg": b"/DeviceRGB cs", "k": b"/DeviceCMYK cs",
+           "G": b"/DeviceGray CS", "RG": b"/DeviceRGB CS", "K": b"/DeviceCMYK CS"}
+_DEVICE_SPACES = frozenset(_DEVICE.values())
 
 
 class _State:
@@ -26,7 +30,7 @@ class _State:
 
     def __init__(self, ctm: Matrix) -> None:
         self.ctm, self.clip = ctm, EVERYTHING
-        self.fill, self.stroke, self.fill_space, self.stroke_space = BLACK_FILL, BLACK_STROKE, b"", b""
+        self.fill, self.stroke, self.fill_space, self.stroke_space = BLACK_FILL, BLACK_STROKE, _DEVICE["g"], _DEVICE["G"]
         self.width = 1.0
         self.font, self.font_name, self.size = None, "", 0.0
         self.tc = self.tw = self.tl = self.rise = 0.0
@@ -82,19 +86,16 @@ class _Interpreter:
         self.streams: dict = {}
         self.forms: dict = {}
         self.fonts: dict = {}
+        self.data: dict = {}                               # treść formularzy
         self.stats: Counter = Counter()
         self.ops = 0
 
     # ---- zasoby -----------------------------------------------------------------------------
 
-    def resource(self, res, category: str, name: str):
-        d = mupdf.pdf_dict_gets(res, category)
-        return mupdf.pdf_dict_gets(d, name) if mupdf.pdf_is_dict(d) else d
-
     def font(self, obj):
-        if not mupdf.pdf_is_dict(obj):
-            return None
-        key = mupdf.pdf_to_num(obj) or id(obj)
+        if obj is not None and not mupdf.pdf_is_dict(obj):
+            obj = None
+        key = None if obj is None else mupdf.pdf_to_num(obj) or id(obj)
         if key not in self.fonts:
             try:
                 self.fonts[key] = PdfFont(self.pdf, obj)
@@ -118,7 +119,7 @@ class _Interpreter:
             f.nodes.append(node)
         return node
 
-    def run(self, buf: bytes, res, st: _State, path: tuple, depth: int) -> None:
+    def run(self, buf: bytes, res: tuple, st: _State, path: tuple, depth: int) -> None:
         self.streams[path] = buf
         stack: list[_State] = []
         frames: list[_Frame] = []
@@ -204,8 +205,8 @@ class _Interpreter:
             elif name == "w":
                 st.width = abs(_num(args))
             elif name == "gs":
-                d = self.resource(res, "ExtGState", str(args[-1]) if args else "")
-                if mupdf.pdf_is_dict(d):
+                d = lookup(res, "ExtGState", str(args[-1]) if args else "")
+                if d is not None and mupdf.pdf_is_dict(d):
                     f = mupdf.pdf_dict_gets(d, "Font")
                     if mupdf.pdf_is_array(f) and mupdf.pdf_array_len(f) >= 2:
                         st.font, st.font_name = self.font(mupdf.pdf_array_get(f, 0)), ""
@@ -215,9 +216,9 @@ class _Interpreter:
                         st.width = abs(mupdf.pdf_to_real(lw))
             # ---- kolory ---------------------------------------------------------------------
             elif name in ("g", "rg", "k"):
-                st.fill, st.fill_space = NativeColor(_code(buf, op)), b""
+                st.fill, st.fill_space = NativeColor(_code(buf, op)), _DEVICE[name]
             elif name in ("G", "RG", "K"):
-                st.stroke, st.stroke_space = NativeColor(_code(buf, op)), b""
+                st.stroke, st.stroke_space = NativeColor(_code(buf, op)), _DEVICE[name]
             elif name == "cs":
                 st.fill_space = _code(buf, op)
                 st.fill = NativeColor(st.fill_space)
@@ -225,9 +226,9 @@ class _Interpreter:
                 st.stroke_space = _code(buf, op)
                 st.stroke = NativeColor(st.stroke_space)
             elif name in ("sc", "scn"):
-                st.fill = NativeColor((st.fill_space + b" " + _code(buf, op)).strip())
+                st.fill = NativeColor(st.fill_space and st.fill_space + b" " + _code(buf, op))
             elif name in ("SC", "SCN"):
-                st.stroke = NativeColor((st.stroke_space + b" " + _code(buf, op)).strip())
+                st.stroke = NativeColor(st.stroke_space and st.stroke_space + b" " + _code(buf, op))
             # ---- ścieżki --------------------------------------------------------------------
             elif name in _CONSTRUCT:
                 if start is None:
@@ -266,7 +267,7 @@ class _Interpreter:
             elif name == "Tf":
                 if len(args) >= 2:
                     st.font_name = str(args[-2])
-                    st.font = self.font(self.resource(res, "Font", st.font_name))
+                    st.font = self.font(lookup(res, "Font", st.font_name))
                     st.size = _num(args)
             elif name == "Tc":
                 st.tc = _num(args)
@@ -301,7 +302,11 @@ class _Interpreter:
                 at, before, box, text = tm, wrapped, None, []
                 glyphs: "list | None" = [] if self.want_glyphs else None
                 advance = 0.0
-                for part in (args[-1] if name == "TJ" and args and isinstance(args[-1], list) else args[-1:]):
+                parts = args[-1:]
+                if name == "TJ":                            # wymaga tablicy (bez tablic w środku), pozostałe – napisu
+                    parts = args[-1] if args and isinstance(args[-1], list) else []
+                    parts = [] if any(isinstance(p, list) for p in parts) else parts
+                for part in parts:
                     if isinstance(part, bytes):
                         step, b, s = show(part, glyphs)
                         box = b if box is None else box | b if b is not None else box
@@ -335,22 +340,22 @@ class _Interpreter:
                 if marks:
                     marks.pop()
 
-    def mark(self, args: list, res) -> "tuple[str, int | None]":
+    def mark(self, args: list, res: tuple) -> "tuple[str, int | None]":
         if len(args) < 2:
             return "", None
         tag, props = str(args[-2]), args[-1]
         if isinstance(props, dict):
             mcid = props.get("MCID")
             return "", mcid if isinstance(mcid, int) else None
-        d = self.resource(res, "Properties", str(props))
+        d = lookup(res, "Properties", str(props))
         if tag == "OC":
             return str(props), None
-        mcid = mupdf.pdf_dict_gets(d, "MCID") if mupdf.pdf_is_dict(d) else None
+        mcid = mupdf.pdf_dict_gets(d, "MCID") if d is not None and mupdf.pdf_is_dict(d) else None
         return "", mupdf.pdf_to_int(mcid) if mcid is not None and mupdf.pdf_is_int(mcid) else None
 
-    def xobject(self, name: str, op: lexer.Op, res, st: _State, path: tuple, depth: int, frames: list, marks: list) -> None:
-        obj = self.resource(res, "XObject", name)
-        if not mupdf.pdf_is_stream(obj):
+    def xobject(self, name: str, op: lexer.Op, res: tuple, st: _State, path: tuple, depth: int, frames: list, marks: list) -> None:
+        obj = lookup(res, "XObject", name)
+        if obj is None or not mupdf.pdf_is_stream(obj):
             self.stats["no_xobject"] += 1
             return
         num = mupdf.pdf_to_num(obj)
@@ -359,9 +364,10 @@ class _Interpreter:
             return
         inner = st.copy()
         # kolor spoza przestrzeni urządzenia ma nazwę z zasobów strony – w formularzu nie da się do niego wrócić
-        inner.fill = st.fill if st.fill.space != "other" else NativeColor(b"")
-        inner.stroke = st.stroke if st.stroke.space != "other" else NativeColor(b"")
-        inner.fill_space = inner.stroke_space = b""
+        if st.fill_space not in _DEVICE_SPACES:
+            inner.fill, inner.fill_space = NativeColor(b""), b""
+        if st.stroke_space not in _DEVICE_SPACES:
+            inner.stroke, inner.stroke_space = NativeColor(b""), b""
         inner.ctm = mul(_matrix(mupdf.pdf_dict_gets(obj, "Matrix")), st.ctm)
         bbox = mupdf.pdf_dict_gets(obj, "BBox")
         area = st.clip
@@ -376,25 +382,20 @@ class _Interpreter:
             self.stats["deep"] += 1                         # formularz w samym sobie
             return
         self.forms[where] = (name, num)
-        own = mupdf.pdf_dict_gets(obj, "Resources")
         first = len(self.nodes)
-        try:
-            data = self.doc.xref_stream(num) or b""
-        except Exception:
-            data = b""
-            self.stats["bad_form"] += 1
-        self.run(data, own if mupdf.pdf_is_dict(own) else res, inner, where, depth + 1)
+        if num not in self.data:
+            try:
+                self.data[num] = self.doc.xref_stream(num) or b""
+            except Exception:
+                self.data[num] = b""
+                self.stats["bad_form"] += 1
+        self.run(self.data[num], own(obj) + res, inner, where, depth + 1)
         group.children = list(range(first, len(self.nodes)))
-
-
-def page_resources(doc: fitz.Document, xref: int):
-    pdf = fitz._as_pdf_document(doc)
-    return mupdf.pdf_dict_get_inheritable(mupdf.pdf_load_object(pdf, xref), mupdf.PDF_ENUM_NAME_Resources)
 
 
 def interpret(doc: fitz.Document, pno: int, glyphs: bool = False) -> PageDom:
     page = doc[pno]
     it = _Interpreter(doc, glyphs)
-    it.run(page.read_contents() or b"", page_resources(doc, page.xref), _State(IDENTITY), (), 0)
+    it.run(page.read_contents() or b"", (page_resources(doc, page.xref),), _State(IDENTITY), (), 0)
     it.stats["ops"] = it.ops
-    return PageDom(it.nodes, it.streams, it.forms, dict(it.stats))
+    return PageDom(it.nodes, it.streams, it.forms, identity(doc, pno), dict(it.stats))

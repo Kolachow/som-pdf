@@ -3,11 +3,18 @@ co do bajtu: kolory CMYK i dodatkowe, czcionki, wzory, oznaczenia dostępności.
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass
 
 from . import lexer
 from .delta import Delta, Edit
 from .dom import GROUP, IDENTITY, PATH, TEXT, Matrix, NativeColor, Node, PageDom, inverse, mul
+
+
+# operatory stanu, które mogą stać między rysowaniem ścieżki a jej malowaniem (niezgodnie z normą) i dotyczą też tego, co dalej
+_STATE = frozenset(("w", "J", "j", "M", "d", "ri", "i", "gs", "g", "rg", "k", "G", "RG", "K", "cs", "CS", "sc", "scn", "SC", "SCN",
+                    "Tc", "Tw", "Tz", "TL", "Tf", "Tr", "Ts"))
+_PATH_OPS = frozenset(("m", "l", "c", "v", "y", "h", "re", "W", "W*", "S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "n"))
 
 
 class CannotEdit(ValueError):
@@ -23,6 +30,8 @@ class _Change:
 
 
 def number(v: float) -> bytes:
+    if not math.isfinite(v) or abs(v) > 1e12:
+        raise CannotEdit("liczba")
     s = f"{v:.9f}".rstrip("0").rstrip(".")
     return b"0" if s in ("-0", "") else s.encode("ascii")
 
@@ -76,7 +85,7 @@ class PatchSet:
             paths.update(path[:k] for k in range(len(path) + 1))
             edits += self._edits(node, change)
         digests = tuple((p, hashlib.sha256(self.dom.streams[p]).hexdigest()) for p in sorted(paths))
-        return Delta(digests, tuple(edits), any(c.delete for c in self.changes.values()))
+        return Delta(self.dom.identity, digests, tuple(edits), any(c.delete for c in self.changes.values()))
 
     def _inside_deleted(self, path: tuple) -> bool:
         return any(self.changes[n.id].delete and n.anchor.path + (n.anchor.start,) == path[:len(n.anchor.path) + 1]
@@ -85,25 +94,30 @@ class PatchSet:
     def _edits(self, node: Node, change: _Change) -> "list[Edit]":
         path, start, end = node.anchor
         raw = self.dom.streams[path][start:end]
+        if node.kind == TEXT and node.text.render >= 4 and (change.delete or change.matrix):
+            raise CannotEdit("przycięcie tekstem")          # napis jest też przycięciem dla reszty strony
+        state = b""
+        if node.kind == PATH:
+            state, raw = _split(raw)
         if change.delete:
             code = self._deleted_text(node, raw) if node.kind == TEXT else self._deleted_path(raw) if node.clips else b""
-            return [Edit(path, start, end, b" " + code + b" ")]
+            return [Edit(path, start, end, b" " + state + b" " + code + b" ")]
         before, after = self._colors(node, change)
-        m = change.matrix
-        if m is None or m == IDENTITY:
-            return [Edit(path, start, start, b" " + before + b" "), Edit(path, end, end, b" " + after + b" ")] if before else []
-        if node.scope is not None:                         # razem z przycięciem obiektu
-            out = [Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm ")]
-            if before:
-                out += [Edit(path, start, start, b" " + before + b" "), Edit(path, end, end, b" " + after + b" ")]
+        m = change.matrix if change.matrix != IDENTITY else None
+        out = []
+        if m and node.scope is not None:                   # razem z przycięciem obiektu
+            out.append(Edit(path, node.scope.at, node.scope.at, b" " + numbers(*local(node.scope.ctm, m)) + b" cm "))
+            m = None
+        if not m and not before:
             return out
-        if node.kind == TEXT:
-            return [Edit(path, start, end, b" " + before + b" " + self._moved_text(node, raw, m) + b" " + after + b" ")]
-        x = numbers(*local(node.ctm, m))
-        if node.kind == PATH and node.clips:
-            code = (before + b" q " + x + b" cm " + _without_clip(raw) + b" Q " + after + b" " + self._deleted_path(raw))
-            return [Edit(path, start, end, b" " + code + b" ")]
-        return [Edit(path, start, start, b" " + before + b" q " + x + b" cm "), Edit(path, end, end, b" Q " + after + b" ")]
+        if m and node.kind == TEXT:
+            return [Edit(path, start, end, b" ".join((b"", before, self._moved_text(node, raw, m), after, b"")))]
+        shift, back = (b"q " + numbers(*local(node.ctm, m)) + b" cm", b"Q") if m else (b"", b"")
+        if state or m and node.clips:                      # stan ze środka ścieżki idzie przed nią – i tak dotyczy malowania
+            shape = [shift, _without_clip(raw), back, after, self._deleted_path(raw)] if m and node.clips else [shift, raw, back, after]
+            return out + [Edit(path, start, end, b" ".join((b"", state, before, *shape, b"")))]
+        return out + [Edit(path, start, start, b" ".join((b"", before, shift, b""))),
+                      Edit(path, end, end, b" ".join((b"", back, after, b"")))]
 
     @staticmethod
     def _colors(node: Node, change: _Change) -> "tuple[bytes, bytes]":
@@ -125,6 +139,8 @@ class PatchSet:
     @staticmethod
     def _deleted_text(node: Node, raw: bytes) -> bytes:
         t = node.text
+        if t.font is None:
+            raise CannotEdit("czcionka")
         unit = t.size * (1.0 if t.font is not None and t.font.wmode else t.th)
         if t.advance and abs(unit) < 1e-9:                 # niewidoczny napis, którego przesunięcia nie da się zapisać
             return b"3 Tr " + raw + b" " + number(t.render) + b" Tr"
@@ -138,6 +154,8 @@ class PatchSet:
     @staticmethod
     def _moved_text(node: Node, raw: bytes, m: Matrix) -> bytes:
         t = node.text
+        if t.font is None:
+            raise CannotEdit("czcionka")
         unit = t.size * (1.0 if t.font is not None and t.font.wmode else t.th)
         if abs(unit) < 1e-9:
             raise CannotEdit("rozmiar")
@@ -150,6 +168,17 @@ class PatchSet:
         if t.offset:
             code.append(b"[" + number(-t.offset / unit * 1000.0) + b"] TJ")
         return b" ".join(code)
+
+
+def _split(raw: bytes) -> "tuple[bytes, bytes]":
+    """(operatory stanu ze środka ścieżki, sama ścieżka)"""
+    ops = list(lexer.operators(raw))
+    state = [op for op in ops if op.name not in _PATH_OPS]
+    if not state:
+        return b"", raw
+    if any(op.name not in _STATE for op in state):
+        raise CannotEdit("ścieżka")
+    return b" ".join(raw[op.start:op.end] for op in state), lexer.patched(raw, [(op.start, op.end, b" ") for op in state])
 
 
 def _without_clip(raw: bytes) -> bytes:

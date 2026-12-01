@@ -2,6 +2,7 @@
 import multiprocessing
 import pickle
 import random
+import time
 import zlib
 
 import pymupdf as fitz
@@ -422,3 +423,188 @@ def test_contents_split_in_the_middle_of_text():
     new = edited(doc, 0, ("delete", 1))
     assert trace(doc, new) == before[:9] + before[15:]
     assert zlib.crc32(doc.xref_stream(parts[1])) == zlib.crc32(LINES[cut:])
+
+
+# ---- usterki z przeglądu ------------------------------------------------------------------------
+
+def test_font_of_unknown_kind_with_procedures():
+    """MuPDF zgaduje Type3 i bez stosu zasobów wyłącza proces."""
+    doc = raw(b"BT /X 20 Tf 10 100 Td (a) Tj ET")
+    proc, font = add_stream(doc, "<<>>", b"500 0 d0 0 0 500 500 re f"), doc.get_new_xref()
+    doc.update_object(font, f"<</Type/Font/Subtype/Foo/FontBBox[0 0 1 1]/FontMatrix[.001 0 0 .001 0 0]/FirstChar 97/LastChar 97"
+                            f"/Widths[500]/Encoding<</Differences[97/a]>>/CharProcs<</a {proc} 0 R>>>>")
+    res = int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0])
+    doc.xref_set_key(res, "Font/X", f"{font} 0 R")
+    assert interpret(doc, 0).nodes[0].bbox.x1 == pytest.approx(20)
+
+
+@pytest.mark.parametrize("raw_name", [b"/Im\xc3\xbc", b"/Im#CB#CE", b"/Im\xfc", b"/Im#20x"])
+def test_names_that_are_not_ascii(raw_name):
+    content = b"q 50 0 0 50 20 20 cm " + raw_name + b" Do Q 0 0 5 5 re f"
+    doc = fitz.open(stream=b"%PDF-1.7\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+                           b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+                           b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R"
+                           b"/Resources<</XObject<<" + raw_name + b" 5 0 R>>>>>>endobj\n"
+                           b"4 0 obj<</Length %d>>stream\n%s\nendstream endobj\n" % (len(content), content) +
+                           b"5 0 obj<</Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceRGB/BitsPerComponent 8/Length 3>>"
+                           b"stream\n\xc8\x1e\x1e\nendstream endobj\ntrailer<</Root 1 0 R>>", filetype="pdf")
+    assert kinds(doc) == [D.IMAGE, D.PATH]
+    before = doc[0].get_pixmap().pixel(40, 260)
+    new = edited(doc, 0, ("delete", 1))
+    assert kinds(doc, new) == [D.IMAGE] and doc[new].get_pixmap().pixel(40, 260) == before == (200, 30, 30)
+    gone = edited(doc, 0, ("delete", 0))
+    assert kinds(doc, gone) == [D.PATH] and not doc[gone].get_images()
+
+
+def test_form_using_resources_of_its_page():
+    doc = raw(b"/F Do 0 0 5 5 re f")
+    put_xobject(doc, "Im", image_xref(doc))
+    put_xobject(doc, "F", add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 300 300]/Resources<</ProcSet[/PDF]>>>>",
+                                     b"q 50 0 0 50 20 20 cm /Im Do Q 10 200 10 10 re f"))
+    assert kinds(doc) == [D.GROUP, D.IMAGE, D.PATH, D.PATH]
+    for i in (3, 2):                                                   # obiekt strony i obiekt formularza
+        new = edited(doc, 0, ("delete", i))
+        assert doc[new].get_pixmap().pixel(40, 260) == (200, 30, 30)
+
+
+@pytest.mark.parametrize("change", [("delete",), ("transform", (1, 0, 0, 1, 90, 90)), ("recolor", CMYK)])
+def test_state_changed_inside_a_path(change):
+    doc = raw(b"10 10 50 50 re 1 0 0 rg 0 0 1 RG 4 w B 100 10 50 50 re B")
+    a, b = interpret(doc, 0).nodes
+    new = edited(doc, 0, (change[0], 0, *change[1:]))
+    got = interpret(doc, new).nodes
+    assert got[-1].bbox == b.bbox and (got[-1].fill, got[-1].stroke) == (b.fill, b.stroke)
+    if change[0] == "transform":
+        assert got[0].bbox == pytest.approx([v + 90 for v in a.bbox]) and got[0].fill == a.fill
+    if change[0] == "recolor":
+        assert got[0].fill == CMYK
+    pm = doc[new].get_pixmap()
+    assert pm.pixel(125, 265) == (255, 0, 0) and pm.pixel(100, 265) == (0, 0, 255)
+
+
+@pytest.mark.parametrize("content, stroke", [
+    (b"0 0 1 rg 0 1 0 sc ", False), (b"0 g 0.5 sc ", False), (b"0.5 sc ", False), (b"0 0 1 RG 0 1 0 SC ", True),
+    (b"/DeviceCMYK cs 1 0 0 0 sc ", False), (b"", False)])
+def test_colour_is_restored_in_its_space(content, stroke):
+    doc = raw(content + b"10 10 50 50 re B 100 10 50 50 re B")
+    point = (98, 265) if stroke else (125, 265)
+    doc2 = raw(content + b"10 w 10 10 50 50 re B 100 10 50 50 re B")
+    before = doc2[0].get_pixmap().pixel(*point)
+    base = interpret(doc2, 0)
+    ps = PatchSet(base)
+    ps.recolor(base.nodes[0], D.NativeColor(b"0 1 1 0 K") if stroke else CMYK, stroke)
+    new = apply_delta(doc2, 0, ps.delta())
+    assert doc2[new].get_pixmap().pixel(*point) == before
+    doc.close()
+
+
+def test_text_that_clips_is_not_edited():
+    doc = raw(b"BT /helv 60 Tf 7 Tr 20 100 Td (H) Tj ET 1 0 0 rg 0 0 300 300 re f")
+    base = interpret(doc, 0)
+    for change in ("delete", "transform"):
+        ps = PatchSet(base)
+        getattr(ps, change)(base.nodes[0], *([(1, 0, 0, 1, 5, 5)] if change == "transform" else []))
+        with pytest.raises(CannotEdit):
+            ps.delta()
+
+
+def test_delta_for_a_scan_with_another_picture_is_refused():
+    docs = []
+    for rgb in ((200, 0, 0), (0, 200, 0)):
+        doc = raw(b"q 300 0 0 300 0 0 cm /Im Do Q 0 0 5 5 re f")
+        put_xobject(doc, "Im", image_xref(doc, rgb))
+        docs.append(doc)
+    base = interpret(docs[0], 0)
+    ps = PatchSet(base)
+    ps.delete(base.nodes[1])
+    delta = ps.delta()
+    assert apply_delta(docs[0], 0, delta) == 1
+    with pytest.raises(WrongPage):
+        apply_delta(docs[1], 0, delta)
+
+
+@pytest.mark.parametrize("data", [b"< " * 200_000, b"1" * 400_000 + b"a", b"+" * 300_000, b"(" * 200_000, b"(a" * 100_000,
+                                  b"<<" * 100_000, b"[" * 200_000, b"1a" * 100_000, b"BI ID " * 20_000, b"/a#" * 60_000,
+                                  b"BI /F /AHx ID " * 5_000, b"(\\" * 100_000, b"%" * 300_000], ids=range(13))
+def test_malformed_content_is_read_in_linear_time(data):
+    start = time.perf_counter()
+    for _ in lexer.operators(data):
+        pass
+    assert time.perf_counter() - start < 3
+
+
+@pytest.mark.parametrize("content", [b"N w 0 0 5 5 re S", b"BT /helv 9 Tf N Tr (a) Tj ET", b"N 0 0 1 0 0 cm 0 0 5 5 re f",
+                                     b"BT /helv 9 Tf [(a) N (b)] TJ ET", b"N N N N re f", b"BT /helv N Tf (a) Tj ET",
+                                     b"N 0 0 N 0 0 cm N 0 0 N 0 0 cm 0 0 N N re f"])
+@pytest.mark.parametrize("value", [b"1" * 400, b"1" * 400 + b".", b"-" + b"9" * 6000, b"--" + b"9" * 400], ids=range(4))
+def test_huge_numbers(content, value):
+    doc = raw(content.replace(b"N", value))
+    base = interpret(doc, 0, glyphs=True)
+    for n in base.nodes:
+        ps = PatchSet(base)
+        ps.transform(n, (1, 0, 0, 1, 5, 5))
+        ps.delete(n)
+        try:
+            apply_delta(doc, 0, ps.delta())
+        except CannotEdit:
+            pass
+
+
+def test_picture_deleted_inside_a_form_is_not_in_the_file():
+    doc = raw(b"/F Do 0 0 5 5 re f")
+    img = image_xref(doc, (201, 17, 99))
+    put_xobject(doc, "F", add_stream(doc, f"<</Type/XObject/Subtype/Form/BBox[0 0 300 300]/Resources<</XObject<</Im {img} 0 R>>>>>>",
+                                     b"q 50 0 0 50 20 20 cm /Im Do Q 10 200 10 10 re f"))
+    new = edited(doc, 0, ("delete", 1))
+    mark = bytes((201, 17, 99)) * 8
+    assert mark in saved(doc, 0) and mark not in saved(doc, new)
+    assert kinds(doc, new) == [D.GROUP, D.PATH, D.PATH] and kinds(doc) == [D.GROUP, D.IMAGE, D.PATH, D.PATH]
+
+
+def test_text_with_a_missing_font():
+    content = b"BT /helv 20 Tf 10 100 Td (a) Tj /Nie 40 Tf (MMM) Tj /helv 20 Tf (I) Tj ET"
+    doc = raw(content)
+    before = trace(doc)
+    got = [(round(x, 1), round(300 - y, 1)) for n in interpret(doc, 0, glyphs=True).nodes for x, y, _ in n.glyphs]
+    assert got == [(round(x, 1), round(y, 1)) for _, x, y in before]
+    assert trace(doc, edited(doc, 0, ("delete", 1))) == [before[0], before[-1]]
+
+
+@pytest.mark.parametrize("data", [b"/F /AHx ID ff0000ff0000ff0000ff0000>EI", b"/F [/A85] ID s*t(Ls8W-!s8N'!zzzz~>EI",
+                                  b"/F /AHx ID ff0000ff0000ff0000ff0000 >\nEI"])
+def test_two_inline_pictures_side_by_side(data):
+    img = b"q 50 0 0 50 %d 20 cm BI /W 2 /H 2 /BPC 8 /CS /RGB " + data + b" Q "
+    doc = raw(img % 20 + img % 120)
+    assert kinds(doc) == [D.IMAGE, D.IMAGE]
+    assert [n.bbox.x0 for n in interpret(doc, edited(doc, 0, ("delete", 0))).nodes] == [120]
+
+
+@pytest.mark.parametrize("content", [b"[(AB) 30 Tc (CD)] TJ (EF) Tj", b"[(AB) 1 0 0 rg (CD)] TJ (EF) Tj", b"(AB) TJ (EF) Tj",
+                                     b"[(AB)] Tj (EF) Tj", b"[(AB) [(x)] (CD)] TJ (EF) Tj", b"[(AB) (CD) TJ (EF) Tj", b"(AB) (EF) Tj"])
+def test_damaged_text_arrays_like_in_mupdf(content):
+    doc = raw(b"BT /helv 20 Tf 10 100 Td " + content + b" ET")
+    got = [round(x, 1) for n in interpret(doc, 0, glyphs=True).nodes for x, *_ in n.glyphs]
+    assert got == [round(x, 1) for _, x, _ in trace(doc)]
+
+
+def test_failed_copy_leaves_no_page(monkeypatch):
+    doc = raw(LINES)
+    base = interpret(doc, 0)
+    monkeypatch.setattr(fitz.Document, "get_new_xref", lambda self: (_ for _ in ()).throw(RuntimeError("x")))
+    with pytest.raises(RuntimeError):
+        apply_delta(doc, 0, PatchSet(base).delta())
+    assert doc.page_count == 1
+
+
+def test_forms_calling_each_other_many_times():
+    doc = raw(b"/F0 Do 0 0 5 5 re f")
+    refs = [doc.get_new_xref() for _ in range(9)]
+    for i, xref in enumerate(refs):
+        doc.update_object(xref, "<</Type/XObject/Subtype/Form/BBox[0 0 300 300]>>")
+        doc.update_stream(xref, (f"/F{i + 1} Do " * 4).encode() if i < 8 else b"1 1 re f", new=True)
+        put_xobject(doc, f"F{i}", xref)
+    start = time.perf_counter()
+    base = interpret(doc, 0)
+    ps = PatchSet(base)
+    ps.delete(base.nodes[-1])
+    assert apply_delta(doc, 0, ps.delta()) == 1 and time.perf_counter() - start < 30

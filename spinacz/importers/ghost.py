@@ -27,10 +27,13 @@ LOG = 500_000
 POLL = 0.5                                # co ile sekund sprawdzać rozmiar wyniku
 
 _UEL = b"\x1b%-12345X"
-_PJL_PS = re.compile(rb"@PJL[ \t]+ENTER[ \t]+LANGUAGE[ \t]*=[ \t]*POSTSCRIPT[^\n]*\n", re.I)
+_PJL = re.compile(rb"(?:[ \t\r\n\x04]*@PJL[^\n]*(?:\n|$))+", re.I)
+_PJL_LANGUAGE = re.compile(rb"@PJL[ \t]+ENTER[ \t]+LANGUAGE[ \t]*=[ \t]*(\w+)", re.I)
+MAX_JOBS = 1000
 _DSC_BOX = re.compile(rb"(?:^|[\r\n])%%(HiRes)?BoundingBox:[ \t]*([^\r\n]*)")
 _BOX = re.compile(r"%%(HiRes)?BoundingBox:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)")
-_ERROR = re.compile(r"^(?:Error: /\w+|Unrecoverable error|\*\*\*\* Unable to open)", re.M)
+_ERROR = re.compile(r"^(?:Error: /\w+|(?:GPL Ghostscript [\d.]+: )?(?:Unrecoverable error|\*\*\*\* (?:Unable to|Could not) open))",
+                    re.M)
 _SUBSTITUTED = re.compile(r"^Substituting (?:font|CID font)", re.M | re.I)
 _ROP = re.compile(r"Unsupported use of RasterOP (\d+)")
 _HARMLESS_ROPS = {"204", "240", "252"}                     # źródło, deseń, źródło z deseniem – wynik jest poprawny
@@ -160,18 +163,33 @@ def postscript(data: bytes, script: bool = False) -> "bytes | None":
     if data[:4] == b"\xc5\xd0\xd3\xc6" and len(data) >= 30:
         at, n = int.from_bytes(data[4:8], "little"), int.from_bytes(data[8:12], "little")
         data = data[at:at + n] if n else data[at:]
-    if data.startswith(_UEL):
-        m = _PJL_PS.search(data, 0, 65536)
-        if m:
-            data = data[m.end():]
-            end = data.find(_UEL)
-            data = data[:end] if end >= 0 else data
     head = data[:1024].lstrip(b"\x04\x00\xef\xbb\xbf \t\r\n\f")
     if head.startswith(b"%!"):
         return data[data.index(b"%!"):]
     if script and head.startswith(b"%") and all(c >= 32 or c in b"\t\r\n\f" for c in head):
         return b"%!PS\n" + data                            # bez znacznika na początku
     return None
+
+
+def jobs(data: bytes, script: bool = False) -> "list[tuple[str, bytes]]":
+    """Kolejne zadania pliku wydruku: ("ps", PostScript) albo ("pcl", dane razem z poleceniami PJL)."""
+    if _UEL not in data or data.startswith(b"\xc5\xd0\xd3\xc6"):
+        ps = postscript(data, script)
+        return [("ps", ps)] if ps is not None else [("pcl", data)]
+    out: list[tuple[str, bytes]] = []
+    for part in data.split(_UEL):
+        m = _PJL.match(part)
+        body = part[m.end():] if m else part
+        if not body.strip(b"\x04\x00 \t\r\n\f"):
+            continue
+        lang = _PJL_LANGUAGE.findall(m[0])[-1:] if m else []
+        ps = postscript(body, lang == [] and script or [x.upper() for x in lang] == [b"POSTSCRIPT"])
+        out.append(("ps", ps) if ps is not None else ("pcl", _UEL + part + _UEL))
+        if len(out) > MAX_JOBS:
+            raise ConvertError("too_big")
+    if all(kind == "pcl" for kind, _ in out):              # sam PCL: całość naraz, polecenia PJL obowiązują dalej
+        return [("pcl", data)]
+    return out
 
 
 def _numbers(text: bytes) -> "tuple[float, ...] | None":
@@ -226,9 +244,17 @@ def temp_folder(pid: int) -> str:
     return os.path.join(tempfile.gettempdir(), f"{TEMP_PREFIX}{pid}")
 
 
-def remove_temp(pid: int) -> None:
-    """Pliki tymczasowe procesu pomocniczego o tym numerze (np. po przerwaniu)."""
-    shutil.rmtree(temp_folder(pid), ignore_errors=True)
+def remove_temp(pid: int) -> bool:
+    """Pliki tymczasowe procesu pomocniczego o tym numerze (np. po przerwaniu). False = coś zostało."""
+    folder = temp_folder(pid)
+    shutil.rmtree(folder, ignore_errors=True)
+    return not os.path.isdir(folder)
+
+
+def clean() -> bool:
+    """Czy ten proces pomocniczy niczego po sobie nie zostawił (interpreter trzyma czasem plik wyniku otwarty do końca
+    procesu – wtedy proces trzeba zakończyć)."""
+    return not os.path.isdir(temp_folder(os.getpid()))
 
 
 def _remove_stale() -> None:
@@ -242,9 +268,10 @@ def _remove_stale() -> None:
 def _workspace():
     """Pusty folder roboczy; pliki tymczasowe interpretera trafiają do niego."""
     _remove_stale()
-    folder = temp_folder(os.getpid())
+    base = temp_folder(os.getpid())
     remove_temp(os.getpid())
-    os.mkdir(folder)
+    os.makedirs(base, exist_ok=True)
+    folder = tempfile.mkdtemp(dir=base)
     before = {k: os.environ.get(k) for k in ("TEMP", "TMP")}
     os.environ.update(TEMP=folder, TMP=folder)
     try:
@@ -255,7 +282,7 @@ def _workspace():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_temp(os.getpid())
 
 
 def _write(folder: str, name: str, data: bytes) -> str:
@@ -270,6 +297,10 @@ def _fonts_folder() -> "list[str]":
     return [f"-sFONTPATH={folder}"] if os.path.isdir(folder) else []
 
 
+def _output(folder: str) -> str:
+    return "-sOutputFile=" + os.path.join(folder, "out.pdf").replace("\\", "/").replace("%", "%%")      # % = numer strony
+
+
 def _postscript_pdf(ps: bytes, path: str, folder: str) -> str:
     if _is_eps(ps, path):
         box = bounding_box(ps)
@@ -279,14 +310,14 @@ def _postscript_pdf(ps: bytes, path: str, folder: str) -> str:
             box = found.get(True) or found.get(False)
         if box is not None:
             ps = with_box(ps, box)
-    source, out = _write(folder, "in.ps", ps), os.path.join(folder, "out.pdf").replace("\\", "/")
+    source = _write(folder, "in.ps", ps)
     return run([*_PDFWRITE, "-dEPSCrop", *_fonts_folder(), f"-sPAPERSIZE={'a4' if _a4() else 'letter'}",
-                f"-sOutputFile={out}", *_EMBED_ALL, source], folder)
+                _output(folder), *_EMBED_ALL, source], folder)
 
 
 def _pcl_pdf(data: bytes, folder: str) -> str:
-    source, out = _write(folder, "in.pcl", data), os.path.join(folder, "out.pdf").replace("\\", "/")
-    return run([*_PDFWRITE, f"-J@PJL SET PAPER={'A4' if _a4() else 'LETTER'}", f"-sOutputFile={out}", source], folder)
+    source = _write(folder, "in.pcl", data)
+    return run([*_PDFWRITE, f"-J@PJL SET PAPER={'A4' if _a4() else 'LETTER'}", _output(folder), source], folder)
 
 
 def _uses_printer_fonts(pdf: bytes) -> bool:
@@ -319,21 +350,31 @@ def convert(path: str, fmt: Format) -> Converted:
         raise ConvertError("too_big")
     with open(path, "rb") as f:
         data = f.read()
-    ps = postscript(data, fmt.id == "eps")
-    if ps is None and not PCL_ESC.search(data, 0, 65536):
+    if not (todo := jobs(data, fmt.id == "eps")) or todo[0][0] == "pcl" and not PCL_ESC.search(data, 0, 65536):
         raise ConvertError("unsupported")
-    with _workspace() as folder:
-        log = _postscript_pdf(ps, path, folder) if ps is not None else _pcl_pdf(data, folder)
-        out = os.path.join(folder, "out.pdf")
-        if _ERROR.search(log) or not os.path.isfile(out) or not os.path.getsize(out):
-            raise ConvertError("damaged", log[-400:])
-        if os.path.getsize(out) > MAX_OUTPUT // 2:
-            raise ConvertError("too_big")
-        with open(out, "rb") as f:
-            pdf = f.read()
-    notes = []
-    if _SUBSTITUTED.search(log) or ps is None and _uses_printer_fonts(pdf):
-        notes.append("fonts")
-    if any(rop not in _HARMLESS_ROPS for rop in _ROP.findall(log)):
-        notes.append("svg_partial")
-    return Converted(pdf, tuple(notes))
+    parts: list[bytes] = []
+    notes: list[str] = []
+    for kind, job in todo:
+        with _workspace() as folder:
+            log = _postscript_pdf(job, path, folder) if kind == "ps" else _pcl_pdf(job, folder)
+            out = os.path.join(folder, "out.pdf")
+            if _ERROR.search(log) or not os.path.isfile(out) or not os.path.getsize(out):
+                raise ConvertError("damaged", log[-400:])
+            if os.path.getsize(out) + sum(map(len, parts)) > MAX_OUTPUT // 2:
+                raise ConvertError("too_big")
+            with open(out, "rb") as f:
+                parts.append(f.read())
+        if _SUBSTITUTED.search(log) or kind == "pcl" and _uses_printer_fonts(parts[-1]):
+            notes.append("fonts")
+        if any(rop not in _HARMLESS_ROPS for rop in _ROP.findall(log)):
+            notes.append("svg_partial")
+    return Converted(parts[0] if len(parts) == 1 else _joined(parts), tuple(dict.fromkeys(notes)))
+
+
+def _joined(parts: "list[bytes]") -> bytes:
+    import pymupdf as fitz
+    with fitz.open() as doc:
+        for data in parts:
+            with fitz.open("pdf", data) as part:
+                doc.insert_pdf(part)
+        return doc.tobytes()

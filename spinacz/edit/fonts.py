@@ -11,6 +11,8 @@ from typing import NamedTuple
 
 from pymupdf import mupdf
 
+from .resources import present
+
 _RANGES = re.compile(rb"begincodespacerange(.*?)endcodespacerange", re.S)
 _HEX = re.compile(rb"<([0-9A-Fa-f\s]*)>")
 
@@ -72,11 +74,17 @@ class PdfFont:
     """Jedna czcionka z zasobów strony. Uszkodzona dostaje zamiennik, tak jak przy rysowaniu."""
 
     def __init__(self, pdf, obj) -> None:
+        """obj – słownik czcionki; None = nie ma jej w zasobach strony."""
+        if obj is None:
+            self._substitute(pdf)
+            return
         self.obj = obj
         self.subtype = mupdf.pdf_to_name(mupdf.pdf_dict_gets(obj, "Subtype"))
         self.name = mupdf.pdf_to_name(mupdf.pdf_dict_gets(obj, "BaseFont"))
-        self.composite = self.subtype == "Type0"
-        self.type3 = self.subtype == "Type3"
+        known = self.subtype in ("Type0", "Type1", "MMType1", "TrueType", "Type3")
+        procs, descendants = (present(mupdf.pdf_dict_gets(obj, k)) for k in ("CharProcs", "DescendantFonts"))
+        self.type3 = self.subtype == "Type3" or not known and procs              # nieznany rodzaj – tak zgaduje MuPDF
+        self.composite = self.subtype == "Type0" or not known and not procs and descendants
         self._glyphs: dict[int, Glyph] = {}
         self._lengths: "list[int] | None" = None
         self._fd = None
@@ -107,6 +115,16 @@ class PdfFont:
                 lengths = _predefined(mupdf.pdf_to_name(enc))
             lengths = lengths or [2] * 256
             self._lengths = None if lengths == [2] * 256 else lengths
+
+    def _substitute(self, pdf) -> None:
+        self.obj, self.subtype, self.name = None, "", ""
+        self.composite = self.type3 = False
+        self._glyphs, self._lengths, self._to_unicode = {}, None, None
+        self._fd = mupdf.ll_pdf_load_hail_mary_font(pdf.m_internal)
+        if self._fd is None:
+            raise ValueError("font")
+        self.wmode = self._fd.wmode
+        self.ascent, self.descent = self._fd.ascent / 1000.0 or 0.8, self._fd.descent / 1000.0 or -0.2
 
     def _load_type3(self, pdf) -> None:
         obj, get = self.obj, mupdf.pdf_dict_gets

@@ -8,27 +8,28 @@ from typing import Iterator, NamedTuple
 WS = b"\x00\t\n\f\r "
 _TOKEN = re.compile(rb"""
     [\x00\t\n\f\r ]+ | %[^\r\n]*
-  | (?P<num>[+-]?(?:\d+\.?\d*|\.\d+)(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$))
-  | /(?P<name>[^\x00\t\n\f\r ()<>\[\]{}/%]*)
-  | (?P<str>\((?:[^()\\]|\\.)*\))
+  | (?P<num>[+-]?(?:\d++\.?\d*+|\.\d++)(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$))
+  | /(?P<name>[^\x00\t\n\f\r ()<>\[\]{}/%]*+)
+  | (?P<str>\((?:[^()\\]|\\.)*+\))
   | (?P<open>\()
   | (?P<dict><<|>>)
-  | <(?P<hex>[^>]*)>
+  | (?P<hex><)
   | (?P<sep>[\[\]])
-  | (?P<word>[^\x00\t\n\f\r ()<>\[\]{}/%]+)
+  | (?P<word>[^\x00\t\n\f\r ()<>\[\]{}/%]++)
   | (?P<bad>.)
 """, re.X | re.S)
 _PAREN = re.compile(rb"[()\\]")
 _ESC = re.compile(rb"\\([0-7]{1,3}|\r\n|.)", re.S)
 _ESCAPES = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f"}
-_NAME_HEX = re.compile(r"#([0-9A-Fa-f]{2})")
+_NAME_HEX = re.compile(rb"#([0-9A-Fa-f]{2})")
 _NUM_ODD = re.compile(rb"[+-]*(\d*\.?\d*)")
 MAX_ARGS = 4096
 MAX_DEPTH = 64
+MAX_NUMBER = 1e30                                           # większych nie ma żadna strona, a psułyby obliczenia
 
 
 class Name(str):
-    """Nazwa PDF bez ukośnika."""
+    """Nazwa PDF bez ukośnika (bajty jako UTF-8 z surrogateescape)."""
     __slots__ = ()
 
 
@@ -70,15 +71,14 @@ def hexstring(raw: bytes) -> bytes:
 
 
 def name(raw: bytes) -> Name:
-    s = raw.decode("latin-1")
-    return Name(_NAME_HEX.sub(lambda m: chr(int(m[1], 16)), s) if "#" in s else s)
+    if b"#" in raw:
+        raw = _NAME_HEX.sub(lambda m: bytes((int(m[1], 16),)), raw)
+    return Name(raw.decode("utf-8", "surrogateescape"))
 
 
 def number(raw: bytes) -> float:
-    try:
-        return float(raw) if b"." in raw else int(raw)
-    except ValueError:
-        return 0
+    v = float(raw) if b"." in raw or len(raw) > 18 else int(raw)
+    return max(-MAX_NUMBER, min(MAX_NUMBER, v))
 
 
 def _odd_number(raw: bytes):
@@ -88,7 +88,7 @@ def _odd_number(raw: bytes):
     m = _NUM_ODD.match(raw)
     if not m[1] or m[1] == b"." or any(c not in b"+-.0123456789" for c in raw):
         return None
-    v = float(m[1])
+    v = min(float(m[1]), MAX_NUMBER)
     return -v if raw[0] == 45 else v
 
 
@@ -132,6 +132,16 @@ def _inline(buf: bytes, pos: int, args: list) -> "tuple[Inline, int]":
         if comps and all(isinstance(v, int) and v > 0 for v in (w, h, bits)):
             size = (w * comps * bits + 7) // 8 * h
     i = start + (size or 0)
+    first = filt[0] if isinstance(filt, list) and filt else filt
+    eod = {"AHx": b">", "ASCIIHexDecode": b">", "A85": b"~>", "ASCII85Decode": b"~>"}.get(first if isinstance(first, str) else "")
+    if eod:                                                # znak końca danych – EI może stać tuż za nim
+        j = buf.find(eod, start)
+        if j >= 0:
+            k = j + len(eod)
+            while k < n and buf[k] in WS:
+                k += 1
+            if buf[k:k + 2] == b"EI":
+                return Inline(info, start, j + len(eod)), k + 2
     while True:
         j = buf.find(b"EI", min(i, n))
         if j < 0:
@@ -175,9 +185,9 @@ def operators(buf: bytes) -> Iterator[Op]:
             elif w == b"null":
                 value = None
             else:
-                if stack:                                  # operator w środku tablicy – tablica była niedomknięta
-                    while stack:
-                        _close(stack, args)
+                if stack:                                  # operator w środku tablicy – tablica przepada (jak w MuPDF)
+                    args = stack[-1][1]
+                    stack = []
                 op = w.decode("latin-1")
                 first = at if start is None else start
                 if op == "BI":
@@ -201,7 +211,11 @@ def operators(buf: bytes) -> Iterator[Op]:
             pos = _nested(buf, pos)
             value = string(buf[at + 1:pos - 1] if buf[pos - 1:pos] == b")" else buf[at + 1:pos])
         elif kind == "hex":
-            value = hexstring(m["hex"])
+            end = buf.find(b">", pos)
+            if end < 0:                                    # niedomknięty napis: reszta treści przepada
+                break
+            value = hexstring(buf[pos:end])
+            pos = end + 1
         elif kind == "sep" or kind == "dict":
             if start is None:
                 start = at

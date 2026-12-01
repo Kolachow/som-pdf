@@ -134,6 +134,7 @@ class PageDom:
     nodes: "list[Node]"
     streams: "dict[tuple[int, ...], bytes]"                 # treść strony () i formularzy
     forms: "dict[tuple[int, ...], tuple[str, int]]"         # ścieżka → (nazwa zasobu, xref)
+    identity: str                                           # odcisk strony (resources.identity)
     stats: dict
 
     def hit(self, x: float, y: float, margin: float = 1.0) -> "Node | None":

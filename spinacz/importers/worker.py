@@ -1,7 +1,8 @@
 """Proces pomocniczy zamieniający pliki na PDF (uruchamia go service.ConvertService).
 
 Protokół (krotki przez multiprocessing.Pipe):
-  → ("convert", ścieżka, id formatu)   ← ("ok", bajty PDF, uwagi) albo ("error", kod, opis)
+  → ("convert", ścieżka, id formatu)   ← ("ok", bajty PDF, uwagi, koniec) albo ("error", kod, opis, koniec);
+                                         koniec = proces kończy pracę, następny plik dostanie nowy
   → ("quit",)
 """
 from __future__ import annotations
@@ -59,9 +60,12 @@ def worker_main(conn) -> None:
             reply = ("error", "memory", "")
         except Exception as exc:                           # uszkodzony plik nie zatrzymuje procesu
             reply = ("error", "damaged", repr(exc))
+        last = "spinacz.importers.ghost" in sys.modules and not sys.modules["spinacz.importers.ghost"].clean()
         try:
-            conn.send(reply)
+            conn.send((*reply, last))
         except (EOFError, OSError):
             break
         except MemoryError:
-            conn.send(("error", "memory", ""))
+            conn.send(("error", "memory", "", last))
+        if last:
+            break

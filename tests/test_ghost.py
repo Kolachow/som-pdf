@@ -66,12 +66,32 @@ def test_postscript_part():
     assert ghost.postscript(dos_eps(ps)) == ps
     pjl = (b"\x1b%-12345X@PJL SET COPIES=1\r\n@PJL enter language = PostScript \r\n" + ps
            + b"\x04\x1b%-12345X@PJL EOJ\r\n")
-    assert ghost.postscript(pjl) == ps + b"\x04"
+    assert ghost.jobs(pjl) == [("ps", ps + b"\x04")]
     assert ghost.postscript(b"\x04\r\n%!PS\nx") == b"%!PS\nx"
     assert ghost.postscript(PCL) is None and ghost.postscript(b"") is None
     assert ghost.postscript(b"\xc5\xd0\xd3\xc6") is None
     assert ghost.postscript(b"% opis\n1 1 add", True) == b"%!PS\n% opis\n1 1 add"
     assert ghost.postscript(b"% opis\n") is None and ghost.postscript(b"%\x00\x01", True) is None
+
+
+def test_jobs_of_a_print_file():
+    ps, uel = b"%!PS\nshowpage\n", b"\x1b%-12345X"
+    as_ps, as_pcl = uel + b"@PJL ENTER LANGUAGE=POSTSCRIPT\r\n", uel + b"@PJL SET PAPER=A4\r\n@PJL ENTER LANGUAGE=PCL\r\n"
+    assert ghost.jobs(PCL) == [("pcl", PCL)] and ghost.jobs(ps) == [("ps", ps)]
+    assert ghost.jobs(as_ps + ps + as_ps + ps + uel + b"@PJL EOJ\r\n" + uel) == [("ps", ps), ("ps", ps)]
+    assert ghost.jobs(as_pcl + PCL + as_ps + ps + uel) == [("pcl", as_pcl + PCL + uel), ("ps", ps)]
+    assert ghost.jobs(ps + as_pcl + PCL + uel) == [("ps", ps), ("pcl", as_pcl + PCL + uel)]
+    whole = as_pcl + PCL + as_pcl + PCL + uel
+    assert ghost.jobs(whole) == [("pcl", whole)]                        # sam PCL – całość naraz
+    assert ghost.jobs(as_ps + b"% bez znacznika\nshowpage\n" + uel)[0][0] == "ps"
+    assert ghost.jobs(uel + b"@PJL RESET\r\n" + uel) == [("pcl", uel + b"@PJL RESET\r\n" + uel)]
+
+
+@pytest.mark.parametrize("name", ["a.pdf", "a.dat"])
+def test_old_pdf_header_is_still_pdf(tmp_path, name):
+    p = tmp_path / name
+    p.write_bytes(b"%!PS-Adobe-3.0 PDF-1.4\n1 0 obj\n")
+    assert importers.detect(str(p)).id == "pdf"
 
 
 @pytest.mark.parametrize("head, want", [
@@ -252,6 +272,53 @@ def test_bad_files(conv, tmp_path, name, data, code):
     with pytest.raises(ConvertError) as e:
         go(conv, tmp_path, data, name)
     assert e.value.code == code
+
+
+HELLO = b"%!PS\n/Helvetica 12 selectfont 50 700 moveto (hello) show showpage\n"
+
+
+@needs_lib
+def test_every_job_is_converted(conv, tmp_path):
+    uel = b"\x1b%-12345X"
+    data = uel + b"@PJL ENTER LANGUAGE=PCL\r\n" + PCL + uel + b"@PJL ENTER LANGUAGE=POSTSCRIPT\r\n" + HELLO + uel
+    doc = fitz.open("pdf", go(conv, tmp_path, data, "a.prn").pdf)
+    text = [p.get_text() for p in doc]
+    assert len(text) == 2 and "Hello z PCL" in text[0] and "hello" in text[1]
+
+
+@needs_lib
+@pytest.mark.parametrize("target", [b"(C:/x/pwned.txt)", b"(pwned.txt)", b"(%pipe%cmd)"])
+def test_changed_output_device_spoils_nothing(tmp_path, target):
+    """Plik, który przestawia urządzenie wyjściowe, nie psuje następnych i niczego nie zostawia."""
+    service_ = service.ConvertService()
+    try:
+        try:
+            go(service_, tmp_path, HELLO.replace(b"50 700", b"<</OutputFile " + target + b">> setpagedevice 50 700"))
+        except ConvertError as exc:
+            assert exc.code == "damaged"
+        for _ in range(2):
+            assert "hello" in page(go(service_, tmp_path, HELLO, "b.ps")).get_text()
+        pid = service_._proc.pid
+    finally:
+        service_.close()
+    assert not os.path.exists(ghost.temp_folder(pid)) and not (tmp_path / "pwned.txt").exists()
+
+
+@needs_lib
+@pytest.mark.parametrize("name", ["100%", "100%d", "ż 日本 (x)"])
+def test_unusual_temp_folder(tmp_path, monkeypatch, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    for key in ("TEMP", "TMP", "TMPDIR"):
+        monkeypatch.setenv(key, str(folder))
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    service_ = service.ConvertService()
+    try:
+        assert "hello" in page(go(service_, tmp_path, HELLO, "a.ps")).get_text()
+        assert "Hello" in page(go(service_, tmp_path, PCL, "a.pcl")).get_text()
+    finally:
+        service_.kill()
+    assert os.listdir(folder) == []
 
 
 @needs_lib
