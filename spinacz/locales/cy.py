@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Golygu pwyntiau',
     'Otwórz grupę': 'Agor y grŵp',
     'Przywróć oryginał': 'Adfer y gwreiddiol',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliciwch ddelwedd, siâp neu grŵp ar y dudalen – gallwch eu symud, eu newid a’u dileu.\n\nClicio dwbl – pwyntiau’r siâp, tocio’r ddelwedd, y tu mewn i’r grŵp.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Symudwch y pwyntiau. Mae clicio dwbl ar y llinell yn ychwanegu pwynt, mae Del yn dileu’r un a ddewiswyd ac mae Esc yn gorffen.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Symudwch ymylon y ffrâm. Mae Esc yn gorffen. Mae’r rhan a dociwyd yn aros yn y ffeil.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Yn darllen y dudalen…',
     'Usuń ze wszystkich stron': 'Dileu o bob tudalen',
     'Treść': 'Cynnwys',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Newid delweddau a lluniadau sydd eisoes ar y dudalen',
     'Zmień tak samo na wszystkich stronach': 'Gwneud yr un newid ar bob tudalen',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Nodau nad ydyn nhw yn ffontiau’r dudalen hon: {chars}. Maen nhw’n cael eu hysgrifennu â’r ffont {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Nodau nad oes modd eu hysgrifennu: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliciwch destun, delwedd, siâp neu grŵp ar y dudalen – gallwch eu symud, eu newid a’u dileu.\n\nClicio dwbl – newid y geiriau, pwyntiau’r siâp, tocio’r ddelwedd, y tu mewn i’r grŵp.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Does dim modd newid y geiriau yn y llinell hon. Gallwch symud y llinell, ei dileu neu newid ei golwg.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Newid testun, delweddau a lluniadau sydd eisoes ar y dudalen',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} dalen', '{n} ddalen', '{n} ddalen', '{n} dalen', '{n} dalen', '{n} dalen'),
     # main_window.py
     'Zmień {n} stronę': ('Newid {n} tudalen', 'Newid {n} dudalen', 'Newid {n} dudalen', 'Newid {n} tudalen', 'Newid {n} thudalen', 'Newid {n} tudalen'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

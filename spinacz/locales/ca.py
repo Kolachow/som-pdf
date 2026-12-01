@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Edita els punts',
     'Otwórz grupę': 'Obre el grup',
     'Przywróć oryginał': 'Restaura l’original',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Feu clic a una imatge, una forma o un grup de la pàgina: els podeu moure, canviar i suprimir.\n\nDoble clic: punts de la forma, escapçament de la imatge, interior del grup.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Moveu els punts. Un doble clic a la línia afegeix un punt, Supr suprimeix el seleccionat, Esc acaba.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Moveu les vores del marc. Esc acaba. La part escapçada es queda al fitxer.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'S’està llegint la pàgina…',
     'Usuń ze wszystkich stron': 'Suprimeix de totes les pàgines',
     'Treść': 'Contingut',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Canvia les imatges i els dibuixos que ja són a la pàgina',
     'Zmień tak samo na wszystkich stronach': 'Fes el mateix canvi a totes les pàgines',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Caràcters que no són als tipus de lletra d’aquesta pàgina: {chars}. S’escriuen amb el tipus de lletra {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Caràcters que no es poden escriure: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Feu clic a un text, una imatge, una forma o un grup de la pàgina: els podeu moure, canviar i suprimir.\n\nDoble clic: canvi del text, punts de la forma, escapçament de la imatge, interior del grup.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Les paraules d’aquesta línia no es poden modificar. Podeu moure la línia, suprimir-la o canviar-ne l’aspecte.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Canvia el text, les imatges i els dibuixos que ja són a la pàgina',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} full', '{n} fulls'),
     # main_window.py
     'Zmień {n} stronę': ('Modifica {n} pàgina', 'Modifica {n} pàgines'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

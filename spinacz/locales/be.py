@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Рэдагаваць вузлы',
     'Otwórz grupę': 'Адкрыць групу',
     'Przywróć oryginał': 'Аднавіць арыгінал',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Націсніце відарыс, фігуру або групу на старонцы – іх можна перамяшчаць, змяняць і выдаляць.\n\nДвайны клік – вузлы фігуры, абразанне відарыса, змесціва групы.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Перамяшчайце вузлы. Двайны клік па лініі дадае вузел, Del выдаляе вылучаны, Esc завяршае.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Перамясціце краі рамкі. Esc завяршае. Абрэзаная частка застаецца ў файле.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Чытанне старонкі…',
     'Usuń ze wszystkich stron': 'Выдаліць з усіх старонак',
     'Treść': 'Змесціва',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Змяніць відарысы і малюнкі, якія ўжо ёсць на старонцы',
     'Zmień tak samo na wszystkich stronach': 'Змяніць гэтак жа на ўсіх старонках',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Сімвалы, якіх няма ў шрыфтах гэтай старонкі: {chars}. Яны запісваюцца шрыфтам {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Сімвалы, якія нельга запісаць: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Націсніце тэкст, відарыс, фігуру або групу на старонцы – іх можна перамяшчаць, змяняць і выдаляць.\n\nДвайны клік – змена слоў, вузлы фігуры, абразанне відарыса, змесціва групы.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Словы ў гэтым радку нельга змяніць. Радок можна перамясціць, выдаліць або змяніць яго выгляд.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Змяніць тэкст, відарысы і малюнкі, якія ўжо ёсць на старонцы',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} аркуш', '{n} аркушы', '{n} аркушаў'),
     # main_window.py
     'Zmień {n} stronę': ('Змяніць {n} старонку', 'Змяніць {n} старонкі', 'Змяніць {n} старонак'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

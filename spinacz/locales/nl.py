@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Punten bewerken',
     'Otwórz grupę': 'Groep openen',
     'Przywróć oryginał': 'Origineel herstellen',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klik op een afbeelding, vorm of groep op de pagina om deze te verplaatsen, te wijzigen of te verwijderen.\n\nDubbelklik: punten van een vorm, bijsnijden van een afbeelding, inhoud van een groep.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Verplaats de punten. Dubbelklikken op de lijn voegt een punt toe, Del verwijdert het geselecteerde punt, Esc beëindigt.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Verplaats de randen van het kader. Esc beëindigt. Het afgesneden deel blijft in het bestand.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Pagina lezen…',
     'Usuń ze wszystkich stron': 'Van alle pagina’s verwijderen',
     'Treść': 'Inhoud',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Wijzig de afbeeldingen en tekeningen die al op de pagina staan',
     'Zmień tak samo na wszystkich stronach': 'Op alle pagina’s hetzelfde wijzigen',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Tekens die niet in de lettertypen van deze pagina voorkomen: {chars}. Ze worden geschreven met het lettertype {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Tekens die niet kunnen worden geschreven: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klik op een tekst, afbeelding, vorm of groep op de pagina om deze te verplaatsen, te wijzigen of te verwijderen.\n\nDubbelklik: wijzigen van de tekst, punten van een vorm, bijsnijden van een afbeelding, inhoud van een groep.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'De woorden op deze regel kunnen niet worden gewijzigd. U kunt de regel verplaatsen, verwijderen of het uiterlijk ervan wijzigen.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Wijzig de tekst, afbeeldingen en tekeningen die al op de pagina staan',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} vel', '{n} vellen'),
     # main_window.py
     'Zmień {n} stronę': ('{n} pagina wijzigen', '{n} pagina’s wijzigen'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

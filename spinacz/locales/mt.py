@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Editja l-punti',
     'Otwórz grupę': 'Iftaħ il-grupp',
     'Przywróć oryginał': 'Ġib lura l-oriġinal',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Ikklikkja stampa, forma jew grupp fuq il-paġna – tista’ tmexxihom, tibdilhom u tħassarhom.\n\nKlikk doppju – il-punti tal-forma, il-qtugħ tat-truf tal-istampa, in-naħa ta’ ġewwa tal-grupp.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mexxi l-punti. Klikk doppju fuq il-linja jżid punt, Del iħassar dak magħżul, Esc itemm.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mexxi t-truf tal-qafas. Esc itemm. Il-parti maqtugħa tibqa’ fil-fajl.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Qed tinqara l-paġna…',
     'Usuń ze wszystkich stron': 'Ħassar mill-paġni kollha',
     'Treść': 'Kontenut',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ibdel l-istampi u t-tpinġijiet li diġà jinsabu fuq il-paġna',
     'Zmień tak samo na wszystkich stronach': 'Ibdel bl-istess mod fil-paġni kollha',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Karattri li mhumiex fil-fonts ta’ din il-paġna: {chars}. Jinkitbu bil-font {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Karattri li ma jistgħux jinkitbu: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Ikklikkja test, stampa, forma jew grupp fuq il-paġna – tista’ tmexxihom, tibdilhom u tħassarhom.\n\nKlikk doppju – it-tibdil tat-test, il-punti tal-forma, il-qtugħ tat-truf tal-istampa, in-naħa ta’ ġewwa tal-grupp.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Il-kliem f’din il-linja ma jistax jinbidel. Tista’ tmexxi l-linja, tħassarha jew tibdel id-dehra tagħha.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Ibdel it-test, l-istampi u t-tpinġijiet li diġà jinsabu fuq il-paġna',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folja', '{n} folji', '{n} folji', '{n}-il folja', '{n} folja'),
     # main_window.py
     'Zmień {n} stronę': ('Ibdel {n} paġna', 'Ibdel {n} paġni', 'Ibdel {n} paġni', 'Ibdel {n}-il paġna', 'Ibdel {n} paġna'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

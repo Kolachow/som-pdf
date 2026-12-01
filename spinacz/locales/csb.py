@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Edituj wãzłë',
     'Otwórz grupę': 'Òtemkni karno',
     'Przywróć oryginał': 'Przëwrócë òriginał',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikni òbrôzk, sztôłt abò karno na starnie – mòże je przesëwac, zmieniac ë rëmac.\n\nDwaklik – wãzłë sztôłtu, przëcynanié òbrôzka, westrzódk karna.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Przesëwôj wãzłë. Dwaklik na linie dodôwô wãzeł, Del rëmô zaznaczony, Esc kùńczi.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Przesënie brzedżi ramë. Esc kùńczi. Òdcãti dzél òstôwô w lopkù.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Òdczëtiwanié starnë…',
     'Usuń ze wszystkich stron': 'Rëmôj ze wszëtczich starn',
     'Treść': 'Zamkłosc',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Zmieniôj òbrôzczi ë céchùnczi, jaczé ju są na starnie',
     'Zmień tak samo na wszystkich stronach': 'Zmieni tak samò na wszëtczich starnach',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Znaczi, jaczich ni ma w fòntach ny starnë: {chars}. Zapisywô je fònt {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Znaczi, jaczich nie dô sã zapisac: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikni tekst, òbrôzk, sztôłt abò karno na starnie – mòże je przesëwac, zmieniac ë rëmac.\n\nDwaklik – zmiana słów, wãzłë sztôłtu, przëcynanié òbrôzka, westrzódk karna.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'W nym régù nie dô sã zmienic słów. Mòże gò przesëwac, rëmac abò zmieniac jegò wëzdrzatk.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Zmieniôj tekst, òbrôzczi ë céchùnczi, jaczé ju są na starnie',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} kôrtka', '{n} kôrtczi', '{n} kôrtków'),
     # main_window.py
     'Zmień {n} stronę': ('Zmieni {n} starnã', 'Zmieni {n} starnë', 'Zmieni {n} starn'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Noktaları düzenle',
     'Otwórz grupę': 'Grubu aç',
     'Przywróć oryginał': 'Özgün hâline döndür',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Sayfadaki bir resme, şekle veya gruba tıklayın – bunları taşıyabilir, değiştirebilir ve silebilirsiniz.\n\nÇift tıklama – şeklin noktaları, resmi kırpma, grubun içi.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Noktaları taşıyın. Çizgiye çift tıklamak nokta ekler, Del seçili noktayı siler, Esc bitirir.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Çerçevenin kenarlarını taşıyın. Esc bitirir. Kırpılan kısım dosyada kalır.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Sayfa okunuyor…',
     'Usuń ze wszystkich stron': 'Tüm sayfalardan sil',
     'Treść': 'İçerik',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Sayfada zaten bulunan resimleri ve çizimleri değiştir',
     'Zmień tak samo na wszystkich stronach': 'Tüm sayfalarda aynı şekilde değiştir',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Bu sayfanın yazı tiplerinde bulunmayan karakterler: {chars}. Bunlar {font} yazı tipiyle yazılır.',
+    'Znaki, których nie da się zapisać: {chars}': 'Yazılamayan karakterler: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Sayfadaki bir metne, resme, şekle veya gruba tıklayın – bunları taşıyabilir, değiştirebilir ve silebilirsiniz.\n\nÇift tıklama – metnin sözcüklerini değiştirme, şeklin noktaları, resmi kırpma, grubun içi.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Bu satırdaki sözcükler değiştirilemez. Satırı taşıyabilir, silebilir veya görünümünü değiştirebilirsiniz.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Sayfada zaten bulunan metni, resimleri ve çizimleri değiştir',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} yaprak', '{n} yaprak'),
     # main_window.py
     'Zmień {n} stronę': ('{n} sayfayı değiştir', '{n} sayfayı değiştir'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

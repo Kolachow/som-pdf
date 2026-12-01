@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Rediger punkt',
     'Otwórz grupę': 'Opne gruppa',
     'Przywróć oryginał': 'Gjenopprett originalen',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikk på eit bilete, ein figur eller ei gruppe på sida for å flytte, endre eller slette objektet.\n\nDobbeltklikk – punkta i figuren, tilskjering av biletet, innhaldet i gruppa.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Flytt punkta. Dobbeltklikk på linja legg til eit punkt, Del slettar det merkte, Esc avsluttar.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Flytt kantane på ramma. Esc avsluttar. Den avskorne delen blir verande i fila.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Les sida…',
     'Usuń ze wszystkich stron': 'Slett frå alle sider',
     'Treść': 'Innhald',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Endre bilete og teikningar som alt er på sida',
     'Zmień tak samo na wszystkich stronach': 'Gjer same endringa på alle sider',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Teikn som ikkje finst i skriftene på denne sida: {chars}. Dei blir skrivne med skrifta {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Teikn som ikkje kan skrivast: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikk på ein tekst, eit bilete, ein figur eller ei gruppe på sida for å flytte, endre eller slette objektet.\n\nDobbeltklikk – endring av teksten, punkta i figuren, tilskjering av biletet, innhaldet i gruppa.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Orda i denne linja kan ikkje endrast. Du kan flytte linja, slette henne eller endre utsjånaden.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Endre tekst, bilete og teikningar som alt er på sida',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ark'),
     # main_window.py
     'Zmień {n} stronę': ('Endre {n} side', 'Endre {n} sider'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

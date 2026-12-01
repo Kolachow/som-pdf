@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Modifiche i ponts',
     'Otwórz grupę': 'Vierç il grup',
     'Przywróć oryginał': 'Ripristine origjinâl',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Fâs clic suntune imagjin, suntune forme o suntun grup de pagjine – tu puedis movi, modificâ e eliminâ.\n\nDopli clic – ponts de forme, ritai de imagjin, interni dal grup.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Môf i ponts. Un dopli clic su la linie al zonte un pont, Canc al elimine chel selezionât, Esc al finìs.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Môf i ôrs dal ricuadri. Esc al finìs. La part taiade e reste tal file.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Daûr a lei la pagjine…',
     'Usuń ze wszystkich stron': 'Elimine di dutis lis pagjinis',
     'Treść': 'Contignût',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modifiche lis imagjins e i dissens che a son za su la pagjine',
     'Zmień tak samo na wszystkich stronach': 'Modifiche compagn su dutis lis pagjinis',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Segns che no son tai caratars di cheste pagjine: {chars}. A vegnin scrits cul caratar {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Segns che no si puedin scrivi: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Fâs clic suntun test, suntune imagjin, suntune forme o suntun grup de pagjine – tu puedis movi, modificâ e eliminâ.\n\nDopli clic – modifiche dal test, ponts de forme, ritai de imagjin, interni dal grup.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Lis peraulis di cheste rie no si puedin modificâ. Tu puedis movi la rie, eliminâle o modificâ il so aspiet.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Modifiche il test, lis imagjins e i dissens che a son za su la pagjine',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} sfuei', '{n} sfueis'),
     # main_window.py
     'Zmień {n} stronę': ('Modifiche {n} pagjine', 'Modifiche {n} pagjinis'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

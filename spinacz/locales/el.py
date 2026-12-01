@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Επεξεργασία σημείων',
     'Otwórz grupę': 'Άνοιγμα ομάδας',
     'Przywróć oryginał': 'Επαναφορά αρχικού',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Κάντε κλικ σε μια εικόνα, ένα σχήμα ή μια ομάδα στη σελίδα – μπορείτε να τα μετακινήσετε, να τα αλλάξετε και να τα διαγράψετε.\n\nΔιπλό κλικ – σημεία του σχήματος, περικοπή της εικόνας, εσωτερικό της ομάδας.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Μετακινήστε τα σημεία. Το διπλό κλικ στη γραμμή προσθέτει σημείο, το Del διαγράφει το επιλεγμένο, το Esc ολοκληρώνει.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Μετακινήστε τις άκρες του πλαισίου. Το Esc ολοκληρώνει. Το τμήμα που περικόπηκε παραμένει στο αρχείο.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Ανάγνωση σελίδας…',
     'Usuń ze wszystkich stron': 'Διαγραφή από όλες τις σελίδες',
     'Treść': 'Περιεχόμενο',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Αλλαγή εικόνων και σχεδίων που υπάρχουν ήδη στη σελίδα',
     'Zmień tak samo na wszystkich stronach': 'Ίδια αλλαγή σε όλες τις σελίδες',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Χαρακτήρες που δεν υπάρχουν στις γραμματοσειρές αυτής της σελίδας: {chars}. Γράφονται με τη γραμματοσειρά {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Χαρακτήρες που δεν μπορούν να γραφτούν: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Κάντε κλικ σε ένα κείμενο, μια εικόνα, ένα σχήμα ή μια ομάδα στη σελίδα – μπορείτε να τα μετακινήσετε, να τα αλλάξετε και να τα διαγράψετε.\n\nΔιπλό κλικ – αλλαγή των λέξεων, σημεία του σχήματος, περικοπή της εικόνας, εσωτερικό της ομάδας.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Οι λέξεις σε αυτή τη γραμμή δεν μπορούν να αλλάξουν. Μπορείτε να μετακινήσετε τη γραμμή, να τη διαγράψετε ή να αλλάξετε την εμφάνισή της.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Αλλαγή κειμένου, εικόνων και σχεδίων που υπάρχουν ήδη στη σελίδα',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} φύλλο', '{n} φύλλα'),
     # main_window.py
     'Zmień {n} stronę': ('Αλλαγή {n} σελίδας', 'Αλλαγή {n} σελίδων'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

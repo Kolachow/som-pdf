@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Breyta punktum',
     'Otwórz grupę': 'Opna hóp',
     'Przywróć oryginał': 'Endurheimta upprunalegt',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Smelltu á mynd, form eða hóp á síðunni til að færa, breyta eða eyða.\n\nTvísmelltu til að breyta punktum forms, skera mynd eða opna hóp.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Færðu punktana. Tvísmellur á línuna bætir við punkti, Del eyðir völdum punkti, Esc lýkur.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Færðu brúnir rammans. Esc lýkur. Hlutinn sem skorinn er af verður áfram í skránni.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Les síðu…',
     'Usuń ze wszystkich stron': 'Eyða af öllum síðum',
     'Treść': 'Efni',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Breyta myndum og teikningum sem eru þegar á síðunni',
     'Zmień tak samo na wszystkich stronach': 'Gera sömu breytingu á öllum síðum',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Stafir sem eru ekki í leturgerðum þessarar síðu: {chars}. Þeir eru skrifaðir með leturgerðinni {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Stafir sem ekki er hægt að skrifa: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Smelltu á texta, mynd, form eða hóp á síðunni til að færa, breyta eða eyða.\n\nTvísmelltu til að breyta orðum textans, breyta punktum forms, skera mynd eða opna hóp.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Ekki er hægt að breyta orðunum í þessari línu. Þú getur fært línuna, eytt henni eða breytt útliti hennar.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Breyta texta, myndum og teikningum sem eru þegar á síðunni',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} blað', '{n} blöð'),
     # main_window.py
     'Zmień {n} stronę': ('Breyta {n} síðu', 'Breyta {n} síðum'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Нокталарны мөхәррирләү',
     'Otwórz grupę': 'Төркемне ачу',
     'Przywróć oryginał': 'Төп нөсхәне кайтару',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Биттә рәсемгә, фигурага яки төркемгә басыгыз – аларны күчереп, үзгәртеп һәм бетереп була.\n\nИкеләтә басу – фигура нокталары, рәсемне кисү, төркемнең эче.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Нокталарны күчерегез. Сызыкка икеләтә басу нокта өсти, Del сайланганын бетерә, Esc тәмамлый.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Рамка кырыйларын күчерегез. Esc тәмамлый. Киселгән өлеш файлда кала.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Битне уку…',
     'Usuń ze wszystkich stron': 'Барлык битләрдән бетерү',
     'Treść': 'Эчтәлек',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Биттә булган рәсемнәрне һәм сызымнарны үзгәртү',
     'Zmień tak samo na wszystkich stronach': 'Барлык битләрдә дә шулай үзгәртү',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Бу битнең шрифтларында булмаган символлар: {chars}. Алар {font} шрифты белән языла.',
+    'Znaki, których nie da się zapisać: {chars}': 'Язып булмаган символлар: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Биттә текстка, рәсемгә, фигурага яки төркемгә басыгыз – аларны күчереп, үзгәртеп һәм бетереп була.\n\nИкеләтә басу – сүзләрне үзгәртү, фигура нокталары, рәсемне кисү, төркемнең эче.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Бу юлдагы сүзләрне үзгәртеп булмый. Юлны күчереп, бетереп яки күренешен үзгәртеп була.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Биттә булган текстны, рәсемнәрне һәм сызымнарны үзгәртү',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} табак',),
     # main_window.py
     'Zmień {n} stronę': ('{n} битне үзгәртү',),
-
 }
 
 # nazwy klawiszy inne niż angielskie

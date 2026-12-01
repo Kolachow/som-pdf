@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Golegi poyntow',
     'Otwórz grupę': 'Igeri an bagas',
     'Przywróć oryginał': 'Restorya an furv dherowel',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klyckyewgh skeusen, shap po bagas war an folen – y hyllowgh aga movya, aga chanjya ha’ga dilea.\n\nKlyckya diwweyth – poyntow an shap, treghi an skeusen, an taklow y’n bagas.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Movyewgh an poyntow. Klyckyewgh diwweyth war an linen rag keworra poynt, Del a dhile an huni dewisys, Esc a worfen.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Movyewgh amalow an fram. Esc a worfen. An rann treghys a wra gortos y’n restren.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Ow redya an folen…',
     'Usuń ze wszystkich stron': 'Dilea a bub folen',
     'Treść': 'Dalgh',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Chanjya skeusennow ha delinyansow usi war an folen seulabres',
     'Zmień tak samo na wszystkich stronach': 'Gul an keth chanj war bub folen',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Arwodhyow nag usi yn fontys an folen ma: {chars}. Skrifys yns gans an font {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Arwodhyow na yllir aga skrifa: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klyckyewgh tekst, skeusen, shap po bagas war an folen – y hyllowgh aga movya, aga chanjya ha’ga dilea.\n\nKlyckya diwweyth – chanjya an geryow, poyntow an shap, treghi an skeusen, an taklow y’n bagas.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Ny yllir chanjya an geryow y’n linen ma. Y hyllowgh movya an linen, hy dilea po chanjya hy semlans.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Chanjya tekst, skeusennow ha delinyansow usi war an folen seulabres',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper'),
     # main_window.py
     'Zmień {n} stronę': ('Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

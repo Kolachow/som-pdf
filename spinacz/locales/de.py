@@ -771,7 +771,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Punkte bearbeiten',
     'Otwórz grupę': 'Gruppe öffnen',
     'Przywróć oryginał': 'Original wiederherstellen',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klicken Sie auf ein Bild, eine Form oder eine Gruppe auf der Seite, um das Objekt zu verschieben, zu ändern oder zu löschen.\n\nDoppelklick – Punkte der Form, Zuschneiden des Bildes, Inhalt der Gruppe.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Verschieben Sie die Punkte. Doppelklick auf die Linie fügt einen Punkt hinzu, Entf löscht den ausgewählten, Esc beendet.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Verschieben Sie die Kanten des Rahmens. Esc beendet. Der abgeschnittene Teil bleibt in der Datei.',
     # window.py
@@ -781,8 +780,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Seite wird gelesen…',
     'Usuń ze wszystkich stron': 'Von allen Seiten löschen',
     'Treść': 'Inhalt',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Bilder und Zeichnungen ändern, die bereits auf der Seite sind',
     'Zmień tak samo na wszystkich stronach': 'Auf allen Seiten genauso ändern',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Zeichen, die in den Schriftarten dieser Seite fehlen: {chars}. Sie werden mit der Schriftart {font} geschrieben.',
+    'Znaki, których nie da się zapisać: {chars}': 'Zeichen, die nicht geschrieben werden können: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klicken Sie auf einen Text, ein Bild, eine Form oder eine Gruppe auf der Seite, um das Objekt zu verschieben, zu ändern oder zu löschen.\n\nDoppelklick – Ändern des Textes, Punkte der Form, Zuschneiden des Bildes, Inhalt der Gruppe.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Der Wortlaut dieser Zeile kann nicht geändert werden. Sie können die Zeile verschieben, löschen oder ihr Aussehen ändern.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Text, Bilder und Zeichnungen ändern, die bereits auf der Seite sind',
 }
 
 PLURALS: dict = {
@@ -856,5 +861,4 @@ PLURALS: dict = {
     '{n} kartka': ('{n} Blatt', '{n} Blatt'),
     # main_window.py
     'Zmień {n} stronę': ('{n} Seite ändern', '{n} Seiten ändern'),
-
 }

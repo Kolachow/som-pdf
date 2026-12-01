@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Reagh poyntyn',
     'Otwórz grupę': 'Foshil y possan',
     'Przywróć oryginał': 'Cur er ash y cummey bunneydagh',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Crig er jalloo, cruth ny possan er y duillag – foddee oo scughey, caghlaa as scryssey ad.\n\nCrig daa cheayrt – poyntyn y cruth, baarrey yn jalloo, cheu sthie jeh’n possan.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Scughee ny poyntyn. Crig daa cheayrt er y linney dy chur poynt rish, Del dy scryssey yn fer reiht, Esc dy chur jerrey er.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Scughee oirryn y frame. Esc dy chur jerrey er. Ta’n ayrn baarrit faagit ’sy choadan.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Lhaih y duillag…',
     'Usuń ze wszystkich stron': 'Scryss jeh dagh duillag',
     'Treść': 'Stoo',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Caghlaa jallooyn as tayrnaghyn t’er y duillag hannah',
     'Zmień tak samo na wszystkich stronach': 'Caghlaa myrgeddin er dagh duillag',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Cowraghyn nagh vel ayns clouyn y duillag shoh: {chars}. T’ad scruit lesh y clou {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Cowraghyn nagh nod ve scruit: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Crig er teks, jalloo, cruth ny possan er y duillag – foddee oo scughey, caghlaa as scryssey ad.\n\nCrig daa cheayrt – caghlaa ny focklyn, poyntyn y cruth, baarrey yn jalloo, cheu sthie jeh’n possan.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Cha nod ny focklyn ’sy linney shoh ve caghlaait. Foddee oo scughey ny scryssey yn linney, ny caghlaa yn cummey echey.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Caghlaa teks, jallooyn as tayrnaghyn t’er y duillag hannah',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} duillag phabyr', '{n} ghuillag phabyr', '{n} duillag phabyr', '{n} duillagyn pabyr'),
     # main_window.py
     'Zmień {n} stronę': ('Caghlaa {n} duillag', 'Caghlaa {n} ghuillag', 'Caghlaa {n} duillag', 'Caghlaa {n} duillagyn'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

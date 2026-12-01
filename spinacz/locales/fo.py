@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Rætta punkt',
     'Otwórz grupę': 'Lat bólkin upp',
     'Przywróć oryginał': 'Endurstovna upprunaliga lutin',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Trýst á eina mynd, eitt skap ella ein bólk á síðuni – tú kanst flyta, broyta og strika lutin.\n\nTvítrýst – punktini í skapinum, tilskering av myndini, innihaldið í bólkinum.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Flyt punktini. Tvítrýst á linjuna leggur eitt punkt afturat, Del strikar tað valda, Esc endar.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Flyt kantarnar á rammuni. Esc endar. Avskorni parturin verður verandi í fíluni.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Lesur síðuna…',
     'Usuń ze wszystkich stron': 'Strika av øllum síðum',
     'Treść': 'Innihald',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Broyt myndir og tekningar, sum longu eru á síðuni',
     'Zmień tak samo na wszystkich stronach': 'Ger somu broyting á øllum síðum',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Tekn, sum ikki eru í stavasløgunum á hesi síðuni: {chars}. Tey verða skrivað við stavaslagnum {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Tekn, sum ikki kunnu skrivast: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Trýst á ein tekst, eina mynd, eitt skap ella ein bólk á síðuni – tú kanst flyta, broyta og strika lutin.\n\nTvítrýst – broyting av tekstinum, punktini í skapinum, tilskering av myndini, innihaldið í bólkinum.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Tað ber ikki til at broyta orðini í hesi linjuni. Tú kanst flyta linjuna, strika hana ella broyta útsjóndina.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Broyt tekst, myndir og tekningar, sum longu eru á síðuni',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ørk'),
     # main_window.py
     'Zmień {n} stronę': ('Broyt {n} síðu', 'Broyt {n} síður'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

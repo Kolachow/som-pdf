@@ -769,7 +769,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Edit points',
     'Otwórz grupę': 'Open group',
     'Przywróć oryginał': 'Restore original',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Click an image, shape or group on the page to move, change or delete it.\n\nDouble-click to edit the points of a shape, crop an image or open a group.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Move the points. Double-click the line to add a point, press Del to delete the selected one, Esc to finish.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Move the edges of the frame. Press Esc to finish. The cropped part stays in the file.',
     # window.py
@@ -779,8 +778,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Reading page…',
     'Usuń ze wszystkich stron': 'Delete from all pages',
     'Treść': 'Content',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Change the images and drawings already on the page',
     'Zmień tak samo na wszystkich stronach': 'Make the same change on all pages',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Characters not found in the fonts of this page: {chars}. They are written in the font {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Characters that can’t be written: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Click text, an image, shape or group on the page to move, change or delete it.\n\nDouble-click to change the words, edit the points of a shape, crop an image or open a group.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'The words in this line can’t be changed. You can move the line, delete it or change its appearance.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Change the text, images and drawings already on the page',
 }
 
 PLURALS: dict = {
@@ -856,5 +861,4 @@ PLURALS: dict = {
     '{n} kartka': ('{n} sheet', '{n} sheets'),
     # main_window.py
     'Zmień {n} stronę': ('Change {n} page', 'Change {n} pages'),
-
 }

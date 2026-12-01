@@ -777,7 +777,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Редагувати вузли',
     'Otwórz grupę': 'Відкрити групу',
     'Przywróć oryginał': 'Відновити оригінал',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Клацніть зображення, фігуру або групу на сторінці – їх можна переміщувати, змінювати й видаляти.\n\nПодвійне клацання – вузли фігури, обтинання зображення, вміст групи.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Переміщуйте вузли. Подвійне клацання лінії додає вузол, Del видаляє виділений, Esc завершує.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Перемістіть краї рамки. Esc завершує. Обітнута частина залишається у файлі.',
     # window.py
@@ -787,8 +786,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Зчитування сторінки…',
     'Usuń ze wszystkich stron': 'Видалити з усіх сторінок',
     'Treść': 'Вміст',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Змінити зображення й малюнки, які вже є на сторінці',
     'Zmień tak samo na wszystkich stronach': 'Змінити так само на всіх сторінках',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Символи, яких немає в шрифтах цієї сторінки: {chars}. Вони записуються шрифтом {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Символи, які не можна записати: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Клацніть текст, зображення, фігуру або групу на сторінці – їх можна переміщувати, змінювати й видаляти.\n\nПодвійне клацання – зміна слів, вузли фігури, обтинання зображення, вміст групи.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Слова в цьому рядку не можна змінити. Рядок можна перемістити, видалити або змінити його вигляд.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Змінити текст, зображення й малюнки, які вже є на сторінці',
 }
 
 PLURALS: dict = {
@@ -862,5 +867,4 @@ PLURALS: dict = {
     '{n} kartka': ('{n} аркуш', '{n} аркуші', '{n} аркушів'),
     # main_window.py
     'Zmień {n} stronę': ('Змінити {n} сторінку', 'Змінити {n} сторінки', 'Змінити {n} сторінок'),
-
 }

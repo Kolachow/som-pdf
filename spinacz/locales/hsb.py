@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Dypki wobdźěłać',
     'Otwórz grupę': 'Skupinu wočinić',
     'Przywróć oryginał': 'Original wobnowić',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikńće na wobraz, formu abo skupinu na stronje – móžeće je přesunyć, změnić a zhašeć.\n\nDwójne kliknjenje – dypki formy, přirězanje wobraza, wobsah skupiny.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Přesuńće dypki. Dwójne kliknjenje na liniju přida dypk, Entf zhaša wubrany, Esc skónči.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Přesuńće kromy ramika. Esc skónči. Wotrězany dźěl wostanje w dataji.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Strona so čita…',
     'Usuń ze wszystkich stron': 'Ze wšěch stronow zhašeć',
     'Treść': 'Wobsah',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Wobrazy a rysowanki změnić, kotrež su hižo na stronje',
     'Zmień tak samo na wszystkich stronach': 'Na wšěch stronach runje tak změnić',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Znamješka, kotrež w pismach tuteje strony njejsu: {chars}. Pisaja so z pismom {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Znamješka, kotrež njedadźa so napisać: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikńće na tekst, wobraz, formu abo skupinu na stronje – móžeće je přesunyć, změnić a zhašeć.\n\nDwójne kliknjenje – změnjenje teksta, dypki formy, přirězanje wobraza, wobsah skupiny.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Tekst tuteje linki njeda so změnić. Móžeće linku přesunyć, zhašeć abo jeje napohlad změnić.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Tekst, wobrazy a rysowanki změnić, kotrež su hižo na stronje',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} łopjeno', '{n} łopjenje', '{n} łopjena', '{n} łopjenow'),
     # main_window.py
     'Zmień {n} stronę': ('{n} stronu změnić', '{n} stronje změnić', '{n} strony změnić', '{n} stronow změnić'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Modìfica sos puntos',
     'Otwórz grupę': 'Aberi su grupu',
     'Przywróć oryginał': 'Torra a s’originale',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Incarca un’imàgine, una forma o unu grupu de sa pàgina – los podes mòere, modificare e cantzellare.\n\nClic dòpiu – puntos de sa forma, retàlliu de s’imàgine, internu de su grupu.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Moe sos puntos. Unu clic dòpiu in sa lìnia agiunghet unu puntu, Canc cantzellat su chi est seletzionadu, Esc acabbat.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Moe sos oros de su cuadru. Esc acabbat. Sa parte segada abarrat in s’archìviu.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Leghende sa pàgina…',
     'Usuń ze wszystkich stron': 'Cantzella dae totu sas pàginas',
     'Treść': 'Cuntenutu',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modìfica sas imàgines e sos disinnos chi sunt giai in sa pàgina',
     'Zmień tak samo na wszystkich stronach': 'Modìfica in sa matessi manera in totu sas pàginas',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Sìmbulos chi non sunt in sos caràteres de custa pàgina: {chars}. Benint iscritos cun su caràtere {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Sìmbulos chi non si podent iscrìere: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Incarca unu testu, un’imàgine, una forma o unu grupu de sa pàgina – los podes mòere, modificare e cantzellare.\n\nClic dòpiu – modìfica de su testu, puntos de sa forma, retàlliu de s’imàgine, internu de su grupu.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Sas paràulas de custa lìnia non si podent modificare. Podes mòere sa lìnia, la cantzellare o modificare s’aspetu suo.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Modìfica su testu, sas imàgines e sos disinnos chi sunt giai in sa pàgina',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fògiu', '{n} fògios'),
     # main_window.py
     'Zmień {n} stronę': ('Modìfica {n} pàgina', 'Modìfica {n} pàginas'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

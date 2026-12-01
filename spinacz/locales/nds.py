@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Punkten bearbeiden',
     'Otwórz grupę': 'Grupp opmaken',
     'Przywróć oryginał': 'Original wedderhalen',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klick op en Bild, en Form oder en Grupp op de Siet, denn kannst du dat Deel schuven, ännern oder wegdoon.\n\nDubbelklick – Punkten vun de Form, Tosnieden vun dat Bild, Inholt vun de Grupp.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Schuuv de Punkten. Dubbelklick op de Lien föögt en Punkt to, Entf deit den utwählten weg, Esc maakt Sluss.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Schuuv de Kanten vun den Rahmen. Esc maakt Sluss. Wat afsneden is, blifft in de Datei.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Siet warrt leest…',
     'Usuń ze wszystkich stron': 'Vun all Sieden wegdoon',
     'Treść': 'Inholt',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Biller un Teken ännern, de al op de Siet sünd',
     'Zmień tak samo na wszystkich stronach': 'Op all Sieden liek so ännern',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Schrifttekens, de nich in de Schriften vun düsse Siet sünd: {chars}. Se warrt mit de Schrift {font} schreven.',
+    'Znaki, których nie da się zapisać: {chars}': 'Schrifttekens, de nich schreven warrn künnt: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klick op en Text, en Bild, en Form oder en Grupp op de Siet, denn kannst du dat Deel schuven, ännern oder wegdoon.\n\nDubbelklick – Ännern vun den Text, Punkten vun de Form, Tosnieden vun dat Bild, Inholt vun de Grupp.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'De Wöör in düsse Reeg laat sik nich ännern. Du kannst de Reeg schuven, wegdoon oder ehr Utsehn ännern.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Text, Biller un Teken ännern, de al op de Siet sünd',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} Blatt', '{n} Bläder'),
     # main_window.py
     'Zmień {n} stronę': ('{n} Siet ännern', '{n} Sieden ännern'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

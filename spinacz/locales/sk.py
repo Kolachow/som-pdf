@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Upraviť body',
     'Otwórz grupę': 'Otvoriť skupinu',
     'Przywróć oryginał': 'Obnoviť originál',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite na obrázok, tvar alebo skupinu na strane – môžete ich presúvať, meniť a odstraňovať.\n\nDvojité kliknutie – body tvaru, orezanie obrázka, vnútro skupiny.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Presúvajte body. Dvojité kliknutie na čiaru pridá bod, Del odstráni vybratý, Esc ukončí úpravy.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Posuňte okraje rámčeka. Esc ukončí orezávanie. Odrezaná časť zostane v súbore.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Načítava sa strana…',
     'Usuń ze wszystkich stron': 'Odstrániť zo všetkých strán',
     'Treść': 'Obsah',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Meniť obrázky a kresby, ktoré už na strane sú',
     'Zmień tak samo na wszystkich stronach': 'Zmeniť rovnako na všetkých stranách',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Znaky, ktoré nie sú v písmach tejto strany: {chars}. Zapisujú sa písmom {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Znaky, ktoré nemožno zapísať: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite na text, obrázok, tvar alebo skupinu na strane – môžete ich presúvať, meniť a odstraňovať.\n\nDvojité kliknutie – zmena znenia textu, body tvaru, orezanie obrázka, vnútro skupiny.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Znenie textu v tomto riadku nemožno zmeniť. Riadok môžete presunúť, odstrániť alebo zmeniť jeho vzhľad.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Meniť text, obrázky a kresby, ktoré už na strane sú',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} hárok', '{n} hárky', '{n} hárkov'),
     # main_window.py
     'Zmień {n} stronę': ('Zmeniť {n} stranu', 'Zmeniť {n} strany', 'Zmeniť {n} strán'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

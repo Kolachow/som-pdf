@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Redigera punkter',
     'Otwórz grupę': 'Öppna gruppen',
     'Przywróć oryginał': 'Återställ originalet',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klicka på en bild, form eller grupp på sidan för att flytta, ändra eller ta bort den.\n\nDubbelklicka – formens punkter, beskärning av bilden, gruppens innehåll.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Flytta punkterna. Dubbelklick på linjen lägger till en punkt, Del tar bort den markerade, Esc avslutar.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Flytta ramens kanter. Esc avslutar. Den bortskurna delen finns kvar i filen.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Läser sidan…',
     'Usuń ze wszystkich stron': 'Ta bort från alla sidor',
     'Treść': 'Innehåll',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ändra bilder och teckningar som redan finns på sidan',
     'Zmień tak samo na wszystkich stronach': 'Gör samma ändring på alla sidor',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Tecken som inte finns i teckensnitten på den här sidan: {chars}. De skrivs med teckensnittet {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Tecken som inte kan skrivas: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klicka på en text, bild, form eller grupp på sidan för att flytta, ändra eller ta bort den.\n\nDubbelklicka – ändring av texten, formens punkter, beskärning av bilden, gruppens innehåll.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Orden på den här raden kan inte ändras. Du kan flytta raden, ta bort den eller ändra dess utseende.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Ändra text, bilder och teckningar som redan finns på sidan',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ark'),
     # main_window.py
     'Zmień {n} stronę': ('Ändra {n} sida', 'Ändra {n} sidor'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

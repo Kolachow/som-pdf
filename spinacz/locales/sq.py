@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Redakto pikat',
     'Otwórz grupę': 'Hap grupin',
     'Przywróć oryginał': 'Rikthe origjinalin',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikoni një imazh, një formë ose një grup në faqe – mund t’i zhvendosni, t’i ndryshoni dhe t’i fshini.\n\nKlikimi i dyfishtë – pikat e formës, prerja e anëve të imazhit, brendia e grupit.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Zhvendosni pikat. Klikimi i dyfishtë mbi vijë shton një pikë, Del fshin atë të zgjedhurën, Esc përfundon.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Zhvendosni anët e kornizës. Esc përfundon. Pjesa e prerë mbetet në skedar.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Po lexohet faqja…',
     'Usuń ze wszystkich stron': 'Fshi nga të gjitha faqet',
     'Treść': 'Përmbajtja',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Ndrysho imazhet dhe vizatimet që janë tashmë në faqe',
     'Zmień tak samo na wszystkich stronach': 'Ndrysho njësoj në të gjitha faqet',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Karakteret që mungojnë në llojet e shkronjave të kësaj faqeje: {chars}. Ato shkruhen me llojin e shkronjave {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Karakteret që nuk mund të shkruhen: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikoni një tekst, një imazh, një formë ose një grup në faqe – mund t’i zhvendosni, t’i ndryshoni dhe t’i fshini.\n\nKlikimi i dyfishtë – ndryshimi i fjalëve, pikat e formës, prerja e anëve të imazhit, brendia e grupit.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Fjalët në këtë rresht nuk mund të ndryshohen. Rreshtin mund ta zhvendosni, ta fshini ose t’i ndryshoni pamjen.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Ndrysho tekstin, imazhet dhe vizatimet që janë tashmë në faqe',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fletë', '{n} fletë'),
     # main_window.py
     'Zmień {n} stronę': ('Ndrysho {n} faqe', 'Ndrysho {n} faqe'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

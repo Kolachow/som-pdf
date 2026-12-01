@@ -764,7 +764,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Editar puntos',
     'Otwórz grupę': 'Abrir grupo',
     'Przywróć oryginał': 'Restaurar el original',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Haz clic en una imagen, una forma o un grupo de la página – puedes moverlos, modificarlos y eliminarlos.\n\nDoble clic – puntos de la forma, recorte de la imagen, interior del grupo.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mueve los puntos. Doble clic en la línea añade un punto, Supr elimina el seleccionado, Esc termina.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mueve los bordes del marco. Esc termina. La parte recortada se queda en el archivo.',
     # window.py
@@ -774,8 +773,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Leyendo la página…',
     'Usuń ze wszystkich stron': 'Eliminar de todas las páginas',
     'Treść': 'Contenido',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modificar las imágenes y los dibujos que ya están en la página',
     'Zmień tak samo na wszystkich stronach': 'Aplicar el mismo cambio en todas las páginas',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Caracteres que no están en las fuentes de esta página: {chars}. Se escriben con la fuente {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Caracteres que no se pueden escribir: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Haz clic en un texto, una imagen, una forma o un grupo de la página – puedes moverlos, modificarlos y eliminarlos.\n\nDoble clic – cambio del texto, puntos de la forma, recorte de la imagen, interior del grupo.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Las palabras de esta línea no se pueden modificar. Puedes mover la línea, eliminarla o cambiar su aspecto.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Modificar el texto, las imágenes y los dibujos que ya están en la página',
 }
 
 PLURALS: dict = {
@@ -849,5 +854,4 @@ PLURALS: dict = {
     '{n} kartka': ('{n} hoja', '{n} hojas'),
     # main_window.py
     'Zmień {n} stronę': ('Modificar {n} página', 'Modificar {n} páginas'),
-
 }

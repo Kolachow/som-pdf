@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Muokkaa pisteitä',
     'Otwórz grupę': 'Avaa ryhmä',
     'Przywróć oryginał': 'Palauta alkuperäinen',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Napsauta sivulla olevaa kuvaa, muotoa tai ryhmää – voit siirtää, muuttaa ja poistaa sen.\n\nKaksoisnapsautus – muodon pisteet, kuvan rajaus, ryhmän sisältö.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Siirrä pisteitä. Viivan kaksoisnapsautus lisää pisteen, Del poistaa valitun, Esc lopettaa.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Siirrä kehyksen reunoja. Esc lopettaa. Pois rajattu osa jää tiedostoon.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Luetaan sivua…',
     'Usuń ze wszystkich stron': 'Poista kaikilta sivuilta',
     'Treść': 'Sisältö',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Muuta sivulla jo olevia kuvia ja piirroksia',
     'Zmień tak samo na wszystkich stronach': 'Tee sama muutos kaikille sivuille',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Merkit, joita ei ole tämän sivun fonteissa: {chars}. Ne kirjoitetaan fontilla {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Merkit, joita ei voi kirjoittaa: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Napsauta sivulla olevaa tekstiä, kuvaa, muotoa tai ryhmää – voit siirtää, muuttaa ja poistaa sen.\n\nKaksoisnapsautus – tekstin muuttaminen, muodon pisteet, kuvan rajaus, ryhmän sisältö.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Tämän rivin sanoja ei voi muuttaa. Voit siirtää rivin, poistaa sen tai muuttaa sen ulkoasua.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Muuta sivulla jo olevia tekstejä, kuvia ja piirroksia',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} arkki', '{n} arkkia'),
     # main_window.py
     'Zmień {n} stronę': ('Muuta {n} sivu', 'Muuta {n} sivua'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Редактиране на точките',
     'Otwórz grupę': 'Отваряне на групата',
     'Przywróć oryginał': 'Възстановяване на оригинала',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щракнете върху изображение, фигура или група на страницата – можете да ги местите, променяте и изтривате.\n\nДвукратно щракване – точките на фигурата, изрязване на изображението, вътрешността на групата.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Местете точките. Двукратно щракване върху линията добавя точка, Del изтрива избраната, Esc завършва.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Преместете краищата на рамката. Esc завършва. Отрязаната част остава във файла.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Прочитане на страницата…',
     'Usuń ze wszystkich stron': 'Изтриване от всички страници',
     'Treść': 'Съдържание',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Промяна на изображенията и рисунките, които вече са на страницата',
     'Zmień tak samo na wszystkich stronach': 'Същата промяна на всички страници',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Знаци, които липсват в шрифтовете на тази страница: {chars}. Те се записват с шрифта {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Знаци, които не могат да бъдат записани: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щракнете върху текст, изображение, фигура или група на страницата – можете да ги местите, променяте и изтривате.\n\nДвукратно щракване – промяна на думите, точките на фигурата, изрязване на изображението, вътрешността на групата.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Думите на този ред не могат да бъдат променени. Можете да преместите реда, да го изтриете или да промените вида му.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Промяна на текста, изображенията и рисунките, които вече са на страницата',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа'),
     # main_window.py
     'Zmień {n} stronę': ('Промяна на {n} страница', 'Промяна на {n} страници'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

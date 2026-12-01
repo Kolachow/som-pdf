@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Redigeeri punkte',
     'Otwórz grupę': 'Ava rühm',
     'Przywróć oryginał': 'Taasta originaal',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klõpsake leheküljel pilti, kujundit või rühma – seda saab nihutada, muuta ja kustutada.\n\nTopeltklõps – kujundi punktid, pildi kärpimine, rühma sisu.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Nihutage punkte. Topeltklõps joonel lisab punkti, Del kustutab valitud punkti, Esc lõpetab.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Nihutage raami servi. Esc lõpetab. Ära lõigatud osa jääb faili alles.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Lehekülje lugemine…',
     'Usuń ze wszystkich stron': 'Kustuta kõigilt lehekülgedelt',
     'Treść': 'Sisu',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Muutke pilte ja jooniseid, mis on juba leheküljel',
     'Zmień tak samo na wszystkich stronach': 'Muuda samamoodi kõigil lehekülgedel',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Märgid, mida selle lehekülje fontides ei ole: {chars}. Need kirjutatakse fondiga {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Märgid, mida ei saa kirjutada: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klõpsake leheküljel teksti, pilti, kujundit või rühma – seda saab nihutada, muuta ja kustutada.\n\nTopeltklõps – teksti muutmine, kujundi punktid, pildi kärpimine, rühma sisu.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Selle rea sõnu ei saa muuta. Rida saab nihutada, kustutada või selle välimust muuta.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Muutke teksti, pilte ja jooniseid, mis on juba leheküljel',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} leht', '{n} lehte'),
     # main_window.py
     'Zmień {n} stronę': ('Muuda {n} lehekülg', 'Muuda {n} lehekülge'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

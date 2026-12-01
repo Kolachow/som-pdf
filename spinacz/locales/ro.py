@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Editare puncte',
     'Otwórz grupę': 'Deschidere grup',
     'Przywróć oryginał': 'Restaurare original',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Faceți clic pe o imagine, o formă sau un grup din pagină – le puteți muta, modifica și șterge.\n\nDublu clic – punctele formei, trunchierea imaginii, interiorul grupului.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mutați punctele. Dublu clic pe linie adaugă un punct, Del șterge punctul selectat, Esc încheie.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mutați marginile cadrului. Esc încheie. Partea tăiată rămâne în fișier.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Se citește pagina…',
     'Usuń ze wszystkich stron': 'Ștergere din toate paginile',
     'Treść': 'Conținut',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Modificați imaginile și desenele care există deja pe pagină',
     'Zmień tak samo na wszystkich stronach': 'Aceeași modificare pe toate paginile',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Caractere care nu există în fonturile acestei pagini: {chars}. Sunt scrise cu fontul {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Caractere care nu pot fi scrise: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Faceți clic pe un text, o imagine, o formă sau un grup din pagină – le puteți muta, modifica și șterge.\n\nDublu clic – modificarea textului, punctele formei, trunchierea imaginii, interiorul grupului.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Cuvintele din acest rând nu pot fi modificate. Puteți muta rândul, îl puteți șterge sau îi puteți modifica aspectul.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Modificați textul, imaginile și desenele care există deja pe pagină',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} foaie', '{n} foi', '{n} de foi'),
     # main_window.py
     'Zmień {n} stronę': ('Modificare {n} pagină', 'Modificare {n} pagini', 'Modificare {n} de pagini'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

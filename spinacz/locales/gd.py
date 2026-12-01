@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Deasaich puingean',
     'Otwórz grupę': 'Fosgail a’ bhuidheann',
     'Przywróć oryginał': 'Aisig an tionndadh tùsail',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Briog air dealbh, cumadh no buidheann air an duilleag – faodaidh tu an gluasad, an atharrachadh is an sguabadh às.\n\nBriogadh dùbailte – puingean a’ chumaidh, bearradh an deilbh, taobh a-staigh na buidhne.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Gluais na puingean. Dèan briogadh dùbailte air an loidhne gus puing a chur ris, Del gus an tè a thagh thu a sguabadh às, Esc gus crìochnachadh.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Gluais oirean an fhrèama. Esc gus crìochnachadh. Fuirichidh am pàirt a chaidh a bhearradh san fhaidhle.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'A’ leughadh na duilleige…',
     'Usuń ze wszystkich stron': 'Sguab às o gach duilleag',
     'Treść': 'Susbaint',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Atharraich dealbhan is tarraingean a tha air an duilleag mu thràth',
     'Zmień tak samo na wszystkich stronach': 'Dèan an t-atharrachadh ceudna air gach duilleag',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Caractaran nach eil ann an cruthan-clò na duilleige seo: {chars}. Thèid an sgrìobhadh leis a’ chruth-chlò {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Caractaran nach gabh sgrìobhadh: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Briog air teacsa, dealbh, cumadh no buidheann air an duilleag – faodaidh tu an gluasad, an atharrachadh is an sguabadh às.\n\nBriogadh dùbailte – atharrachadh nam faclan, puingean a’ chumaidh, bearradh an deilbh, taobh a-staigh na buidhne.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Cha ghabh na faclan san loidhne seo atharrachadh. Faodaidh tu an loidhne a ghluasad no a sguabadh às, no a coltas atharrachadh.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Atharraich teacsa, dealbhan is tarraingean a tha air an duilleag mu thràth',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} siota', '{n} shiota', '{n} siotaichean', '{n} siota'),
     # main_window.py
     'Zmień {n} stronę': ('Atharraich {n} duilleag', 'Atharraich {n} dhuilleag', 'Atharraich {n} duilleagan', 'Atharraich {n} duilleag'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

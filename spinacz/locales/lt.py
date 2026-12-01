@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Redaguoti taškus',
     'Otwórz grupę': 'Atidaryti grupę',
     'Przywróć oryginał': 'Atkurti originalą',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Spustelėkite vaizdą, figūrą arba grupę puslapyje – juos galima perkelti, keisti ir naikinti.\n\nDukart spustelėjus – figūros taškai, vaizdo apkarpymas, grupės vidus.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Perkelkite taškus. Dukart spustelėjus liniją pridedamas taškas, Del naikina pažymėtą, Esc baigia.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Perkelkite rėmelio kraštus. Esc baigia. Nukirpta dalis lieka faile.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Nuskaitomas puslapis…',
     'Usuń ze wszystkich stron': 'Naikinti iš visų puslapių',
     'Treść': 'Turinys',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Keisti vaizdus ir piešinius, kurie jau yra puslapyje',
     'Zmień tak samo na wszystkich stronach': 'Keisti taip pat visuose puslapiuose',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Simboliai, kurių nėra šio puslapio šriftuose: {chars}. Jie rašomi šriftu {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Simboliai, kurių negalima įrašyti: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Spustelėkite tekstą, vaizdą, figūrą arba grupę puslapyje – juos galima perkelti, keisti ir naikinti.\n\nDukart spustelėjus – žodžių keitimas, figūros taškai, vaizdo apkarpymas, grupės vidus.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Šios eilutės žodžių pakeisti negalima. Eilutę galima perkelti, panaikinti arba pakeisti jos išvaizdą.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Keisti tekstą, vaizdus ir piešinius, kurie jau yra puslapyje',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lapas', '{n} lapai', '{n} lapų'),
     # main_window.py
     'Zmień {n} stronę': ('Keisti {n} puslapį', 'Keisti {n} puslapius', 'Keisti {n} puslapių'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

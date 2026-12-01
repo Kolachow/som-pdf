@@ -156,7 +156,7 @@ def _report(out: "list[str]", result: int) -> int:
 
 def _edit_check(path: str, tmp: str) -> bool:
     """Dopisanie tekstu, figury, znaku wodnego i podpisu; po zapisie są w pliku i dalej dają się poprawiać. Potem zmiana
-    oryginalnych obiektów strony: przesunięcie, kolor, usunięcie i wyjęcie z treści."""
+    oryginalnych obiektów strony: przesunięcie, kolor, usunięcie, wyjęcie z treści i nowy wpis z czcionką zastępczą."""
     from dataclasses import replace
 
     from PySide6.QtGui import QColor, QGuiApplication, QImage
@@ -211,23 +211,24 @@ def _content_check(tmp: str, opened) -> bool:
     page = doc.new_page(width=300, height=300)
     for x, color in ((10, (1, 0, 0)), (110, (0, 1, 0)), (210, (0, 0, 1))):
         page.draw_rect((x, 10, x + 40, 50), color=None, fill=color)
+    page.insert_text((20, 250), "Ala ma kota", fontsize=20)
     doc.save(path)
     doc.close()
     src, ws, s = opened(path)
     it = ws.items[0]
     c = s.content(it)
-    red, green, blue = (c.obj(i) for i in c.tops())
+    red, green, blue, line = (c.obj(i) for i in c.tops())
     free = c.lifted(replace(blue, y=blue.y + 100), s.images)
     img, place = c.sprite([red, green], s.images, 1.0)
     s.set({it.uid: (replace(red, y=red.y + 100, fill="#FFFF00"), replace(green, part=green.part._replace(removed=True)),
-                    replace(blue, part=blue.part._replace(removed=True)), free)})
+                    replace(blue, part=blue.part._replace(removed=True)), free, c.retyped(line, "Ola ma żółwia"))})
     pdfcore.write_pdf([replace(it, page=s.result()[it.uid])], ws.registry, out)
     s.close()
     src.close()
     with fitz.open(out) as doc:
-        pix = doc[0].get_pixmap()
+        pix, text = doc[0].get_pixmap(), doc[0].get_text()
         got = [pix.pixel(*p) for p in ((30, 30), (130, 30), (230, 30), (30, 130), (230, 130))]
-    return got == [(255, 255, 255)] * 3 + [(255, 255, 0), (0, 0, 255)] and place.width() > 130 and not img.isNull()
+    return got == [(255, 255, 255)] * 3 + [(255, 255, 0), (0, 0, 255)] and place.width() > 130 and not img.isNull() and         "Ola ma żółwia" in text and "kota" not in text
 
 
 def run_selftest() -> int:

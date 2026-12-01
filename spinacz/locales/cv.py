@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Пӑнчӑсене тӳрлет',
     'Otwórz grupę': 'Ушкӑна уҫ',
     'Przywróć oryginał': 'Малтанхине тавӑр',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Страница ҫинче ӳкерчӗк, фигура е ушкӑн ҫине пусӑр – вӗсене куҫарма, улӑштарма тата катертме пулать.\n\nИкӗ хут пусни – фигура пӑнчисем, ӳкерчӗке касса илни, ушкӑн ӑшӗ.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Пӑнчӑсене куҫарӑр. Йӗр ҫине икӗ хут пусни пӑнчӑ хушать, Del суйланине катертет, Esc вӗҫлет.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Рамка хӗррисене куҫарӑр. Esc вӗҫлет. Касса илнӗ пайӗ файлта юлать.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Страницӑна вулатпӑр…',
     'Usuń ze wszystkich stron': 'Пур страницӑран та катерт',
     'Treść': 'Ӑшлӑх',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Страница ҫинче пур ӳкерчӗксемпе фигурӑсене улӑштар',
     'Zmień tak samo na wszystkich stronach': 'Пур страница ҫинче те ҫавӑн пекех улӑштар',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Ку страницӑн шрифчӗсенче ҫук символсем: {chars}. Вӗсене {font} шрифтпа ҫыраҫҫӗ.',
+    'Znaki, których nie da się zapisać: {chars}': 'Ҫырма ҫук символсем: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Страница ҫинче текст, ӳкерчӗк, фигура е ушкӑн ҫине пусӑр – вӗсене куҫарма, улӑштарма тата катертме пулать.\n\nИкӗ хут пусни – сӑмахсене улӑштарни, фигура пӑнчисем, ӳкерчӗке касса илни, ушкӑн ӑшӗ.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Ку йӗркери сӑмахсене улӑштарма ҫук. Йӗркене куҫарма, катертме е унӑн тӗсне-сӑнне улӑштарма пулать.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Страница ҫинче пур текста, ӳкерчӗксемпе фигурӑсене улӑштар',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} листа',),
     # main_window.py
     'Zmień {n} stronę': ('{n} страницӑна улӑштар',),
-
 }
 
 # nazwy klawiszy inne niż angielskie

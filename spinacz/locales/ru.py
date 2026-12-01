@@ -764,7 +764,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Изменить узлы',
     'Otwórz grupę': 'Открыть группу',
     'Przywróć oryginał': 'Восстановить оригинал',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щелкните изображение, фигуру или группу на странице – их можно перемещать, изменять и удалять.\n\nДвойной щелчок – узлы фигуры, обрезка изображения, содержимое группы.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Перемещайте узлы. Двойной щелчок по линии добавляет узел, Del удаляет выделенный, Esc завершает.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Переместите края рамки. Esc завершает. Обрезанная часть остается в файле.',
     # window.py
@@ -774,8 +773,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Чтение страницы…',
     'Usuń ze wszystkich stron': 'Удалить со всех страниц',
     'Treść': 'Содержимое',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Изменить изображения и рисунки, которые уже есть на странице',
     'Zmień tak samo na wszystkich stronach': 'Изменить так же на всех страницах',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Символы, которых нет в шрифтах этой страницы: {chars}. Они записываются шрифтом {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Символы, которые нельзя записать: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Щелкните текст, изображение, фигуру или группу на странице – их можно перемещать, изменять и удалять.\n\nДвойной щелчок – изменение слов, узлы фигуры, обрезка изображения, содержимое группы.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Слова в этой строке изменить нельзя. Строку можно переместить, удалить или изменить ее вид.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Изменить текст, изображения и рисунки, которые уже есть на странице',
 }
 
 PLURALS: dict = {
@@ -861,5 +866,4 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа', '{n} листов'),
     # main_window.py
     'Zmień {n} stronę': ('Изменение {n} страницы', 'Изменение {n} страниц', 'Изменение {n} страниц'),
-
 }

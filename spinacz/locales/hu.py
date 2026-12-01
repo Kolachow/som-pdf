@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Pontok szerkesztése',
     'Otwórz grupę': 'Csoport megnyitása',
     'Przywróć oryginał': 'Eredeti visszaállítása',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kattintson egy képre, alakzatra vagy csoportra az oldalon – ezek mozgathatók, módosíthatók és törölhetők.\n\nDupla kattintás: az alakzat pontjai, a kép körülvágása, a csoport tartalma.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mozgassa a pontokat. A vonalra duplán kattintva új pont adható hozzá, a Del törli a kijelöltet, az Esc befejezi a szerkesztést.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mozgassa a keret széleit. Az Esc befejezi a műveletet. A levágott rész a fájlban marad.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Oldal beolvasása…',
     'Usuń ze wszystkich stron': 'Törlés az összes oldalról',
     'Treść': 'Tartalom',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Az oldalon már meglévő képek és rajzok módosítása',
     'Zmień tak samo na wszystkich stronach': 'Azonos módosítás az összes oldalon',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Az oldal betűtípusaiból hiányzó karakterek: {chars}. Ezek a következő betűtípussal jelennek meg: {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Nem írható karakterek: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kattintson egy szövegre, képre, alakzatra vagy csoportra az oldalon – ezek mozgathatók, módosíthatók és törölhetők.\n\nDupla kattintás: a szöveg átírása, az alakzat pontjai, a kép körülvágása, a csoport tartalma.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Ennek a sornak a szövege nem írható át. A sor áthelyezhető, törölhető, vagy módosítható a megjelenése.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Az oldalon már meglévő szöveg, képek és rajzok módosítása',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lap', '{n} lap'),
     # main_window.py
     'Zmień {n} stronę': ('{n} oldal módosítása', '{n} oldal módosítása'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Aozañ ar poentoù',
     'Otwórz grupę': 'Digeriñ ar strollad',
     'Przywróć oryginał': 'Adsevel an hini orin',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikit war ur skeudenn, ur stumm pe ur strollad war ar bajenn – gallout a rit o dilec’hiañ, o c’hemmañ hag o dilemel.\n\nDaouglik – poentoù ar stumm, didroc’hañ ar skeudenn, diabarzh ar strollad.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Dilec’hiit ar poentoù. Daouglikit war al linenn evit ouzhpennañ ur poent, Suppr a zilam an hini diuzet, Échap a echu.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Dilec’hiit bordoù ar framm. Échap a echu. Chom a ra al lodenn droc’het er restr.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'O lenn ar bajenn…',
     'Usuń ze wszystkich stron': 'Dilemel eus an holl bajennoù',
     'Treść': 'Endalc’had',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Kemmañ ar skeudennoù hag an tresadennoù a zo war ar bajenn dija',
     'Zmień tak samo na wszystkich stronach': 'Kemmañ en hevelep doare war an holl bajennoù',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Arouezennoù n’eus ket anezho e nodrezhoù ar bajenn-mañ : {chars}. Skrivet e vezont gant an nodrezh {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Arouezennoù n’haller ket skrivañ : {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Klikit war un destenn, ur skeudenn, ur stumm pe ur strollad war ar bajenn – gallout a rit o dilec’hiañ, o c’hemmañ hag o dilemel.\n\nDaouglik – kemmañ ar gerioù, poentoù ar stumm, didroc’hañ ar skeudenn, diabarzh ar strollad.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'N’haller ket kemmañ ar gerioù el linenn-mañ. Gallout a rit dilec’hiañ al linenn, he dilemel pe kemmañ he neuz.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Kemmañ an destenn, ar skeudennoù hag an tresadennoù a zo war ar bajenn dija',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} follenn', '{n} follenn', '{n} follenn', '{n} follenn'),
     # main_window.py
     'Zmień {n} stronę': ('Kemmañ {n} bajenn', 'Kemmañ {n} bajenn', 'Kemmañ {n} fajenn', 'Kemmañ {n} pajenn'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

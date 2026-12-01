@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Uredi točke',
     'Otwórz grupę': 'Otvori grupu',
     'Przywróć oryginał': 'Vrati izvornik',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite sliku, oblik ili grupu na stranici – možete ih pomicati, mijenjati i brisati.\n\nDvoklik – točke oblika, obrezivanje slike, unutrašnjost grupe.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Pomičite točke. Dvoklik na crtu dodaje točku, Del briše odabranu, Esc završava uređivanje.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Pomaknite rubove okvira. Esc završava obrezivanje. Odrezani dio ostaje u datoteci.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Čitanje stranice…',
     'Usuń ze wszystkich stron': 'Izbriši sa svih stranica',
     'Treść': 'Sadržaj',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Mijenjajte slike i crteže koji su već na stranici',
     'Zmień tak samo na wszystkich stronach': 'Promijeni jednako na svim stranicama',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Znakovi kojih nema u fontovima ove stranice: {chars}. Zapisuju se fontom {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Znakovi koje nije moguće zapisati: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Kliknite tekst, sliku, oblik ili grupu na stranici – možete ih pomicati, mijenjati i brisati.\n\nDvoklik – promjena teksta, točke oblika, obrezivanje slike, unutrašnjost grupe.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Tekst u ovom retku nije moguće promijeniti. Redak možete pomaknuti, izbrisati ili promijeniti njegov izgled.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Mijenjajte tekst, slike i crteže koji su već na stranici',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} list', '{n} lista', '{n} listova'),
     # main_window.py
     'Zmień {n} stronę': ('Izmijeni {n} stranicu', 'Izmijeni {n} stranice', 'Izmijeni {n} stranica'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

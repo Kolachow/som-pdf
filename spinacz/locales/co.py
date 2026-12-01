@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Mudificà i punti',
     'Otwórz grupę': 'Apre u gruppu',
     'Przywróć oryginał': 'Risturà l’uriginale',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliccate nant’à una fiura, una forma o un gruppu di a pagina – si ponu dispiazzà, cambià è squassà.\n\nDoppiu cliccu – punti di a forma, ritagliu di a fiura, internu di u gruppu.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Dispiazzate i punti. Un doppiu cliccu nant’à a linea aghjunghje un puntu, Suppr squassa u puntu selezziunatu, Échap compie.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Dispiazzate l’orli di u quadru. Échap compie. A parte tagliata ferma in u schedariu.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Lettura di a pagina…',
     'Usuń ze wszystkich stron': 'Squassà da tutte e pagine',
     'Treść': 'Cuntenutu',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Cambià e fiure è i disegni chì sò digià nant’à a pagina',
     'Zmień tak samo na wszystkich stronach': 'Cambià listessu nant’à tutte e pagine',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Caratteri chì ùn ci sò micca in e grafie di sta pagina\xa0: {chars}. Sò scritti cù a grafia {font}.',
+    'Znaki, których nie da się zapisać: {chars}': 'Caratteri chì ùn si ponu micca scrive\xa0: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Cliccate nant’à un testu, una fiura, una forma o un gruppu di a pagina – si ponu dispiazzà, cambià è squassà.\n\nDoppiu cliccu – cambiamentu di u testu, punti di a forma, ritagliu di a fiura, internu di u gruppu.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'E parolle di sta linea ùn si ponu micca cambià. Pudete dispiazzà a linea, squassà la o cambià u so aspettu.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Cambià u testu, e fiure è i disegni chì sò digià nant’à a pagina',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fogliu', '{n} fogli'),
     # main_window.py
     'Zmień {n} stronę': ('Cambià {n} pagina', 'Cambià {n} pagine'),
-
 }
 
 # nazwy klawiszy inne niż angielskie

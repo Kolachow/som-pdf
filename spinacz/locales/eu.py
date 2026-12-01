@@ -514,7 +514,6 @@ MESSAGES: dict = {
     'Edytuj węzły': 'Editatu puntuak',
     'Otwórz grupę': 'Ireki taldea',
     'Przywróć oryginał': 'Leheneratu jatorrizkoa',
-    'Kliknij obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Egin klik orrialdeko irudi, forma edo talde batean: mugitu, aldatu eta ezaba ditzakezu.\n\nKlik bikoitza: formaren puntuak, irudiaren mozketa, taldearen barrualdea.',
     'Przesuwaj węzły. Dwuklik na linii dodaje węzeł, Del usuwa zaznaczony, Esc kończy.': 'Mugitu puntuak. Marran klik bikoitza eginda puntu bat gehitzen da, Ezab teklak hautatutakoa ezabatzen du, Esc teklak amaitzen du.',
     'Przesuń krawędzie ramki. Esc kończy. Odcięta część zostaje w pliku.': 'Mugitu markoaren ertzak. Esc teklak amaitzen du. Moztutako zatia fitxategian geratzen da.',
     # window.py
@@ -524,8 +523,14 @@ MESSAGES: dict = {
     'Odczytywanie strony…': 'Orrialdea irakurtzen…',
     'Usuń ze wszystkich stron': 'Ezabatu orrialde guztietatik',
     'Treść': 'Edukia',
-    'Zmieniaj obrazy i rysunki, które są już na stronie': 'Aldatu orrialdean dagoeneko dauden irudiak eta marrazkiak',
     'Zmień tak samo na wszystkich stronach': 'Aldatu berdin orrialde guztietan',
+    # props.py
+    'Znaki, których nie ma w czcionkach tej strony: {chars}. Zapisuje je czcionka {font}.': 'Orrialde honetako letra-tipoetan ez dauden karaktereak: {chars}. {font} letra-tipoarekin idazten dira.',
+    'Znaki, których nie da się zapisać: {chars}': 'Idatzi ezin diren karaktereak: {chars}',
+    'Kliknij tekst, obraz, kształt albo grupę na stronie – można je przesuwać, zmieniać i usuwać.\n\nDwuklik – zmiana wpisu, węzły kształtu, przycinanie obrazu, wnętrze grupy.': 'Egin klik orrialdeko testu, irudi, forma edo talde batean: mugitu, aldatu eta ezaba ditzakezu.\n\nKlik bikoitza: testuaren aldaketa, formaren puntuak, irudiaren mozketa, taldearen barrualdea.',
+    # window.py
+    'W tym wierszu nie da się zmienić wpisu. Można go przesunąć, usunąć albo zmienić jego wygląd.': 'Ezin dira lerro honetako hitzak aldatu. Lerroa mugitu edo ezaba dezakezu, edo haren itxura aldatu.',
+    'Zmieniaj tekst, obrazy i rysunki, które są już na stronie': 'Aldatu orrialdean dagoeneko dauden testua, irudiak eta marrazkiak',
 }
 
 PLURALS: dict = {
@@ -570,7 +575,6 @@ PLURALS: dict = {
     '{n} kartka': ('orri {n}', '{n} orri'),
     # main_window.py
     'Zmień {n} stronę': ('Aldatu orrialde {n}', 'Aldatu {n} orrialde'),
-
 }
 
 # nazwy klawiszy inne niż angielskie
