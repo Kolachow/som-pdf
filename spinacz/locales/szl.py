@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Niy wszyjske zbiory szło przidać:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tyn zbiōr je już na liście.',
     'Pominięto plik zabezpieczony hasłem.': 'Pōminiynto zbiōr zabezpieczōny hasłym.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Niy szło przerobić ôbrŏzka „{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Niy szło ôtworzić ôbrŏzka „{name}” – zbiōr je popsuty abo mŏ niyspiyrany format.',
+    'Nie udało się przetworzyć „{name}”.': 'Niy szło przerobić „{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Niy szło ôtworzić „{name}” – zbiōr je popsuty abo mŏ niyspiyrany format.',
     'Tu pojawią się strony wybranego pliku.': 'Sam pokŏżōm sie strōny ôbranego zbioru.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Ôbier zbiōr ze listy, coby ôbejzdrzeć jego strōny.',
     '{name} (poprzednia wersja)': '{name} (poprzedniŏ wersyjŏ)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Ôbrŏzek HDR – farby mogōm wyglōndać inakszyj.',
     'Pominięto elementy wczytywane z innych plików.': 'Pōminiynto elymynta wczytowane ze inkszych zbiorōw.',
     'Pominięto część efektów, których program nie obsługuje.': 'Pōminiynto tajlã efektōw, kerych program niy spiyrŏ.',
+    'Część czcionek zastąpiono podobnymi.': 'Tajla fōntōw zastōmpiōno podobnymi.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Zbiōr spamiyntano bez podglōndu złożōnych warstw – strōna może być prōznŏ.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Niy szło pokŏzać tyj strōny',

@@ -186,9 +186,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Se ha omitido un archivo protegido con contraseña.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': 'No se ha podido procesar la imagen «{name}».',
+    'Nie udało się przetworzyć „{name}”.': 'No se ha podido procesar «{name}».',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No se ha podido abrir la imagen «{name}» – el archivo está dañado o tiene un formato no compatible.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No se ha podido abrir «{name}» – el archivo está dañado o tiene un formato no compatible.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Aquí aparecerán las páginas del archivo seleccionado.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -575,6 +575,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagen HDR – los colores pueden verse diferentes.',
     'Pominięto elementy wczytywane z innych plików.': 'Se han omitido los elementos cargados desde otros archivos.',
     'Pominięto część efektów, których program nie obsługuje.': 'Se han omitido algunos efectos no compatibles con el programa.',
+    'Część czcionek zastąpiono podobnymi.': 'Algunas fuentes se han sustituido por otras similares.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'El archivo se guardó sin la vista previa de las capas combinadas – la página puede estar vacía.',
     'Plik deklaruje zgodność z {formats}.': 'El archivo declara conformidad con {formats}.',
     'Plik zawiera podpis cyfrowy.': 'El archivo contiene una firma digital.',

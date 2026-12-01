@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Nié wszëtczé lopczi dało sã dodac:\n\n{errors}',
     'Ten plik jest już na liście.': 'Nen lopk je ju na lësce.',
     'Pominięto plik zabezpieczony hasłem.': 'Pòminiãto lopk zabezpieczony parolą.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Nie dało sã przerobic òbrôzka „{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nie dało sã òtemknąc òbrôzka „{name}” – lopk je zepsëti abò mô nieòbsłëgiwóny fòrmat.',
+    'Nie udało się przetworzyć „{name}”.': 'Nie dało sã przerobic „{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nie dało sã òtemknąc „{name}” – lopk je zepsëti abò mô nieòbsłëgiwóny fòrmat.',
     'Tu pojawią się strony wybranego pliku.': 'Tuwò pòkażą sã starnë wëbrónégò lopka.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Wëbierzë lopk z lëstë, żebë òbaczëc jegò starnë.',
     '{name} (poprzednia wersja)': '{name} (pòprzédnô wersëjô)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Òbrôzk HDR – farwë mògą wëzdrzec jinaczi.',
     'Pominięto elementy wczytywane z innych plików.': 'Pòminiãto elementë wczëtëwóné z jinëch lopków.',
     'Pominięto część efektów, których program nie obsługuje.': 'Pòminiãto dzél efektów, chtërnëch program nie òbsłëgiwô.',
+    'Część czcionek zastąpiono podobnymi.': 'Dzél fòntów òstôł zastãpiony pòdobnyma.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Lopk zapisóno bez pòdzérkù złożonëch wiôrsztów – starna mòże bëc pùstô.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nie dało sã pòkazac ny starnë',

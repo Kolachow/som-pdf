@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'D’unes fichièrs an pas pogut èsser aponduts\xa0:\n\n{errors}',
     'Ten plik jest już na liście.': 'Aqueste fichièr es ja dins la lista.',
     'Pominięto plik zabezpieczony hasłem.': 'Un fichièr protegit per senhal es estat ignorat.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Impossible de tractar l’imatge «\xa0{name}\xa0».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impossible de dobrir l’imatge «\xa0{name}\xa0» – lo fichièr es damatjat o son format es pas pres en carga.',
+    'Nie udało się przetworzyć „{name}”.': 'Impossible de tractar «\xa0{name}\xa0».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impossible de dobrir «\xa0{name}\xa0» – lo fichièr es damatjat o son format es pas pres en carga.',
     'Tu pojawią się strony wybranego pliku.': 'Las paginas del fichièr seleccionat s’aficharàn aicí.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Seleccionatz un fichièr dins la lista per ne veire las paginas.',
     '{name} (poprzednia wersja)': '{name} (version precedenta)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imatge HDR – las colors pòdon semblar diferentas.',
     'Pominięto elementy wczytywane z innych plików.': 'Los elements cargats a partir d’autres fichièrs son estats ignorats.',
     'Pominięto część efektów, których program nie obsługuje.': 'Una partida dels efièches que lo programa pren pas en carga es estada ignorada.',
+    'Część czcionek zastąpiono podobnymi.': 'Qualques poliças son estadas remplaçadas per de similaras.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Lo fichièr es estat enregistrat sens l’apercebut dels calques fusionats – la pagina pòt èsser voida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impossible d’afichar aquesta pagina',

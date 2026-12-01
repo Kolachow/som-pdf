@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Noen av filene kunne ikke legges til:\n\n{errors}',
     'Ten plik jest już na liście.': 'Filen er allerede i listen.',
     'Pominięto plik zabezpieczony hasłem.': 'En passordbeskyttet fil ble hoppet over.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Kan ikke behandle bildet «{name}».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Kan ikke åpne bildet «{name}» – filen er skadet eller har et format som ikke støttes.',
+    'Nie udało się przetworzyć „{name}”.': 'Kan ikke behandle «{name}».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Kan ikke åpne «{name}» – filen er skadet eller har et format som ikke støttes.',
     'Tu pojawią się strony wybranego pliku.': 'Sidene i den valgte filen vises her.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Velg en fil i listen for å se sidene.',
     '{name} (poprzednia wersja)': '{name} (tidligere versjon)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-bilde – fargene kan se annerledes ut.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementer som lastes inn fra andre filer, ble hoppet over.',
     'Pominięto część efektów, których program nie obsługuje.': 'Noen effekter som programmet ikke støtter, ble hoppet over.',
+    'Część czcionek zastąpiono podobnymi.': 'Noen skrifter ble erstattet med lignende.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Filen er lagret uten forhåndsvisning av de sammenslåtte lagene – siden kan være tom.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Kan ikke vise siden',

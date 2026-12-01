@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Intginas datotecas n’han betg pudì vegnir agiuntadas:\n\n{errors}',
     'Ten plik jest już na liście.': 'Questa datoteca è gia en la glista.',
     'Pominięto plik zabezpieczony hasłem.': 'Ina datoteca protegida cun pled-clav è vegnida sursiglida.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Impussibel dad elavurar il maletg «{name}».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibel dad avrir il maletg «{name}» – la datoteca è donnegiada u ha in format betg sustegnì.',
+    'Nie udało się przetworzyć „{name}”.': 'Impussibel dad elavurar «{name}».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibel dad avrir «{name}» – la datoteca è donnegiada u ha in format betg sustegnì.',
     'Tu pojawią się strony wybranego pliku.': 'Qua cumparan las paginas da la datoteca tschernida.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Tscherner ina datoteca en la glista per vesair sias paginas.',
     '{name} (poprzednia wersja)': '{name} (versiun precedenta)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Maletg HDR – las colurs pon parair differentas.',
     'Pominięto elementy wczytywane z innych plików.': 'Ils elements chargiads dad autras datotecas èn vegnids sursiglids.',
     'Pominięto część efektów, których program nie obsługuje.': 'Ina part dals effects ch’il program na sustegna betg è vegnida sursiglida.',
+    'Część czcionek zastąpiono podobnymi.': 'Intginas scrittiras èn vegnidas remplazzadas cun sumegliantas.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'La datoteca è vegnida memorisada senza la prevista dals nivels unids – la pagina po esser vida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibel da mussar questa pagina',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Някои файлове не можаха да бъдат добавени:\n\n{errors}',
     'Ten plik jest już na liście.': 'Този файл вече е в списъка.',
     'Pominięto plik zabezpieczony hasłem.': 'Пропуснат е файл, защитен с парола.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Изображението „{name}“ не можа да бъде обработено.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Изображението „{name}“ не можа да бъде отворено – файлът е повреден или е в неподдържан формат.',
+    'Nie udało się przetworzyć „{name}”.': '„{name}“ не можа да бъде обработен.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '„{name}“ не можа да бъде отворен – файлът е повреден или е в неподдържан формат.',
     'Tu pojawią się strony wybranego pliku.': 'Тук ще се покажат страниците на избрания файл.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Изберете файл от списъка, за да видите страниците му.',
     '{name} (poprzednia wersja)': '{name} (предишна версия)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR изображение – цветовете може да изглеждат различно.',
     'Pominięto elementy wczytywane z innych plików.': 'Пропуснати са елементи, които се зареждат от други файлове.',
     'Pominięto część efektów, których program nie obsługuje.': 'Пропуснати са някои ефекти, които програмата не поддържа.',
+    'Część czcionek zastąpiono podobnymi.': 'Някои шрифтове са заменени с подобни.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файлът е записан без обединен преглед на слоевете – страницата може да е празна.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Тази страница не можа да бъде показана',

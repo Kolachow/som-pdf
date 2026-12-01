@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Unele fișiere nu au putut fi adăugate:\n\n{errors}',
     'Ten plik jest już na liście.': 'Acest fișier este deja în listă.',
     'Pominięto plik zabezpieczony hasłem.': 'A fost omis un fișier protejat prin parolă.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Imaginea „{name}” nu a putut fi procesată.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Imaginea „{name}” nu a putut fi deschisă – fișierul este deteriorat sau are un format neacceptat.',
+    'Nie udało się przetworzyć „{name}”.': '„{name}” nu a putut fi procesat.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '„{name}” nu a putut fi deschis – fișierul este deteriorat sau are un format neacceptat.',
     'Tu pojawią się strony wybranego pliku.': 'Aici vor apărea paginile fișierului selectat.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Selectați un fișier din listă pentru a-i vedea paginile.',
     '{name} (poprzednia wersja)': '{name} (versiunea anterioară)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagine HDR – culorile pot arăta diferit.',
     'Pominięto elementy wczytywane z innych plików.': 'Au fost omise elementele încărcate din alte fișiere.',
     'Pominięto część efektów, których program nie obsługuje.': 'Au fost omise unele efecte pe care programul nu le acceptă.',
+    'Część czcionek zastąpiono podobnymi.': 'Unele fonturi au fost înlocuite cu altele similare.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fișierul a fost salvat fără previzualizarea straturilor combinate – pagina poate fi goală.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Această pagină nu a putut fi afișată',

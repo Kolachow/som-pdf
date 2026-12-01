@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Verschidde Fichiere konnten net derbäigesat ginn:\n\n{errors}',
     'Ten plik jest już na liście.': 'Dëse Fichier ass schonn an der Lëscht.',
     'Pominięto plik zabezpieczony hasłem.': 'E Fichier mat Passwuert gouf iwwersprongen.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'D’Bild „{name}“ konnt net verschafft ginn.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'D’Bild „{name}“ konnt net opgemaach ginn – de Fichier ass beschiedegt oder säi Format gëtt net ënnerstëtzt.',
+    'Nie udało się przetworzyć „{name}”.': '„{name}“ konnt net verschafft ginn.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '„{name}“ konnt net opgemaach ginn – de Fichier ass beschiedegt oder säi Format gëtt net ënnerstëtzt.',
     'Tu pojawią się strony wybranego pliku.': 'Hei erschéngen d’Säite vum ausgewielte Fichier.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Wielt e Fichier aus der Lëscht, fir seng Säiten ze gesinn.',
     '{name} (poprzednia wersja)': '{name} (fréier Versioun)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – d’Faarwe kënnen anescht ausgesinn.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementer, déi aus anere Fichiere geluede ginn, goufen iwwersprongen.',
     'Pominięto część efektów, których program nie obsługuje.': 'E puer Effekter, déi de Programm net ënnerstëtzt, goufen iwwersprongen.',
+    'Część czcionek zastąpiono podobnymi.': 'E puer Schrëfte goufen duerch änlech ersat.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'De Fichier gouf ouni Virschau vun de kombinéierten Ebene gespäichert – d’Säit ass eventuell eidel.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dës Säit konnt net gewise ginn',

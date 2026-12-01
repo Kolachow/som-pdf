@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Cha dod paart dy choadanyn goll er cur rish:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ta’n coadan shoh er y rolley hannah.',
     'Pominięto plik zabezpieczony hasłem.': 'Va coadan lesh fockle arrey faagit magh.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Cha dod yn jalloo “{name}” goll er obbraghey.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Cha dod yn jalloo “{name}” goll er foshley – ta’n coadan brisht ny ayns cummey nagh vel enney er.',
+    'Nie udało się przetworzyć „{name}”.': 'Cha dod “{name}” goll er obbraghey.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Cha dod “{name}” goll er foshley – ta’n coadan brisht ny ayns cummey nagh vel enney er.',
     'Tu pojawią się strony wybranego pliku.': 'Hig duillagyn y choadan reiht rish ayns shoh.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Reih coadan ’sy rolley dy akin ny duillagyn echey.',
     '{name} (poprzednia wersja)': '{name} (lhieggan roish shen)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Jalloo HDR – foddee dy bee jeeaghyn elley er ny daaghyn.',
     'Pominięto elementy wczytywane z innych plików.': 'Va meeryn laadit veih coadanyn elley faagit magh.',
     'Pominięto część efektów, których program nie obsługuje.': 'Va paart dy eiyrtyssyn nagh vel enney ec y claare orroo faagit magh.',
+    'Część czcionek zastąpiono podobnymi.': 'Va paart dy chlouyn er nyn gaghlaa son clouyn casley.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Va’n coadan sauit gyn roie-haishbynys jeh ny fillaghyn ry-cheilley – foddee dy bee yn duillag follym.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Cha dod y duillag shoh goll er taishbyney',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Xi fajls ma setgħux jiżdiedu:\n\n{errors}',
     'Ten plik jest już na liście.': 'Dan il-fajl diġà qiegħed fil-lista.',
     'Pominięto plik zabezpieczony hasłem.': 'Inqabeż fajl protett b’password.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'L-istampa “{name}” ma setgħetx tiġi pproċessata.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'L-istampa “{name}” ma setgħetx tinfetaħ – il-fajl huwa bil-ħsara jew f’format mhux appoġġjat.',
+    'Nie udało się przetworzyć „{name}”.': '“{name}” ma setax jiġi pproċessat.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '“{name}” ma setax jinfetaħ – il-fajl huwa bil-ħsara jew f’format mhux appoġġjat.',
     'Tu pojawią się strony wybranego pliku.': 'Il-paġni tal-fajl magħżul jidhru hawn.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Agħżel fajl mil-lista biex tara l-paġni tiegħu.',
     '{name} (poprzednia wersja)': '{name} (verżjoni preċedenti)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Stampa HDR – il-kuluri jistgħu jidhru differenti.',
     'Pominięto elementy wczytywane z innych plików.': 'Inqabżu elementi li jitgħabbew minn fajls oħra.',
     'Pominięto część efektów, których program nie obsługuje.': 'Inqabżu xi effetti li l-programm ma jappoġġjax.',
+    'Część czcionek zastąpiono podobnymi.': 'Xi fonts ġew sostitwiti b’oħrajn simili.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Il-fajl ġie ssejvjat mingħajr id-dehra magħquda tas-saffi – il-paġna tista’ tkun vojta.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Din il-paġna ma setgħetx tintwera',

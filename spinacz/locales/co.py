@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Certi schedarii ùn anu pussutu esse aghjunti\xa0:\n\n{errors}',
     'Ten plik jest już na liście.': 'Stu schedariu hè dighjà in a lista.',
     'Pominięto plik zabezpieczony hasłem.': 'Un schedariu prutettu da parolla d’intesa hè statu ignuratu.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Impussibule di trattà a fiura «\xa0{name}\xa0».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibule d’apre a fiura «\xa0{name}\xa0» – u schedariu hè alteratu o u so furmatu ùn hè micca accettatu.',
+    'Nie udało się przetworzyć „{name}”.': 'Impussibule di trattà «\xa0{name}\xa0».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibule d’apre «\xa0{name}\xa0» – u schedariu hè alteratu o u so furmatu ùn hè micca accettatu.',
     'Tu pojawią się strony wybranego pliku.': 'E pagine di u schedariu selezziunatu s’affisseranu quì.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Selezziunate un schedariu in a lista per vede e so pagine.',
     '{name} (poprzednia wersja)': '{name} (versione precedente)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Fiura HDR – i culori ponu parè sfarenti.',
     'Pominięto elementy wczytywane z innych plików.': 'L’elementi caricati da altri schedarii sò stati ignurati.',
     'Pominięto część efektów, których program nie obsługuje.': 'Una parte di l’effetti chì u prugramma ùn accetta micca hè stata ignurata.',
+    'Część czcionek zastąpiono podobnymi.': 'Certe grafie sò state rimpiazzate da altre simili.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'U schedariu hè statu arregistratu senza l’anteprima di i strati uniti – a pagina pò esse viota.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibule d’affissà sta pagina',

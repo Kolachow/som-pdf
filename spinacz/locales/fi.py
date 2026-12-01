@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Kaikkien tiedostojen lisääminen ei onnistunut:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tämä tiedosto on jo luettelossa.',
     'Pominięto plik zabezpieczony hasłem.': 'Salasanalla suojattu tiedosto ohitettiin.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Kuvan ”{name}” käsittely epäonnistui.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Kuvan ”{name}” avaaminen epäonnistui – tiedosto on vioittunut tai sen muotoa ei tueta.',
+    'Nie udało się przetworzyć „{name}”.': 'Tiedoston ”{name}” käsittely epäonnistui.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Tiedoston ”{name}” avaaminen epäonnistui – se on vioittunut tai sen muotoa ei tueta.',
     'Tu pojawią się strony wybranego pliku.': 'Valitun tiedoston sivut näkyvät tässä.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Valitse tiedosto luettelosta, niin näet sen sivut.',
     '{name} (poprzednia wersja)': '{name} (aiempi versio)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-kuva – värit voivat näyttää erilaisilta.',
     'Pominięto elementy wczytywane z innych plików.': 'Muista tiedostoista ladattavat osat ohitettiin.',
     'Pominięto część efektów, których program nie obsługuje.': 'Osa tehosteista, joita ohjelma ei tue, ohitettiin.',
+    'Część czcionek zastąpiono podobnymi.': 'Osa fonteista korvattiin samankaltaisilla.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Tiedosto on tallennettu ilman yhdistettyjen tasojen esikatselua – sivu voi olla tyhjä.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tämän sivun näyttäminen epäonnistui',

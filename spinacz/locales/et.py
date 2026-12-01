@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Mõnda faili ei õnnestunud lisada:\n\n{errors}',
     'Ten plik jest już na liście.': 'See fail on juba loendis.',
     'Pominięto plik zabezpieczony hasłem.': 'Parooliga kaitstud fail jäeti vahele.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Pilti „{name}“ ei õnnestunud töödelda.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Pilti „{name}“ ei õnnestunud avada – fail on rikutud või selle vormingut ei toetata.',
+    'Nie udało się przetworzyć „{name}”.': 'Faili „{name}“ ei õnnestunud töödelda.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Faili „{name}“ ei õnnestunud avada – see on rikutud või selle vormingut ei toetata.',
     'Tu pojawią się strony wybranego pliku.': 'Siin kuvatakse valitud faili leheküljed.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Lehekülgede vaatamiseks valige loendist fail.',
     '{name} (poprzednia wersja)': '{name} (eelmine versioon)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-pilt – värvid võivad välja näha teistsugused.',
     'Pominięto elementy wczytywane z innych plików.': 'Muudest failidest laaditavad elemendid jäeti vahele.',
     'Pominięto część efektów, których program nie obsługuje.': 'Osa efekte, mida programm ei toeta, jäeti vahele.',
+    'Część czcionek zastąpiono podobnymi.': 'Osa fonte asendati sarnastega.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fail on salvestatud ilma ühendatud kihtide eelvaateta – lehekülg võib olla tühi.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Seda lehekülge ei õnnestunud kuvada',

@@ -186,9 +186,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Il file protetto da password è stato ignorato.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': "Impossibile elaborare l'immagine «{name}».",
+    'Nie udało się przetworzyć „{name}”.': 'Impossibile elaborare «{name}».',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': "Impossibile aprire l'immagine «{name}» – il file è danneggiato o ha un formato non supportato.",
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impossibile aprire «{name}» – il file è danneggiato o ha un formato non supportato.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Qui compariranno le pagine del file selezionato.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -575,6 +575,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Immagine HDR – i colori possono apparire diversi.',
     'Pominięto elementy wczytywane z innych plików.': 'Gli elementi caricati da altri file sono stati ignorati.',
     'Pominięto część efektów, których program nie obsługuje.': 'Alcuni effetti non supportati dal programma sono stati ignorati.',
+    'Część czcionek zastąpiono podobnymi.': 'Alcuni caratteri sono stati sostituiti con altri simili.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': "Il file è stato salvato senza l'anteprima dei livelli uniti – la pagina può essere vuota.",
     'Plik deklaruje zgodność z {formats}.': 'Il file dichiara la conformità a {formats}.',
     'Plik zawiera podpis cyfrowy.': 'Il file contiene una firma digitale.',

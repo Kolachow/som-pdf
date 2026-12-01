@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'No at fatu a agiùnghere unos cantos archìvios:\n\n{errors}',
     'Ten plik jest już na liście.': 'Custu archìviu est giai in sa lista.',
     'Pominięto plik zabezpieczony hasłem.': 'Brincadu un’archìviu amparadu cun una crae.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'No at fatu a protzessare s’imàgine “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No at fatu a abèrrere s’imàgine “{name}” – s’archìviu est guastu o est in unu formadu chi non si podet impreare.',
+    'Nie udało się przetworzyć „{name}”.': 'No at fatu a protzessare “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No at fatu a abèrrere “{name}” – s’archìviu est guastu o est in unu formadu chi non si podet impreare.',
     'Tu pojawią się strony wybranego pliku.': 'Inoghe ant a essire sas pàginas de s’archìviu seletzionadu.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Seletziona un’archìviu in sa lista pro bìdere sas pàginas suas.',
     '{name} (poprzednia wersja)': '{name} (versione pretzedente)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imàgine HDR – sos colores podent pàrrere diferentes.',
     'Pominięto elementy wczytywane z innych plików.': 'Brincados sos elementos carrigados dae àteros archìvios.',
     'Pominięto część efektów, których program nie obsługuje.': 'Brincada una parte de sos efetos chi su programma non podet impreare.',
+    'Część czcionek zastąpiono podobnymi.': 'Unos cantos caràteres sunt istados cambiados cun àteros simbiles.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'S’archìviu est istadu sarvadu chene s’anteprima de sos livellos unidos – sa pàgina podet èssere bòida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'No at fatu a ammustrare custa pàgina',

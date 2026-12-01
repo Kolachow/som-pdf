@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Doedd dim modd ychwanegu rhai ffeiliau:\n\n{errors}',
     'Ten plik jest już na liście.': 'Mae’r ffeil hon ar y rhestr yn barod.',
     'Pominięto plik zabezpieczony hasłem.': 'Hepgorwyd ffeil sydd wedi’i diogelu â chyfrinair.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Doedd dim modd prosesu’r ddelwedd “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Doedd dim modd agor y ddelwedd “{name}” – mae’r ffeil yn llwgr neu mewn fformat nad yw’n cael ei gynnal.',
+    'Nie udało się przetworzyć „{name}”.': 'Doedd dim modd prosesu “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Doedd dim modd agor “{name}” – mae’r ffeil yn llwgr neu mewn fformat nad yw’n cael ei gynnal.',
     'Tu pojawią się strony wybranego pliku.': 'Bydd tudalennau’r ffeil a ddewiswyd yn ymddangos yma.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Dewiswch ffeil o’r rhestr i weld ei thudalennau.',
     '{name} (poprzednia wersja)': '{name} (fersiwn blaenorol)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Delwedd HDR – gall y lliwiau edrych yn wahanol.',
     'Pominięto elementy wczytywane z innych plików.': 'Hepgorwyd elfennau sy’n cael eu llwytho o ffeiliau eraill.',
     'Pominięto część efektów, których program nie obsługuje.': 'Hepgorwyd rhai effeithiau nad yw’r rhaglen yn eu cynnal.',
+    'Część czcionek zastąpiono podobnymi.': 'Cafodd rhai ffontiau eu disodli gan rai tebyg.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Cadwyd y ffeil heb ragolwg o’r haenau cyfun – gall y dudalen fod yn wag.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Doedd dim modd dangos y dudalen hon',

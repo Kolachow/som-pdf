@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Хӑш-пӗр файлсене хушма пулмарӗ:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ку файл списокра пур ӗнтӗ.',
     'Pominięto plik zabezpieczony hasłem.': 'Вӑрттӑн сӑмахпа хӳтӗленӗ файла сиктерсе хӑварнӑ.',
-    'Nie udało się przetworzyć obrazu „{name}”.': '«{name}» ӳкерчӗке ӗҫлесе хатӗрлеме пулмарӗ.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» ӳкерчӗке уҫма пулмарӗ – файл пӑсӑлнӑ е унӑн формачӗ паллӑ мар.',
+    'Nie udało się przetworzyć „{name}”.': '«{name}» файла ӗҫлесе хатӗрлеме пулмарӗ.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» файла уҫма пулмарӗ – вӑл пӑсӑлнӑ е унӑн формачӗ паллӑ мар.',
     'Tu pojawią się strony wybranego pliku.': 'Кунта суйланӑ файлӑн страницисем курӑнӗҫ.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Страницисене курас тесен списокран файл суйлӑр.',
     '{name} (poprzednia wersja)': '{name} (умӗнхи верси)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR ӳкерчӗк – тӗссем урӑхла курӑнма пултараҫҫӗ.',
     'Pominięto elementy wczytywane z innych plików.': 'Урӑх файлсенчен тиенекен элементсене сиктерсе хӑварнӑ.',
     'Pominięto część efektów, których program nie obsługuje.': 'Программа палламан хӑш-пӗр эффектсене сиктерсе хӑварнӑ.',
+    'Część czcionek zastąpiono podobnymi.': 'Хӑш-пӗр шрифтсене ҫавнашкаллисемпе улӑштарнӑ.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файла сийсен пӗрлештернӗ ӳкерчӗкӗсӗр упранӑ – страница пушӑ пулма пултарать.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ку страницӑна кӑтартма пулмарӗ',

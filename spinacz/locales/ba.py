@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Ҡайһы бер файлдарҙы өҫтәп булманы:\n\n{errors}',
     'Ten plik jest już na liście.': 'Был файл исемлектә бар инде.',
     'Pominięto plik zabezpieczony hasłem.': 'Серһүҙле файл төшөрөп ҡалдырылды.',
-    'Nie udało się przetworzyć obrazu „{name}”.': '«{name}» һүрәтен эшкәртеп булманы.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» һүрәтен асып булманы – файл боҙолған йәки уның форматы танылмай.',
+    'Nie udało się przetworzyć „{name}”.': '«{name}» файлын эшкәртеп булманы.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» файлын асып булманы – ул боҙолған йәки уның форматы танылмай.',
     'Tu pojawią się strony wybranego pliku.': 'Бында һайланған файлдың биттәре күренәсәк.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Биттәрен күреү өсөн исемлектән файл һайлағыҙ.',
     '{name} (poprzednia wersja)': '{name} (алдағы версия)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR һүрәт – төҫтәр башҡаса күренеүе мөмкин.',
     'Pominięto elementy wczytywane z innych plików.': 'Башҡа файлдарҙан йөкләнә торған элементтар төшөрөп ҡалдырылды.',
     'Pominięto część efektów, których program nie obsługuje.': 'Программа танымаған ҡайһы бер эффекттар төшөрөп ҡалдырылды.',
+    'Część czcionek zastąpiono podobnymi.': 'Ҡайһы бер шрифттар оҡшаштары менән алмаштырылды.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл ҡатламдарҙың берләштерелгән күренешенән башҡа һаҡланған – бит буш булыуы мөмкин.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Был битте күрһәтеп булманы',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Néhány fájlt nem sikerült hozzáadni:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ez a fájl már szerepel a listán.',
     'Pominięto plik zabezpieczony hasłem.': 'Egy jelszóval védett fájl kimaradt.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Nem sikerült feldolgozni a(z) „{name}” képet.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nem sikerült megnyitni a(z) „{name}” képet – a fájl sérült, vagy nem támogatott formátumú.',
+    'Nie udało się przetworzyć „{name}”.': 'Nem sikerült feldolgozni: „{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nem sikerült megnyitni: „{name}” – a fájl sérült, vagy nem támogatott formátumú.',
     'Tu pojawią się strony wybranego pliku.': 'Itt jelennek meg a kijelölt fájl oldalai.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Az oldalak megtekintéséhez válasszon egy fájlt a listáról.',
     '{name} (poprzednia wersja)': '{name} (korábbi verzió)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-kép – a színek eltérően jelenhetnek meg.',
     'Pominięto elementy wczytywane z innych plików.': 'A más fájlokból betöltött elemek kimaradtak.',
     'Pominięto część efektów, których program nie obsługuje.': 'Néhány, a program által nem támogatott effektus kimaradt.',
+    'Część czcionek zastąpiono podobnymi.': 'Egyes betűtípusokat hasonlóak helyettesítenek.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'A fájlt az egyesített rétegek előnézete nélkül mentették – az oldal üres lehet.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nem sikerült megjeleníteni ezt az oldalt',

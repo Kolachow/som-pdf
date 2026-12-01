@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Wecke Datein leten sik nich tofögen:\n\n{errors}',
     'Ten plik jest już na liście.': 'Düsse Datei steiht al in de List.',
     'Pominięto plik zabezpieczony hasłem.': 'En Datei mit Passwoort is utlaten worrn.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Dat Bild „{name}“ leet sik nich verarbeiden.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Dat Bild „{name}“ leet sik nich opmaken – de Datei is twei oder hett en Format, dat nich geiht.',
+    'Nie udało się przetworzyć „{name}”.': '„{name}“ leet sik nich verarbeiden.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '„{name}“ leet sik nich opmaken – de Datei is twei oder hett en Format, dat nich geiht.',
     'Tu pojawią się strony wybranego pliku.': 'Hier staht denn de Sieden vun de utwählte Datei.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Wähl en Datei ut de List ut, denn sühst du ehr Sieden.',
     '{name} (poprzednia wersja)': '{name} (vörige Verschoon)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – de Farven künnt anners utsehn.',
     'Pominięto elementy wczytywane z innych plików.': 'Delen, de ut annere Datein laadt warrt, sünd utlaten worrn.',
     'Pominięto część efektów, których program nie obsługuje.': 'Wölk Effekten, de dat Programm nich kann, sünd utlaten worrn.',
+    'Część czcionek zastąpiono podobnymi.': 'Wölk Schriften sünd dör ähnliche ersett worrn.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'De Datei is ahn Vöransicht vun de tosamenföögten Lagen sekert worrn – de Siet kann leddig wesen.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Düsse Siet leet sik nich wiesen',

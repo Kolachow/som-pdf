@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Tað bar ikki til at leggja allar fílurnar afturat:\n\n{errors}',
     'Ten plik jest już na liście.': 'Henda fílan er longu á listanum.',
     'Pominięto plik zabezpieczony hasłem.': 'Ein fíla, sum er vard við loyniorði, varð lopin um.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Tað bar ikki til at viðgera myndina “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Tað bar ikki til at lata myndina “{name}” upp – fílan er oyðiløgd ella í einum sniði, sum ikki verður stuðlað.',
+    'Nie udało się przetworzyć „{name}”.': 'Tað bar ikki til at viðgera “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Tað bar ikki til at lata “{name}” upp – fílan er oyðiløgd ella í einum sniði, sum ikki verður stuðlað.',
     'Tu pojawią się strony wybranego pliku.': 'Her síggjast síðurnar í valdu fíluni.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Vel eina fílu á listanum fyri at síggja síðurnar.',
     '{name} (poprzednia wersja)': '{name} (fyrri útgáva)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-mynd – litirnir kunnu síggja øðrvísi út.',
     'Pominięto elementy wczytywane z innych plików.': 'Lutir, sum verða lisnir úr øðrum fílum, vórðu lopnir um.',
     'Pominięto część efektów, których program nie obsługuje.': 'Nakrir effektir, sum forritið ikki stuðlar, vórðu lopnir um.',
+    'Część czcionek zastąpiono podobnymi.': 'Nøkur stavasløg vórðu skift út við líknandi.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fílan er goymd uttan forskoðan av samanløgdu løgunum – síðan kann vera tóm.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tað bar ikki til at vísa hesa síðuna',

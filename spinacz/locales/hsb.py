@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Někotre dataje njedadźa so přidać:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tuta dataja je hižo w lisćinje.',
     'Pominięto plik zabezpieczony hasłem.': 'Z hesłom škitana dataja je so přeskočiła.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Wobraz „{name}“ njeda so předźěłać.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Wobraz „{name}“ njeda so wočinić – dataja je wobškodźena abo ma njepodpěrany format.',
+    'Nie udało się przetworzyć „{name}”.': 'Dataja „{name}“ njeda so předźěłać.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Dataja „{name}“ njeda so wočinić – je wobškodźena abo ma njepodpěrany format.',
     'Tu pojawią się strony wybranego pliku.': 'Tu so strony wubraneje dataje zjewja.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Wubjerće dataju z lisćiny, zo byšće jeje strony widźał.',
     '{name} (poprzednia wersja)': '{name} (předchadna wersija)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-wobraz – barby móža hinak wupadać.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementy, kotrež so z druhich datajow začitaja, su so přeskočili.',
     'Pominięto część efektów, których program nie obsługuje.': 'Někotre efekty, kotrež program njepodpěruje, su so přeskočili.',
+    'Część czcionek zastąpiono podobnymi.': 'Někotre pisma su so přez podobne narunali.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Dataja je so bjez přehlada zestajanych worštow składowała – strona móže prózdna być.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Tuta strona njeda so pokazać',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Nogle af filerne kunne ikke tilføjes:\n\n{errors}',
     'Ten plik jest już na liście.': 'Filen er allerede på listen.',
     'Pominięto plik zabezpieczony hasłem.': 'En fil, der er beskyttet med adgangskode, blev sprunget over.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Billedet ”{name}” kunne ikke behandles.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Billedet ”{name}” kunne ikke åbnes – filen er beskadiget eller har et format, der ikke understøttes.',
+    'Nie udało się przetworzyć „{name}”.': '”{name}” kunne ikke behandles.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '”{name}” kunne ikke åbnes – filen er beskadiget eller har et format, der ikke understøttes.',
     'Tu pojawią się strony wybranego pliku.': 'Her vises siderne i den valgte fil.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Vælg en fil på listen for at se dens sider.',
     '{name} (poprzednia wersja)': '{name} (tidligere version)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-billede – farverne kan se anderledes ud.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementer, der indlæses fra andre filer, blev sprunget over.',
     'Pominięto część efektów, których program nie obsługuje.': 'Nogle effekter, som programmet ikke understøtter, blev sprunget over.',
+    'Część czcionek zastąpiono podobnymi.': 'Nogle skrifttyper blev erstattet af lignende.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Filen er gemt uden forhåndsvisning af de sammenlagte lag – siden kan være tom.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Siden kunne ikke vises',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Impussibil zontâ cualchi file:\n\n{errors}',
     'Ten plik jest już na liście.': 'Chest file al è za te liste.',
     'Pominięto plik zabezpieczony hasłem.': 'Al è stât saltât un file protet di password.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Impussibil elaborâ la imagjin “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibil vierzi la imagjin “{name}” – il file al è ruvinât o intun formât no supuartât.',
+    'Nie udało się przetworzyć „{name}”.': 'Impussibil elaborâ “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impussibil vierzi “{name}” – il file al è ruvinât o intun formât no supuartât.',
     'Tu pojawią się strony wybranego pliku.': 'Achì a vignaran fûr lis pagjinis dal file selezionât.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Selezione un file te liste par viodi lis sôs pagjinis.',
     '{name} (poprzednia wersja)': '{name} (version precedente)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagjin HDR – i colôrs a puedin someâ diviers.',
     'Pominięto elementy wczytywane z innych plików.': 'A son stâts saltâts i elements cjariâts di altris file.',
     'Pominięto część efektów, których program nie obsługuje.': 'E je stade saltade une part dai efiets che il program nol supuarte.',
+    'Część czcionek zastąpiono podobnymi.': 'Cualchi caratar al è stât sostituît cun caratars simii.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Il file al è stât salvât cence la anteprime dai nivei unîts – la pagjine e pues jessi vueide.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impussibil mostrâ cheste pagjine',

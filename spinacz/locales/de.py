@@ -193,9 +193,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Kennwortgeschützte Datei wurde übersprungen.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Das Bild „{name}“ konnte nicht verarbeitet werden.',
+    'Nie udało się przetworzyć „{name}”.': '„{name}“ konnte nicht verarbeitet werden.',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Das Bild „{name}“ konnte nicht geöffnet werden – die Datei ist beschädigt oder hat ein nicht unterstütztes Format.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '„{name}“ konnte nicht geöffnet werden – die Datei ist beschädigt oder hat ein nicht unterstütztes Format.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Hier erscheinen die Seiten der ausgewählten Datei.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -582,6 +582,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-Bild – die Farben können anders aussehen.',
     'Pominięto elementy wczytywane z innych plików.': 'Aus anderen Dateien geladene Elemente wurden übersprungen.',
     'Pominięto część efektów, których program nie obsługuje.': 'Einige Effekte, die das Programm nicht unterstützt, wurden übersprungen.',
+    'Część czcionek zastąpiono podobnymi.': 'Einige Schriftarten wurden durch ähnliche ersetzt.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Die Datei wurde ohne Vorschau der zusammengefügten Ebenen gespeichert – die Seite kann leer sein.',
     'Plik deklaruje zgodność z {formats}.': 'Die Datei deklariert Konformität mit {formats}.',
     'Plik zawiera podpis cyfrowy.': 'Die Datei enthält eine digitale Signatur.',

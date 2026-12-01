@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Δεν ήταν δυνατή η προσθήκη ορισμένων αρχείων:\n\n{errors}',
     'Ten plik jest już na liście.': 'Αυτό το αρχείο υπάρχει ήδη στη λίστα.',
     'Pominięto plik zabezpieczony hasłem.': 'Παραλείφθηκε αρχείο που προστατεύεται με κωδικό πρόσβασης.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Δεν ήταν δυνατή η επεξεργασία της εικόνας «{name}».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Δεν ήταν δυνατό το άνοιγμα της εικόνας «{name}» – το αρχείο είναι κατεστραμμένο ή έχει μη υποστηριζόμενη μορφή.',
+    'Nie udało się przetworzyć „{name}”.': 'Δεν ήταν δυνατή η επεξεργασία του «{name}».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Δεν ήταν δυνατό το άνοιγμα του «{name}» – το αρχείο είναι κατεστραμμένο ή έχει μη υποστηριζόμενη μορφή.',
     'Tu pojawią się strony wybranego pliku.': 'Εδώ θα εμφανιστούν οι σελίδες του επιλεγμένου αρχείου.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Επιλέξτε ένα αρχείο από τη λίστα για να δείτε τις σελίδες του.',
     '{name} (poprzednia wersja)': '{name} (προηγούμενη έκδοση)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Εικόνα HDR – τα χρώματα μπορεί να φαίνονται διαφορετικά.',
     'Pominięto elementy wczytywane z innych plików.': 'Παραλείφθηκαν στοιχεία που φορτώνονται από άλλα αρχεία.',
     'Pominięto część efektów, których program nie obsługuje.': 'Παραλείφθηκαν ορισμένα εφέ που δεν υποστηρίζει το πρόγραμμα.',
+    'Część czcionek zastąpiono podobnymi.': 'Ορισμένες γραμματοσειρές αντικαταστάθηκαν με παρόμοιες.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Το αρχείο αποθηκεύτηκε χωρίς προεπισκόπηση των συγχωνευμένων επιπέδων – η σελίδα μπορεί να είναι κενή.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Δεν ήταν δυνατή η εμφάνιση αυτής της σελίδας',

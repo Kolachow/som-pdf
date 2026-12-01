@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Ny veu possybl keworra nebes restrennow:\n\n{errors}',
     'Ten plik jest już na liście.': 'Yma an restren ma war an rol seulabrys.',
     'Pominięto plik zabezpieczony hasłem.': 'Ny veu keworrys restren difresys gans ger-tremena.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Ny veu possybl argerdhes an skeusen “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ny veu possybl igeri an skeusen “{name}” – shyndys yw an restren po yma hi yn furvas nag yw skoodhys.',
+    'Nie udało się przetworzyć „{name}”.': 'Ny veu possybl argerdhes “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ny veu possybl igeri “{name}” – shyndys yw an restren po yma hi yn furvas nag yw skoodhys.',
     'Tu pojawią się strony wybranego pliku.': 'Folennow an restren dewisys a omdhiskwedh omma.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Dewisewgh restren war an rol rag gweles hy folennow.',
     '{name} (poprzednia wersja)': '{name} (versyon kyns)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Skeusen HDR – y hyll an liwyow bos dihaval.',
     'Pominięto elementy wczytywane z innych plików.': 'Ny veu keworrys elvennow kargys a restrennow erel.',
     'Pominięto część efektów, których program nie obsługuje.': 'Ny veu keworrys nebes effeythyow nag yw skoodhys gans an dowlen.',
+    'Część czcionek zastąpiono podobnymi.': 'Fontys haval re beu gorrys yn le nebes fontys.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'An restren a veu gwithys heb ragwel a’n gwiskasow kesunys – an folen a yll bos gwag.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ny veu possybl diskwedhes an folen ma',

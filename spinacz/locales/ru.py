@@ -186,9 +186,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Файл, защищенный паролем, пропущен.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Не удалось обработать изображение «{name}».',
+    'Nie udało się przetworzyć „{name}”.': 'Не удалось обработать «{name}».',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Не удалось открыть изображение «{name}» – файл поврежден или имеет неподдерживаемый формат.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Не удалось открыть «{name}» – файл поврежден или имеет неподдерживаемый формат.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Здесь появятся страницы выбранного файла.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -575,6 +575,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Изображение HDR – цвета могут выглядеть иначе.',
     'Pominięto elementy wczytywane z innych plików.': 'Элементы, загружаемые из других файлов, пропущены.',
     'Pominięto część efektów, których program nie obsługuje.': 'Часть эффектов, которые программа не поддерживает, пропущена.',
+    'Część czcionek zastąpiono podobnymi.': 'Часть шрифтов заменена похожими.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл сохранен без сведенного изображения слоев – страница может оказаться пустой.',
     'Plik deklaruje zgodność z {formats}.': 'Файл заявляет о соответствии {formats}.',
     'Plik zawiera podpis cyfrowy.': 'Файл содержит цифровую подпись.',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Bazı dosyalar eklenemedi:\n\n{errors}',
     'Ten plik jest już na liście.': 'Bu dosya zaten listede.',
     'Pominięto plik zabezpieczony hasłem.': 'Parola korumalı bir dosya atlandı.',
-    'Nie udało się przetworzyć obrazu „{name}”.': '“{name}” resmi işlenemedi.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '“{name}” resmi açılamadı – dosya bozuk veya biçimi desteklenmiyor.',
+    'Nie udało się przetworzyć „{name}”.': '“{name}” işlenemedi.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '“{name}” açılamadı – dosya bozuk veya biçimi desteklenmiyor.',
     'Tu pojawią się strony wybranego pliku.': 'Seçilen dosyanın sayfaları burada görünür.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Sayfalarını görmek için listeden bir dosya seçin.',
     '{name} (poprzednia wersja)': '{name} (önceki sürüm)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR resim – renkler farklı görünebilir.',
     'Pominięto elementy wczytywane z innych plików.': 'Başka dosyalardan yüklenen öğeler atlandı.',
     'Pominięto część efektów, których program nie obsługuje.': 'Programın desteklemediği bazı efektler atlandı.',
+    'Część czcionek zastąpiono podobnymi.': 'Bazı yazı tipleri benzerleriyle değiştirildi.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Dosya, birleştirilmiş katman önizlemesi olmadan kaydedilmiş – sayfa boş olabilir.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Bu sayfa görüntülenemedi',

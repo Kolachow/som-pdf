@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Niektoré súbory sa nepodarilo pridať:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tento súbor už v zozname je.',
     'Pominięto plik zabezpieczony hasłem.': 'Súbor chránený heslom bol preskočený.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Obrázok „{name}“ sa nepodarilo spracovať.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Obrázok „{name}“ sa nepodarilo otvoriť – súbor je poškodený alebo má nepodporovaný formát.',
+    'Nie udało się przetworzyć „{name}”.': 'Súbor „{name}“ sa nepodarilo spracovať.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Súbor „{name}“ sa nepodarilo otvoriť – je poškodený alebo má nepodporovaný formát.',
     'Tu pojawią się strony wybranego pliku.': 'Tu sa zobrazia strany vybratého súboru.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Vyberte súbor zo zoznamu a zobrazia sa jeho strany.',
     '{name} (poprzednia wersja)': '{name} (predchádzajúca verzia)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Obrázok HDR – farby môžu vyzerať inak.',
     'Pominięto elementy wczytywane z innych plików.': 'Prvky načítavané z iných súborov boli preskočené.',
     'Pominięto część efektów, których program nie obsługuje.': 'Niektoré efekty, ktoré program nepodporuje, boli preskočené.',
+    'Część czcionek zastąpiono podobnymi.': 'Niektoré písma boli nahradené podobnými.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Súbor bol uložený bez ukážky zložených vrstiev – strana môže byť prázdna.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Túto stranu sa nepodarilo zobraziť',

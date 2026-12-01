@@ -191,9 +191,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Skipped a password-protected file.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Couldn’t process the image “{name}”.',
+    'Nie udało się przetworzyć „{name}”.': 'Couldn’t process “{name}”.',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Couldn’t open the image “{name}” – the file is corrupted or in an unsupported format.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Couldn’t open “{name}” – the file is corrupted or in an unsupported format.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Pages of the selected file appear here.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -580,6 +580,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR image – colors may look different.',
     'Pominięto elementy wczytywane z innych plików.': 'Elements loaded from other files were skipped.',
     'Pominięto część efektów, których program nie obsługuje.': 'Some effects the program doesn’t support were skipped.',
+    'Część czcionek zastąpiono podobnymi.': 'Some fonts were replaced with similar ones.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'The file was saved without a preview of the merged layers – the page may be blank.',
     'Plik deklaruje zgodność z {formats}.': 'The file claims conformance with {formats}.',
     'Plik zawiera podpis cyfrowy.': 'The file contains a digital signature.',

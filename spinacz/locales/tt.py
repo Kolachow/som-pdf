@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Кайбер файлларны өстәп булмады:\n\n{errors}',
     'Ten plik jest już na liście.': 'Бу файл исемлектә бар инде.',
     'Pominięto plik zabezpieczony hasłem.': 'Серсүзле файл калдырып кителде.',
-    'Nie udało się przetworzyć obrazu „{name}”.': '«{name}» рәсемен эшкәртеп булмады.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» рәсемен ачып булмады – файл бозылган яки аның форматы танылмый.',
+    'Nie udało się przetworzyć „{name}”.': '«{name}» файлын эшкәртеп булмады.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '«{name}» файлын ачып булмады – ул бозылган яки аның форматы танылмый.',
     'Tu pojawią się strony wybranego pliku.': 'Биредә сайланган файлның битләре күренәчәк.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Битләрен күрү өчен исемлектән файл сайлагыз.',
     '{name} (poprzednia wersja)': '{name} (алдагы версия)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR рәсем – төсләр башкача күренергә мөмкин.',
     'Pominięto elementy wczytywane z innych plików.': 'Башка файллардан йөкләнә торган элементлар калдырып кителде.',
     'Pominięto część efektów, których program nie obsługuje.': 'Программа танымаган кайбер эффектлар калдырып кителде.',
+    'Część czcionek zastąpiono podobnymi.': 'Кайбер шрифтлар охшашлары белән алыштырылды.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл катламнарның берләштерелгән күренешеннән башка сакланган – бит буш булырга мөмкин.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Бу битне күрсәтеп булмады',

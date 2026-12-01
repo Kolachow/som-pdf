@@ -199,9 +199,9 @@ MESSAGES: dict = {
     # main_window.py:1130  |  self.toast.show_message(self.theme, tr("Pominięto plik zabezpieczony hasłem."), "info")
     'Pominięto plik zabezpieczony hasłem.': 'Пропущено файл, захищений паролем.',
     # main_window.py:1167  |  raise PdfError(tr("Nie udało się przetworzyć obrazu „{name}”.", name=name))
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Не вдалося обробити зображення «{name}».',
+    'Nie udało się przetworzyć „{name}”.': 'Не вдалося обробити «{name}».',
     # main_window.py:1169, pdfcore.py:296  |  raise PdfError(tr("Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony "
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Не вдалося відкрити зображення «{name}» – файл пошкоджено або його формат не підтримується.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Не вдалося відкрити «{name}» – файл пошкоджено або його формат не підтримується.',
     # main_window.py:1224  |  self.src_hint.setText(tr("Tu pojawią się strony wybranego pliku.") if n == 0
     'Tu pojawią się strony wybranego pliku.': 'Тут з’являться сторінки вибраного файлу.',
     # main_window.py:1225  |  else tr("Wybierz plik z listy, aby zobaczyć jego strony."))
@@ -588,6 +588,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Зображення HDR – кольори можуть виглядати інакше.',
     'Pominięto elementy wczytywane z innych plików.': 'Пропущено елементи, що завантажуються з інших файлів.',
     'Pominięto część efektów, których program nie obsługuje.': 'Пропущено частину ефектів, які програма не підтримує.',
+    'Część czcionek zastąpiono podobnymi.': 'Частину шрифтів замінено подібними.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Файл збережено без зведеного зображення шарів – сторінка може бути порожньою.',
     'Plik deklaruje zgodność z {formats}.': 'Файл заявляє про відповідність {formats}.',
     'Plik zawiera podpis cyfrowy.': 'Файл містить цифровий підпис.',

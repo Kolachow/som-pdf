@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'No s’han pogut afegir alguns fitxers:\n\n{errors}',
     'Ten plik jest już na liście.': 'Aquest fitxer ja és a la llista.',
     'Pominięto plik zabezpieczony hasłem.': 'S’ha omès un fitxer protegit amb contrasenya.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'No s’ha pogut processar la imatge «{name}».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No s’ha pogut obrir la imatge «{name}»: el fitxer està malmès o té un format no admès.',
+    'Nie udało się przetworzyć „{name}”.': 'No s’ha pogut processar «{name}».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'No s’ha pogut obrir «{name}»: el fitxer està malmès o té un format no admès.',
     'Tu pojawią się strony wybranego pliku.': 'Aquí apareixeran les pàgines del fitxer seleccionat.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Seleccioneu un fitxer de la llista per veure’n les pàgines.',
     '{name} (poprzednia wersja)': '{name} (versió anterior)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imatge HDR: els colors poden semblar diferents.',
     'Pominięto elementy wczytywane z innych plików.': 'S’han omès els elements carregats des d’altres fitxers.',
     'Pominięto część efektów, których program nie obsługuje.': 'S’han omès alguns efectes que el programa no admet.',
+    'Część czcionek zastąpiono podobnymi.': 'Alguns tipus de lletra s’han substituït per altres de semblants.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'El fitxer es va desar sense la previsualització de les capes combinades: la pàgina pot ser buida.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'No s’ha pogut mostrar aquesta pàgina',

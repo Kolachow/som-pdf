@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Sommige bestanden konden niet worden toegevoegd:\n\n{errors}',
     'Ten plik jest już na liście.': 'Dit bestand staat al in de lijst.',
     'Pominięto plik zabezpieczony hasłem.': 'Een met een wachtwoord beveiligd bestand is overgeslagen.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Kan de afbeelding “{name}” niet verwerken.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Kan de afbeelding “{name}” niet openen – het bestand is beschadigd of heeft een niet-ondersteunde indeling.',
+    'Nie udało się przetworzyć „{name}”.': 'Kan “{name}” niet verwerken.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Kan “{name}” niet openen – het bestand is beschadigd of heeft een niet-ondersteunde indeling.',
     'Tu pojawią się strony wybranego pliku.': 'Hier verschijnen de pagina’s van het gekozen bestand.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Kies een bestand in de lijst om de pagina’s ervan te zien.',
     '{name} (poprzednia wersja)': '{name} (vorige versie)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-afbeelding – kleuren kunnen er anders uitzien.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementen die uit andere bestanden worden geladen, zijn overgeslagen.',
     'Pominięto część efektów, których program nie obsługuje.': 'Sommige effecten die het programma niet ondersteunt, zijn overgeslagen.',
+    'Część czcionek zastąpiono podobnymi.': 'Sommige lettertypen zijn vervangen door vergelijkbare.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Het bestand is opgeslagen zonder voorbeeld van de samengevoegde lagen – de pagina kan leeg zijn.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Kan deze pagina niet weergeven',

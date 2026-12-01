@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Níorbh fhéidir roinnt comhad a chur leis:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tá an comhad seo ar an liosta cheana.',
     'Pominięto plik zabezpieczony hasłem.': 'Fágadh comhad cosanta le pasfhocal ar lár.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Níorbh fhéidir an íomhá “{name}” a phróiseáil.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Níorbh fhéidir an íomhá “{name}” a oscailt – tá an comhad truaillithe nó i bhformáid nach dtacaítear léi.',
+    'Nie udało się przetworzyć „{name}”.': 'Níorbh fhéidir “{name}” a phróiseáil.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Níorbh fhéidir “{name}” a oscailt – tá an comhad truaillithe nó i bhformáid nach dtacaítear léi.',
     'Tu pojawią się strony wybranego pliku.': 'Taispeánfar leathanaigh an chomhaid roghnaithe anseo.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Roghnaigh comhad ar an liosta chun a leathanaigh a fheiceáil.',
     '{name} (poprzednia wersja)': '{name} (leagan roimhe seo)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Íomhá HDR – d’fhéadfadh cuma dhifriúil a bheith ar na dathanna.',
     'Pominięto elementy wczytywane z innych plików.': 'Fágadh eilimintí a lódáiltear ó chomhaid eile ar lár.',
     'Pominięto część efektów, których program nie obsługuje.': 'Fágadh roinnt éifeachtaí nach dtacaíonn an clár leo ar lár.',
+    'Część czcionek zastąpiono podobnymi.': 'Cuireadh clónna cosúla in ionad roinnt clónna.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Sábháladh an comhad gan réamhamharc ar na sraitheanna cumaiscthe – d’fhéadfadh an leathanach a bheith folamh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Níorbh fhéidir an leathanach seo a thaispeáint',

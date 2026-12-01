@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Guon bestannen koene net tafoege wurde:\n\n{errors}',
     'Ten plik jest już na liście.': 'Dit bestân stiet al yn de list.',
     'Pominięto plik zabezpieczony hasłem.': 'In mei in wachtwurd befeilige bestân is oerslein.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'De ôfbylding ‘{name}’ koe net ferwurke wurde.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'De ôfbylding ‘{name}’ koe net iepene wurde – it bestân is skansearre of hat in formaat dat net stipe wurdt.',
+    'Nie udało się przetworzyć „{name}”.': '‘{name}’ koe net ferwurke wurde.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '‘{name}’ koe net iepene wurde – it bestân is skansearre of hat in formaat dat net stipe wurdt.',
     'Tu pojawią się strony wybranego pliku.': 'Hjir ferskine de siden fan it keazen bestân.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Kies in bestân yn de list om de siden dêrfan te sjen.',
     '{name} (poprzednia wersja)': '{name} (foarige ferzje)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-ôfbylding – kleuren kinne der oars útsjen.',
     'Pominięto elementy wczytywane z innych plików.': 'Eleminten dy’t út oare bestannen laden wurde, binne oerslein.',
     'Pominięto część efektów, których program nie obsługuje.': 'Guon effekten dy’t it programma net stipet, binne oerslein.',
+    'Część czcionek zastąpiono podobnymi.': 'Guon lettertypen binne ferfongen troch ferlykbere.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'It bestân is bewarre sûnder foarbyld fan de gearfoege lagen – de side kin leech wêze.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dizze side koe net toand wurde',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Nun se pudieron amestar dalgunos ficheros:\n\n{errors}',
     'Ten plik jest już na liście.': 'Esti ficheru yá ta na llista.',
     'Pominięto plik zabezpieczony hasłem.': 'Saltóse un ficheru protexíu con contraseña.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Nun se pudo procesar la imaxe «{name}».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nun se pudo abrir la imaxe «{name}»: el ficheru ta estropiáu o tien un formatu ensin sofitu.',
+    'Nie udało się przetworzyć „{name}”.': 'Nun se pudo procesar «{name}».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nun se pudo abrir «{name}»: el ficheru ta estropiáu o tien un formatu ensin sofitu.',
     'Tu pojawią się strony wybranego pliku.': 'Equí van apaecer les páxines del ficheru seleicionáu.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Seleiciona un ficheru de la llista pa ver les sos páxines.',
     '{name} (poprzednia wersja)': '{name} (versión anterior)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imaxe HDR: los colores puen vese distintos.',
     'Pominięto elementy wczytywane z innych plików.': 'Saltáronse los elementos cargaos d’otros ficheros.',
     'Pominięto część efektów, których program nie obsługuje.': 'Saltáronse dalgunos efeutos que’l programa nun sofita.',
+    'Część czcionek zastąpiono podobnymi.': 'Sustituyéronse delles fontes por otres asemeyaes.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'El ficheru guardóse ensin la vista previa de les capes combinaes: la páxina pue tar balera.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nun se pudo amosar esta páxina',

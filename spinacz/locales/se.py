@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Buot fiillaid ii sáhttán lasihit:\n\n{errors}',
     'Ten plik jest już na liście.': 'Dát fiila lea juo listtus.',
     'Pominięto plik zabezpieczony hasłem.': 'Beassansániin suodjaluvvon fiila guđđojuvvui eret.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Gova ”{name}” ii sáhttán gieđahallat.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Gova ”{name}” ii sáhttán rahpat – fiila lea billašuvvan dahje dan formáhtta ii dorjojuvvo.',
+    'Nie udało się przetworzyć „{name}”.': '”{name}” ii sáhttán gieđahallat.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '”{name}” ii sáhttán rahpat – fiila lea billašuvvan dahje dan formáhtta ii dorjojuvvo.',
     'Tu pojawią się strony wybranego pliku.': 'Válljejuvvon fiilla siiddut bohtet deike.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Vállje fiilla listtus vai oainnát dan siidduid.',
     '{name} (poprzednia wersja)': '{name} (ovddit veršuvdna)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-govva – ivnnit sáhttet oidnot earáláganin.',
     'Pominięto elementy wczytywane z innych plików.': 'Oasit mat vižžojuvvojit eará fiillain, guđđojuvvojedje eret.',
     'Pominięto część efektów, których program nie obsługuje.': 'Muhtun effeavttat maid prográmma ii doarjjo, guđđojuvvojedje eret.',
+    'Część czcionek zastąpiono podobnymi.': 'Muhtun fonttat leat lonuhuvvon sullasaččaiguin.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fiila lea vurkejuvvon ovttastuvvon gerddiid ovdačájáhusa haga – siidu sáhttá leat guorus.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Dán siiddu ii sáhttán čájehit',

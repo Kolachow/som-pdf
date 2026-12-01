@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Ekki tókst að bæta við öllum skrám:\n\n{errors}',
     'Ten plik jest już na liście.': 'Þessi skrá er þegar á listanum.',
     'Pominięto plik zabezpieczony hasłem.': 'Skrá sem er varin með aðgangsorði var sleppt.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Ekki tókst að vinna úr myndinni „{name}“.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ekki tókst að opna myndina „{name}“ – skráin er skemmd eða á sniði sem er ekki stutt.',
+    'Nie udało się przetworzyć „{name}”.': 'Ekki tókst að vinna úr „{name}“.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ekki tókst að opna „{name}“ – skráin er skemmd eða á sniði sem er ekki stutt.',
     'Tu pojawią się strony wybranego pliku.': 'Síður valdrar skrár birtast hér.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Veldu skrá á listanum til að sjá síður hennar.',
     '{name} (poprzednia wersja)': '{name} (fyrri útgáfa)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-mynd – litir geta litið öðruvísi út.',
     'Pominięto elementy wczytywane z innych plików.': 'Hlutum sem eru sóttir í aðrar skrár var sleppt.',
     'Pominięto część efektów, których program nie obsługuje.': 'Sumum brellum sem forritið styður ekki var sleppt.',
+    'Część czcionek zastąpiono podobnymi.': 'Sumum leturgerðum var skipt út fyrir svipaðar.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Skráin var vistuð án forskoðunar á sameinuðum lögum – síðan gæti verið auð.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ekki tókst að birta þessa síðu',

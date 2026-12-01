@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Det gick inte att lägga till alla filer:\n\n{errors}',
     'Ten plik jest już na liście.': 'Filen finns redan i listan.',
     'Pominięto plik zabezpieczony hasłem.': 'En lösenordsskyddad fil hoppades över.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Det gick inte att bearbeta bilden ”{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Det gick inte att öppna bilden ”{name}” – filen är skadad eller har ett format som inte stöds.',
+    'Nie udało się przetworzyć „{name}”.': 'Det gick inte att bearbeta ”{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Det gick inte att öppna ”{name}” – filen är skadad eller har ett format som inte stöds.',
     'Tu pojawią się strony wybranego pliku.': 'Här visas sidorna i den valda filen.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Välj en fil i listan för att se dess sidor.',
     '{name} (poprzednia wersja)': '{name} (tidigare version)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-bild – färgerna kan se annorlunda ut.',
     'Pominięto elementy wczytywane z innych plików.': 'Element som läses in från andra filer hoppades över.',
     'Pominięto część efektów, których program nie obsługuje.': 'Vissa effekter som programmet inte stöder hoppades över.',
+    'Część czcionek zastąpiono podobnymi.': 'Vissa teckensnitt ersattes med liknande.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Filen har sparats utan förhandsgranskning av de sammanslagna lagren – sidan kan vara tom.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Det gick inte att visa sidan',

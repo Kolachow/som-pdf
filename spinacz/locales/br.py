@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'N’eus ket bet gallet ouzhpennañ restroù zo\xa0:\n\n{errors}',
     'Ten plik jest już na liście.': 'Emañ ar restr-mañ er roll dija.',
     'Pominięto plik zabezpieczony hasłem.': 'Lezet ez eus bet a-gostez ur restr warezet gant ur ger-tremen.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'N’haller ket keweriañ ar skeudenn «\xa0{name}\xa0».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'N’haller ket digeriñ ar skeudenn «\xa0{name}\xa0» – kontronet eo ar restr pe n’eo ket skoret he furmad.',
+    'Nie udało się przetworzyć „{name}”.': 'N’haller ket keweriañ «\xa0{name}\xa0».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'N’haller ket digeriñ «\xa0{name}\xa0» – kontronet eo ar restr pe n’eo ket skoret he furmad.',
     'Tu pojawią się strony wybranego pliku.': 'Amañ e vo diskouezet pajennoù ar restr ziuzet.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Diuzit ur restr er roll evit gwelet he fajennoù.',
     '{name} (poprzednia wersja)': '{name} (handelv gent)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Skeudenn HDR – al livioù a c’hall bezañ disheñvel.',
     'Pominięto elementy wczytywane z innych plików.': 'Lezet eo bet a-gostez an elfennoù karget eus restroù all.',
     'Pominięto część efektów, których program nie obsługuje.': 'Lezet ez eus bet a-gostez efedoù zo n’int ket skoret gant ar goulev.',
+    'Część czcionek zastąpiono podobnymi.': 'Erlec’hiet ez eus bet nodrezhoù zo gant re heñvel.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Enrollet eo bet ar restr hep alberz eus ar gwiskadoù kendeuzet – marteze e vo goullo ar bajenn.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'N’haller ket diskouez ar bajenn-mañ',

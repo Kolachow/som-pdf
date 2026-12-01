@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Disa skedarë nuk mundën të shtoheshin:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ky skedar është tashmë në listë.',
     'Pominięto plik zabezpieczony hasłem.': 'U anashkalua një skedar i mbrojtur me fjalëkalim.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Imazhi “{name}” nuk mundi të përpunohej.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Imazhi “{name}” nuk mundi të hapej – skedari është i dëmtuar ose ka format të pambështetur.',
+    'Nie udało się przetworzyć „{name}”.': '“{name}” nuk mundi të përpunohej.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': '“{name}” nuk mundi të hapej – skedari është i dëmtuar ose ka format të pambështetur.',
     'Tu pojawią się strony wybranego pliku.': 'Këtu do të shfaqen faqet e skedarit të zgjedhur.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Zgjidhni një skedar nga lista për të parë faqet e tij.',
     '{name} (poprzednia wersja)': '{name} (versioni i mëparshëm)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imazh HDR – ngjyrat mund të duken ndryshe.',
     'Pominięto elementy wczytywane z innych plików.': 'U anashkaluan elementet e ngarkuara nga skedarë të tjerë.',
     'Pominięto część efektów, których program nie obsługuje.': 'U anashkaluan disa efekte që programi nuk i mbështet.',
+    'Część czcionek zastąpiono podobnymi.': 'Disa lloje shkronjash u zëvendësuan me të ngjashme.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Skedari është ruajtur pa pamjen paraprake të shtresave të bashkuara – faqja mund të jetë bosh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Kjo faqe nuk mundi të shfaqej',

@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Kai kurių failų nepavyko pridėti:\n\n{errors}',
     'Ten plik jest już na liście.': 'Šis failas jau yra sąraše.',
     'Pominięto plik zabezpieczony hasłem.': 'Praleistas slaptažodžiu apsaugotas failas.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Nepavyko apdoroti vaizdo „{name}“.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nepavyko atidaryti vaizdo „{name}“ – failas sugadintas arba jo formatas nepalaikomas.',
+    'Nie udało się przetworzyć „{name}”.': 'Nepavyko apdoroti „{name}“.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Nepavyko atidaryti „{name}“ – failas sugadintas arba jo formatas nepalaikomas.',
     'Tu pojawią się strony wybranego pliku.': 'Čia bus rodomi pasirinkto failo puslapiai.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Pasirinkite failą sąraše, kad matytumėte jo puslapius.',
     '{name} (poprzednia wersja)': '{name} (ankstesnė versija)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR vaizdas – spalvos gali atrodyti kitaip.',
     'Pominięto elementy wczytywane z innych plików.': 'Praleisti elementai, įkeliami iš kitų failų.',
     'Pominięto część efektów, których program nie obsługuje.': 'Praleisti kai kurie efektai, kurių programa nepalaiko.',
+    'Część czcionek zastąpiono podobnymi.': 'Kai kurie šriftai pakeisti panašiais.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Failas įrašytas be sujungtų sluoksnių peržiūros – puslapis gali būti tuščias.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Nepavyko parodyti šio puslapio',

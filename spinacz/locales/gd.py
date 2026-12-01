@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Cha b’ urrainn dhuinn cuid de na faidhlichean a chur ris:\n\n{errors}',
     'Ten plik jest już na liście.': 'Tha am faidhle seo air an liosta mu thràth.',
     'Pominięto plik zabezpieczony hasłem.': 'Chaidh leum thairis air faidhle a tha dìonta le facal-faire.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Cha b’ urrainn dhuinn an dealbh “{name}” a làimhseachadh.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Cha b’ urrainn dhuinn an dealbh “{name}” fhosgladh – tha am faidhle coirbte no ann am fòrmat ris nach eil taic.',
+    'Nie udało się przetworzyć „{name}”.': 'Cha b’ urrainn dhuinn “{name}” a làimhseachadh.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Cha b’ urrainn dhuinn “{name}” fhosgladh – tha am faidhle coirbte no ann am fòrmat ris nach eil taic.',
     'Tu pojawią się strony wybranego pliku.': 'Nochdaidh duilleagan an fhaidhle a thagh thu an-seo.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Tagh faidhle air an liosta gus na duilleagan aige fhaicinn.',
     '{name} (poprzednia wersja)': '{name} (tionndadh roimhe)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Dealbh HDR – dh’fhaoidte gum bi coltas eadar-dhealaichte air na dathan.',
     'Pominięto elementy wczytywane z innych plików.': 'Chaidh leum thairis air eileamaidean a thèid a luchdadh o fhaidhlichean eile.',
     'Pominięto część efektów, których program nie obsługuje.': 'Chaidh leum thairis air cuid de na h-èifeachdan ris nach cuir am prògram taic.',
+    'Część czcionek zastąpiono podobnymi.': 'Chaidh cruthan-clò coltach a chur an àite cuid de na cruthan-clò.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Chaidh am faidhle a shàbhaladh gun ro-shealladh co-measgaichte dhe na breathan – dh’fhaoidte gum bi an duilleag falamh.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Cha b’ urrainn dhuinn an duilleag seo a shealltainn',

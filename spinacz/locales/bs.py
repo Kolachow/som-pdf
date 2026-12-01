@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Neke datoteke se nisu mogle dodati:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ova datoteka je već na listi.',
     'Pominięto plik zabezpieczony hasłem.': 'Preskočena je datoteka zaštićena lozinkom.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Slika „{name}” se nije mogla obraditi.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Slika „{name}” se nije mogla otvoriti – datoteka je oštećena ili njen format nije podržan.',
+    'Nie udało się przetworzyć „{name}”.': 'Datoteka „{name}” se nije mogla obraditi.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Datoteka „{name}” se nije mogla otvoriti – oštećena je ili njen format nije podržan.',
     'Tu pojawią się strony wybranego pliku.': 'Ovdje će se prikazati stranice odabrane datoteke.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Odaberite datoteku na listi da vidite njene stranice.',
     '{name} (poprzednia wersja)': '{name} (prethodna verzija)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR slika – boje mogu izgledati drugačije.',
     'Pominięto elementy wczytywane z innych plików.': 'Preskočeni su elementi koji se učitavaju iz drugih datoteka.',
     'Pominięto część efektów, których program nie obsługuje.': 'Preskočeni su neki efekti koje program ne podržava.',
+    'Część czcionek zastąpiono podobnymi.': 'Neki fontovi su zamijenjeni sličnima.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Datoteka je sačuvana bez pregleda spojenih slojeva – stranica može biti prazna.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ova stranica se nije mogla prikazati',

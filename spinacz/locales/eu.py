@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Ezin izan dira fitxategi batzuk gehitu:\n\n{errors}',
     'Ten plik jest już na liście.': 'Fitxategi hau zerrendan dago lehendik.',
     'Pominięto plik zabezpieczony hasłem.': 'Pasahitzez babestutako fitxategi bat baztertu da.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Ezin izan da “{name}” irudia prozesatu.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ezin izan da “{name}” irudia ireki: fitxategia hondatuta dago edo haren formatua ez da onartzen.',
+    'Nie udało się przetworzyć „{name}”.': 'Ezin izan da “{name}” prozesatu.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Ezin izan da “{name}” ireki: fitxategia hondatuta dago edo haren formatua ez da onartzen.',
     'Tu pojawią się strony wybranego pliku.': 'Hautatutako fitxategiaren orrialdeak hemen agertuko dira.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Hautatu zerrendako fitxategi bat haren orrialdeak ikusteko.',
     '{name} (poprzednia wersja)': '{name} (aurreko bertsioa)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR irudia: koloreak desberdin ikus daitezke.',
     'Pominięto elementy wczytywane z innych plików.': 'Beste fitxategi batzuetatik kargatutako elementuak baztertu dira.',
     'Pominięto część efektów, których program nie obsługuje.': 'Programak onartzen ez dituen efektu batzuk baztertu dira.',
+    'Część czcionek zastąpiono podobnymi.': 'Letra-tipo batzuk antzekoekin ordeztu dira.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fitxategia geruza konbinatuen aurrebistarik gabe gorde da: orrialdea hutsik egon daiteke.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Ezin izan da orrialde hau bistaratu',

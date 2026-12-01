@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Někotare dataje njedaju se pśidaś:\n\n{errors}',
     'Ten plik jest już na liście.': 'Toś ta dataja jo južo w lisćinje.',
     'Pominięto plik zabezpieczony hasłem.': 'Z gronidłom šćitana dataja jo se pśeskócyła.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Wobraz „{name}“ njedajo se pśeźěłaś.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Wobraz „{name}“ njedajo se wócyniś – dataja jo wobškóźona abo ma njepódpěrany format.',
+    'Nie udało się przetworzyć „{name}”.': 'Dataja „{name}“ njedajo se pśeźěłaś.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Dataja „{name}“ njedajo se wócyniś – jo wobškóźona abo ma njepódpěrany format.',
     'Tu pojawią się strony wybranego pliku.': 'How se boki wubraneje dataje zjawiju.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Wubjeŕśo dataju z lisćiny, aby jeje boki wiźeł.',
     '{name} (poprzednia wersja)': '{name} (pjerwjejšna wersija)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR-wobraz – barwy mógu hynac wuglědaś.',
     'Pominięto elementy wczytywane z innych plików.': 'Elementy, kótarež se z drugich datajow zacytaju, su se pśeskócyli.',
     'Pominięto część efektów, których program nie obsługuje.': 'Někotare efekty, kótarež program njepódpěra, su se pśeskócyli.',
+    'Część czcionek zastąpiono podobnymi.': 'Někotare pisma su se pśez pódobne wuměnili.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Dataja jo se bźez pśeglěda zestajonych warstow składowała – bok móžo prozny byś.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Toś ten bok njedajo se pokazaś',

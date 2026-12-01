@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Dažus failus neizdevās pievienot:\n\n{errors}',
     'Ten plik jest już na liście.': 'Šis fails jau ir sarakstā.',
     'Pominięto plik zabezpieczony hasłem.': 'Izlaists ar paroli aizsargāts fails.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Neizdevās apstrādāt attēlu „{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Neizdevās atvērt attēlu „{name}” – fails ir bojāts vai tā formāts netiek atbalstīts.',
+    'Nie udało się przetworzyć „{name}”.': 'Neizdevās apstrādāt „{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Neizdevās atvērt „{name}” – fails ir bojāts vai tā formāts netiek atbalstīts.',
     'Tu pojawią się strony wybranego pliku.': 'Šeit būs redzamas izvēlētā faila lapas.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Izvēlieties failu sarakstā, lai skatītu tā lapas.',
     '{name} (poprzednia wersja)': '{name} (iepriekšējā versija)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'HDR attēls – krāsas var izskatīties citādi.',
     'Pominięto elementy wczytywane z innych plików.': 'Izlaisti elementi, kas tiek ielādēti no citiem failiem.',
     'Pominięto część efektów, których program nie obsługuje.': 'Izlaisti daži efekti, ko programma neatbalsta.',
+    'Część czcionek zastąpiono podobnymi.': 'Daži fonti aizstāti ar līdzīgiem.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Fails saglabāts bez apvienoto slāņu priekšskatījuma – lapa var būt tukša.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Neizdevās parādīt šo lapu',

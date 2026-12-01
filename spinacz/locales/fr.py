@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Certains fichiers n’ont pas pu être ajoutés\xa0:\n\n{errors}',
     'Ten plik jest już na liście.': 'Ce fichier est déjà dans la liste.',
     'Pominięto plik zabezpieczony hasłem.': 'Un fichier protégé par mot de passe a été ignoré.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Impossible de traiter l’image «\xa0{name}\xa0».',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impossible d’ouvrir l’image «\xa0{name}\xa0» – le fichier est endommagé ou son format n’est pas pris en charge.',
+    'Nie udało się przetworzyć „{name}”.': 'Impossible de traiter «\xa0{name}\xa0».',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Impossible d’ouvrir «\xa0{name}\xa0» – le fichier est endommagé ou son format n’est pas pris en charge.',
     'Tu pojawią się strony wybranego pliku.': 'Les pages du fichier sélectionné s’afficheront ici.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Sélectionnez un fichier dans la liste pour voir ses pages.',
     '{name} (poprzednia wersja)': '{name} (version précédente)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Image HDR – les couleurs peuvent paraître différentes.',
     'Pominięto elementy wczytywane z innych plików.': 'Les éléments chargés depuis d’autres fichiers ont été ignorés.',
     'Pominięto część efektów, których program nie obsługuje.': 'Certains effets non pris en charge par le programme ont été ignorés.',
+    'Część czcionek zastąpiono podobnymi.': 'Certaines polices ont été remplacées par des polices similaires.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'Le fichier a été enregistré sans l’aperçu des calques fusionnés – la page peut être vide.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Impossible d’afficher cette page',

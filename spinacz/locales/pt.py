@@ -104,8 +104,8 @@ MESSAGES: dict = {
     'Nie wszystkie pliki udało się dodać:\n\n{errors}': 'Não foi possível adicionar alguns ficheiros:\n\n{errors}',
     'Ten plik jest już na liście.': 'Este ficheiro já está na lista.',
     'Pominięto plik zabezpieczony hasłem.': 'Foi ignorado um ficheiro protegido por palavra-passe.',
-    'Nie udało się przetworzyć obrazu „{name}”.': 'Não foi possível processar a imagem “{name}”.',
-    'Nie udało się otworzyć obrazu „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Não foi possível abrir a imagem “{name}” – o ficheiro está danificado ou tem um formato não suportado.',
+    'Nie udało się przetworzyć „{name}”.': 'Não foi possível processar “{name}”.',
+    'Nie udało się otworzyć „{name}” – plik jest uszkodzony lub ma nieobsługiwany format.': 'Não foi possível abrir “{name}” – o ficheiro está danificado ou tem um formato não suportado.',
     'Tu pojawią się strony wybranego pliku.': 'As páginas do ficheiro selecionado aparecem aqui.',
     'Wybierz plik z listy, aby zobaczyć jego strony.': 'Selecione um ficheiro na lista para ver as respetivas páginas.',
     '{name} (poprzednia wersja)': '{name} (versão anterior)',
@@ -205,6 +205,7 @@ MESSAGES: dict = {
     'Obraz HDR – kolory mogą wyglądać inaczej.': 'Imagem HDR – as cores podem parecer diferentes.',
     'Pominięto elementy wczytywane z innych plików.': 'Foram ignorados os elementos carregados de outros ficheiros.',
     'Pominięto część efektów, których program nie obsługuje.': 'Foram ignorados alguns efeitos que o programa não suporta.',
+    'Część czcionek zastąpiono podobnymi.': 'Alguns tipos de letra foram substituídos por outros semelhantes.',
     'Plik zapisano bez podglądu złożonych warstw – strona może być pusta.': 'O ficheiro foi guardado sem a pré-visualização das camadas combinadas – a página pode estar vazia.',
     # preview.py
     'Nie udało się wyświetlić tej strony': 'Não foi possível apresentar esta página',
