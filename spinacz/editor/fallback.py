@@ -1,10 +1,11 @@
 """Znaki, których nie ma w czcionkach strony: pisze je czcionka z tego komputera – tego samego kroju, a gdy jej nie ma, podobna.
-Do czasu zapisu napis ma w miejscu zasobu nazwę zaczynającą się od „@”, a kodem jest numer glifu."""
+Do czasu zapisu napis ma w miejscu zasobu nazwę zaczynającą się od MARK, a kodem jest numer glifu."""
 from __future__ import annotations
 
 import re
 import struct
 from collections import OrderedDict
+from functools import lru_cache
 
 from PySide6.QtGui import QRawFont
 
@@ -13,13 +14,14 @@ from ..edit.overlay import Res
 from . import typeset
 from .objects import TEXT, Obj
 
+MARK = "\0@"                                                # takiej nazwy w pliku być nie może
 SIZE = 100.0                                                # punkty: setna em = punkt
 _ENDING = re.compile(r"(psmt|mt|ps|std|pro|regular|roman|normal|book|semibold|bold|italic|oblique|demi|light|medium|black|heavy|it)$")
 _KNOWN = {"helvetica": "arial", "times": "timesnewroman", "courier": "couriernew", "nimbussans": "arial", "nimbusroman": "timesnewroman",
           "nimbusmono": "couriernew", "liberationsans": "arial", "liberationserif": "timesnewroman", "liberationmono": "couriernew",
           "carlito": "calibri", "caladea": "cambria"}
 
-_raw: "dict[str, QRawFont]" = {}                            # nazwa „@…” → czcionka
+_raw: "dict[str, QRawFont]" = {}                            # nazwa z MARK → czcionka
 _glyphs: "OrderedDict[tuple, tuple | None]" = OrderedDict()
 _names: "dict[str, str]" = {}
 
@@ -36,9 +38,14 @@ def _installed() -> "dict[str, str]":
 
 def similar(font: PdfFont) -> "tuple[str, bool, bool]":
     """(rodzina z tego komputera, pogrubienie, pochylenie) najbliższa czcionce strony."""
-    fixed, serif, bold, italic = font.style
+    return _similar(font.name, font.style)
+
+
+@lru_cache(512)
+def _similar(name: str, style: "tuple[bool, bool, bool, bool]") -> "tuple[str, bool, bool]":
+    fixed, serif, bold, italic = style
     have = _installed()
-    tries = [_compact(family(font.name))]
+    tries = [_compact(family(name))]
     while (shorter := _ENDING.sub("", tries[-1])) not in ("", tries[-1]):
         tries.append(shorter)
     tries += [_KNOWN[t] for t in tries if t in _KNOWN]
@@ -52,7 +59,7 @@ def write(font: PdfFont, ch: str) -> "tuple[str, list[tuple[str, bytes, float, f
     key = (*similar(font), ch)
     if key not in _glyphs:
         _glyphs[key] = _write(*key)
-        while len(_glyphs) > 2000:
+        while len(_glyphs) > 5000:
             _glyphs.popitem(last=False)
     return _glyphs[key]
 
@@ -62,7 +69,7 @@ def _write(name: str, bold: bool, italic: bool, ch: str):
     for r in typeset.runs(Obj(TEXT, 0, 0, 1, 1, text=ch, font=name, size=SIZE, bold=bold, italic=italic)):
         if any(len(r.font.fontTable(t)) for t in ("COLR", "CBDT", "sbix", "SVG ")) or not typeset.embeddable(r.font.familyName()):
             return None                                     # kolorowe obrazki albo czcionka, której nie wolno dołączyć
-        key = "@" + "|".join(map(str, typeset.face(r.font)))
+        key = MARK + "|".join(map(str, typeset.face(r.font)))
         _raw.setdefault(key, r.font)
         shown = shown or r.font.familyName()
         for gid, x, _, _ in r.glyphs:
@@ -87,7 +94,7 @@ class Substitutes:
         for x in items:
             if isinstance(x, str):
                 cur = x
-            elif isinstance(x, bytes) and cur.startswith("@"):
+            elif isinstance(x, bytes) and cur in _raw:
                 used.add((cur, x))
         for ch in chars if used else ():
             got = write(font, ch)
@@ -105,7 +112,7 @@ class Substitutes:
                 cur = x
                 continue
             name = cur
-            if isinstance(x, bytes) and cur.startswith("@"):
+            if isinstance(x, bytes) and cur in _raw:
                 gid = struct.unpack(">H", x)[0]
                 part, codes = next(p for p in self.pool.of(_raw[cur]).parts() if gid in p[1])
                 res[part.name] = part

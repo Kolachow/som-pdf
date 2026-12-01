@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+import time
 
 import pymupdf as fitz
 import pytest
@@ -64,6 +65,53 @@ def test_table_border_divides_a_line():
     body = b"BT /helv 12 Tf 20 100 Td (a) Tj ET BT /helv 12 Tf 34 100 Td (b) Tj ET"
     assert strings(raw(body)) == ["a b"]
     assert strings(raw(body + b" 0.5 w 30 90 m 30 120 l S")) == ["a", "b"]
+
+
+@pytest.mark.parametrize("border", [
+    b"15 90 30 25 re S 45 90 40 25 re S",                                                            # ramki komórek
+    b"0.9 g 15 90 30 25 re f 45 90 40 25 re f 0 g",                                                  # tła komórek
+    b"15 90 m 15 115 l 45 90 m 45 115 l 85 90 m 85 115 l S",                                         # siatka w jednej ścieżce
+])
+def test_cells_stay_apart(border):
+    text = b" BT /helv 12 Tf 20 100 Td (lewa) Tj ET BT /helv 12 Tf 48 100 Td (prawa) Tj ET"
+    assert strings(raw(border + text)) == ["lewa", "prawa"]
+    assert strings(raw(text)) == ["lewaprawa"] or strings(raw(text)) == ["lewa prawa"]
+
+
+def test_columns_shown_at_once():
+    """Odstęp w jednym napisie może być przerwą między kolumnami: następna kolumna zostaje na miejscu, a spacja ma zwykłą szerokość."""
+    doc = raw(b"BT /helv 12 Tf 20 150 Td [(lewa)-8000(prawa)] TJ ET")
+    assert strings(doc) == ["lewa prawa"]
+    for new in ("lewam prawa", "le wa prawa", "le prawa"):
+        n, _ = retyped(doc, new)
+        at = [x for c, x, _ in trace(doc, n) if c == "p"]
+        assert at == pytest.approx([x for c, x, _ in trace(doc) if c == "p"], abs=0.01)
+    n, _ = retyped(doc, "le wa prawa")
+    assert [x for c, x, _ in trace(doc, n) if c == "w"][0] < 40
+
+
+def test_echo_in_another_font_is_not_an_echo():
+    doc = raw(b"BT /helv 12 Tf 20 150 Td (Ala) Tj ET BT /two 12 Tf 20.4 150 Td (Ala) Tj ET")
+    res = int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0])
+    x = doc.get_new_xref()
+    doc.update_object(x, "<</Type/Font/Subtype/Type1/BaseFont/Courier>>")
+    doc.xref_set_key(res, "Font/two", f"{x} 0 R")
+    d, found = lines(doc)
+    assert not any(textline.Typist(doc, d)._read(k).echoes for k in found)
+
+
+def test_many_pieces_in_any_order():
+    rnd = random.Random(3)
+    xs = list(range(1500))
+    rnd.shuffle(xs)
+    doc = raw(b"BT /helv 1 Tf " + b" ".join(b"1 0 0 1 %.2f 150 Tm (a) Tj" % (x * 0.19) for x in xs) + b" ET")
+    d = interpret(doc, 0)
+    t = time.perf_counter()
+    found = textline.lines(d, [n.id for n in d.nodes])
+    ty = textline.Typist(doc, d)
+    for line in found:
+        ty.retype(line, ty.wording(line).string + "a")
+    assert time.perf_counter() - t < 2.0
 
 
 def test_turned_line():
@@ -151,6 +199,28 @@ def test_family(name, expected):
 ])
 def test_codes_named_by_a_font(data, expected):
     assert mapped(data) == expected
+
+
+@pytest.mark.parametrize("data", [
+    b"beginbfchar " * 30_000,
+    b"beginbfrange " * 30_000,
+    b"beginbfrange " + b"<00> <FF> [" * 30_000,
+    b"begincodespacerange " * 30_000,
+], ids=["char", "range", "list", "space"])
+def test_damaged_list_of_meanings_takes_no_time(data):
+    from spinacz.edit import fonts
+    t = time.perf_counter()
+    fonts.several(data)
+    mapped(data)
+    fonts.codespace(data)
+    assert time.perf_counter() - t < 2.0
+
+
+def test_huge_list_of_meanings_is_limited():
+    from spinacz.edit import fonts
+    rows = b"".join(b"<%04X> <%04X> <00410042>" % (k, k + 255) for k in range(0, 65000, 256))
+    got = fonts.several(b"beginbfrange " + rows * 40 + b" endbfrange beginbfchar <0001> <" + b"0041" * 5000 + b"> endbfchar")
+    assert len(got) <= fonts.MAX_MEANINGS + 256 and max(map(len, got.values())) <= fonts.MAX_MEANING + 1
 
 
 def test_style_of_a_font():
@@ -263,6 +333,20 @@ def test_sibling_font_of_the_same_family():
     assert b"/two 12 Tf" in doc[n].read_contents() and trace(doc, n)[-3:] == trace(doc)[-3:]
 
 
+def test_font_of_the_page_is_not_a_sibling_inside_a_form():
+    """Formularz z własnymi zasobami nie zna czcionek strony."""
+    doc = raw(b"/F Do")
+    res = int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0])
+    few = doc.get_new_xref()
+    doc.update_object(few, "<</Type/Font/Subtype/Type1/BaseFont/ABCDEF+Helvetica/Encoding<</Differences[0/A/l/a]>>/FirstChar 0/LastChar 2>>")
+    put_xobject(doc, "F", add_stream(doc, f"<</Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources<</Font<</G {few} 0 R>>>>>>",
+                                     b"BT /G 12 Tf 20 150 Td <000102> Tj ET"))
+    assert doc.xref_get_key(res, "Font/helv")[0] == "xref"
+    d, (line,) = lines(doc)
+    t = textline.Typist(doc, d).retype(line, "Ala!", lambda font, ch: ("Zamiennik", [("\0@X", b"\0\x01", 0.5, 0.0)]))
+    assert all(x != "helv" for items in t.items.values() for x in items)
+
+
 def test_font_of_another_family_is_not_a_sibling():
     _, t = retyped(two_fonts("Times-Roman"), "Ala ma żabę")
     assert t.lost == "żę"
@@ -366,6 +450,33 @@ def test_spoken_text_does_not_stay_behind():
     ps.delete(d.nodes[0])
     code = doc[apply_delta(doc, 0, ps.delta())].read_contents()
     assert b"kota" not in code and b"/ActualText (obok)" in code
+
+
+def test_spoken_text_around_a_form_does_not_stay_behind():
+    doc = raw(b"/Span <</ActualText (STARE)>> BDC /F Do EMC /Span <</ActualText (obok)>> BDC /F Do EMC")
+    res = doc.xref_get_key(doc.page_xref(0), "Resources")[1]
+    put_xobject(doc, "F", add_stream(doc, f"<</Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources {res}>>",
+                                     b"BT /helv 12 Tf 20 150 Td (STARE) Tj ET"))
+    n, _ = retyped(doc, "Ola", 0)
+    code = doc[n].read_contents()
+    assert b"STARE" not in code and b"/ActualText (obok)" in code and "STARE" not in doc[n].get_text()
+
+
+def test_font_inherited_by_a_form():
+    """Formularz pisze czcionką strony, a ta sama nazwa w jego zasobach znaczy co innego: po łatce nie może zacząć znaczyć."""
+    doc = raw(b"/helv 12 Tf /F Do")
+    put_xobject(doc, "F", add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources<</Font<</helv"
+                                          "<</Type/Font/Subtype/Type1/BaseFont/Courier>>>>>>>>",
+                                     b"BT 20 150 Td (Ala) Tj 0 -30 Td (ma) Tj ET"))
+    d, found = lines(doc)
+    before = trace(doc)[-2:]
+    ps = PatchSet(d)
+    ps.set_text(d.nodes[found[0].ids[0]], ["helv", b"Ola"])
+    try:
+        n = apply_delta(doc, 0, ps.delta())
+    except CannotEdit:
+        return
+    assert trace(doc, n)[-2:] == before
 
 
 def test_moved_text_keeps_its_spoken_text():

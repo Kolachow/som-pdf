@@ -17,7 +17,7 @@ from spinacz.edit.overlay import Res
 from spinacz.editor import draw, fallback, typeset
 from spinacz.editor.canvas import CONTENT
 from spinacz.editor.content import id_of
-from spinacz.editor.objects import IMAGE, PART, UNKNOWN, part_matrix
+from spinacz.editor.objects import IMAGE, PART, RECT, UNKNOWN, Obj, part_matrix
 
 from test_edit import add_stream, put_xobject, raw, trace
 from test_edit_text import strings
@@ -199,9 +199,38 @@ def test_size_is_anchored_at_the_start_of_the_baseline():
 
 
 def test_line_cut_by_a_clip_becomes_free():
-    c = content(raw(b"q 0 100 300 100 re W n BT /helv 12 Tf 20 150 Td (Ala) Tj 0 -30 Td (ma) Tj ET Q"))
-    o = line(c, 0)
+    c = content(raw(b"q 0 100 300 100 re W n BT /helv 12 Tf 20 150 Td (Ala) Tj 0 -30 Td (ma) Tj ET 1 0 0 rg 280 150 40 5 re f Q"))
+    o = line(c, 0)                                          # prostokąt jest obcięty: przycięcie musi zostać
     assert not c.cut(o) and not c.cut(o.moved(10, 0)) and c.cut(o.moved(0, 80))
+    c = content(raw(b"q 0 100 300 100 re W 0 0 1 rg f 0 g BT /helv 12 Tf 20 150 Td (Ala) Tj ET Q"))
+    o = line(c, 0)                                          # ta ścieżka też coś rysuje
+    assert not c.cut(o.moved(10, 0)) and c.cut(o.moved(0, 80))
+
+
+SHARED = b"q 15 90 60 80 re W n BT /helv 12 Tf 20 150 Td (Ala ma) Tj 0 -30 Td (kota) Tj ET Q BT /helv 12 Tf 20 50 Td (nizej) Tj ET"
+
+
+@pytest.mark.parametrize("cell", [b"15 90 60 80 re W n", b"15 90 60 80 re W* n q 10 80 70 95 re W n", b"15 90 m 75 90 l 75 170 l 15 170 l h W n"])
+def test_clip_that_cuts_nothing_else_gives_way(cell):
+    doc = raw(SHARED.replace(b"15 90 60 80 re W n", cell).replace(b" Q", b" Q" * (1 + cell.count(b"q "))))
+    c = content(doc)
+    free = b"BT /helv 12 Tf %b Td (%b) Tj ET BT /helv 12 Tf 20 120 Td (kota) Tj ET BT /helv 12 Tf 20 50 Td (nizej) Tj ET"
+    for o, at, text in ((c.retyped(line(c, 0), "Ala ma duzego kota"), b"20 150", b"Ala ma duzego kota"),
+                        (line(c, 0).moved(100, 0), b"120 150", b"Ala ma")):
+        assert not c.cut(o)
+        n = changed(doc, c, o)
+        assert doc[n].get_pixmap(dpi=100).samples == raw(free % (at, text))[0].get_pixmap(dpi=100).samples
+
+
+@pytest.mark.parametrize("other", [b"1 0 0 rg 60 100 40 10 re f", b"/F Do"])
+def test_clip_that_cuts_something_else_stays(other):
+    doc = raw(SHARED.replace(b"ET Q BT", b"ET " + other + b" Q BT", 1))
+    put_xobject(doc, "F", add_stream(doc, "<</Type/XObject/Subtype/Form/BBox[0 0 300 300]>>", b"1 0 0 rg 60 100 40 10 re f"))
+    c = content(doc)
+    o = c.retyped(line(c, 0), "Ala ma duzego kota")
+    assert c.cut(o)
+    free = c.lifted(o, draw.Images())                       # sam wiersz, w całości
+    assert free.w > 110 and free.center == pytest.approx(o.center, abs=1.0)
 
 
 def test_narrow_clip_around_a_line_is_not_a_cut():
@@ -319,6 +348,51 @@ def test_characters_that_cannot_be_written(app):
     o = line(c)
     text = "Ala ma שלום\u0007 kota"
     assert c.writable(o, text) == "Ala ma  kota" and set(c.typed(o, text).lost) == set("שלום\u0007")
+
+
+def test_resource_with_a_strange_name(app):
+    """Nazwa z pliku nie może udawać znacznika czcionki zastępczej."""
+    doc = raw(b"BT /@x 12 Tf 20 150 Td (Ala) Tj ET")
+    res = int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0])
+    doc.xref_set_key(res, "Font/@x", doc.xref_get_key(res, "Font/helv")[1])
+    c = content(doc)
+    n = changed(doc, c, c.retyped(line(c, 0), "Olaж"))
+    assert strings(doc, n) == ["Olaж"]
+
+
+def test_font_with_its_own_measure_has_no_substitute(app):
+    """Rozmiar takiej czcionki nic nie mówi o wielkości pisma: zastępcza byłaby wielokrotnie za mała."""
+    doc = raw(b"BT /T 1 Tf 20 150 Td [(A) -0.4 (B) -0.4 (C)] TJ ET")
+    proc = add_stream(doc, "<<>>", b"5 0 0 0 5 7 d1 0 0 5 7 re f")
+    x = doc.get_new_xref()
+    doc.update_object(x, "<</Type/Font/Subtype/Type3/FontMatrix[1 0 0 1 0 0]/FontBBox[0 0 5 7]/FirstChar 65/LastChar 67/Widths[5 5 5]"
+                         f"/Encoding<</Differences[65/A/B/C]>>/CharProcs<</A {proc} 0 R/B {proc} 0 R/C {proc} 0 R>>/Resources<<>>>>")
+    res = int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0])
+    doc.xref_set_key(res, "Font/T", f"{x} 0 R")
+    c = content(doc)
+    o = line(c, 0)
+    assert c.text(o) == "ABC"
+    typed = c.typed(o, "ABCd")
+    assert typed.lost == "d" and not typed.foreign
+    n = changed(doc, c, c.retyped(o, "A BC"))
+    at = {ch: x for ch, x, _ in trace(doc, n)}
+    was = {ch: x for ch, x, _ in trace(doc)}
+    assert 1.2 < at["B"] - was["B"] < 4
+
+
+def test_space_between_words_does_not_stretch_other_characters(app):
+    """Kod 32 jednobajtowej czcionki dostaje odstęp między wyrazami, choć w zastępczej to zwykły znak."""
+    if "Bahnschrift" not in typeset.families():
+        pytest.skip("brak czcionki Bahnschrift")
+    pool = typeset.FontPool()
+    from spinacz.editor.objects import TEXT
+    text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    o = Obj(TEXT, 0, 0, 900, 30, text=text, font="Bahnschrift", size=12)
+    for r in typeset.runs(o):
+        for g in r.glyphs:
+            pool.of(r.font).use(g[0], "x")
+        codes = [c for _, part in pool.of(r.font).parts() for c in part.values()]
+        assert len(set(codes)) == len(codes) and all(len(c) == 2 or c != b" " for c in codes)
 
 
 def test_coloured_pictures_are_not_letters(app):
@@ -460,6 +534,84 @@ def test_pasted_lines_become_one(editor, tmp_path, clip):
     assert e.objs[0].part.text == "jeden dwa    trzy"
 
 
+@pytest.mark.parametrize("what, want", [
+    ("Ala\u2028ma", "Ala ma"), ("Ala\u2029ma", "Ala ma"), ("Ala\u2009ma", "Ala ma"), ("Ala\x85ma", "Ala ma"), ("Ala\u202fma", "Ala ma"),
+    ("A\u200bla\ufeff", "Ala"), ("Ala\xa0ma", "Ala\xa0ma"),
+])
+def test_every_kind_of_space(editor, tmp_path, said, what, want):
+    e = opened(editor, tmp_path, raw(THREE))
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    e.v._item.insert(what)
+    e.v.finish_text()
+    assert e.objs[0].part.text == want and not said
+
+
+def test_wording_has_a_limit(editor, tmp_path):
+    from spinacz.editor.canvas import MAX_LINE
+    e = opened(editor, tmp_path, raw(THREE))
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    e.v._item.insert("漢字" * 3000)
+    assert len(e.v._item.toPlainText()) == MAX_LINE
+    e.v._item.insert("x")
+    assert len(e.v._item.toPlainText()) == MAX_LINE
+    e.key(Qt.Key_A, Qt.ControlModifier)
+    e.v._item.insert("krotko")
+    assert e.v._item.toPlainText() == "krotko"
+
+
+def test_only_characters_that_cannot_be_written(editor, tmp_path, said):
+    """Wiersza nie usuwa się dlatego, że nowego wpisu nie da się zapisać."""
+    e = opened(editor, tmp_path, raw(THREE))
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    e.v._item.insert("مرحبا")
+    e.v.finish_text()
+    assert settle(lambda: bool(said)) and "م" in said[0] and e.objs == ()
+    e.d.accept()
+    assert not e.d.result_pages
+
+
+def test_button_while_the_field_is_empty(editor, tmp_path):
+    e = opened(editor, tmp_path, raw(THREE))
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    e.key(Qt.Key_Delete)
+    e.d._command("edit")
+    assert e.objs[0].part.removed and not e.v.editing
+
+
+def test_size_of_lines_of_which_one_has_none(editor, tmp_path):
+    doc = raw(b"BT /helv 12 Tf 20 150 Td (Ala) Tj ET BT /V 12 Tf 200 200 Td <00410042> Tj ET")
+    cm = add_stream(doc, "<<>>", b"1 begincodespacerange <0000><ffff> endcodespacerange 2 beginbfchar <0041><0041> <0042><0042> endbfchar")
+    x = doc.get_new_xref()
+    doc.update_object(x, f"<</Type/Font/Subtype/Type0/BaseFont/Arial/Encoding/Identity-V/ToUnicode {cm} 0 R/DescendantFonts[<</Type/Font"
+                         "/Subtype/CIDFontType2/BaseFont/Arial/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>"
+                         "/FontDescriptor<</Type/FontDescriptor/FontName/Arial/Flags 4>>>>]>>")
+    doc.xref_set_key(int(doc.xref_get_key(doc.page_xref(0), "Resources")[1].split()[0]), "Font/V", f"{x} 0 R")
+    e = opened(editor, tmp_path, doc)
+    c = e.v.content
+    o = next(o for o in map(c.obj, c.lines) if not c.font_size(o))
+    assert c.sized(o, 24) == o
+    e.v.select([id_of(i) for i in c.lines])
+    assert e.d.props.line_size.isHidden()
+
+
+@pytest.mark.parametrize("sheet", [
+    b"1 1 1 rg 0 0 300 300 re f", b"1 1 1 rg 0 0 300 300 re f*", b"0 0 0 0 k 0 0 300 300 re f", b"1 1 1 rg 1 1 1 RG 0 0 300 300 re B",
+    b"/DeviceGray cs 1 sc 0 0 300 300 re f", b"1 g 0 0 300 150 re f 0 150 300 150 re f", b"1 g 1 G 0 0 300 300 re b*",
+])
+def test_added_object_under_a_white_sheet(editor, tmp_path, said, sheet):
+    e = opened(editor, tmp_path, raw(sheet + b" 0 g BT /helv 12 Tf 20 150 Td (Ala) Tj ET"))
+    e.v.set_tool("select")
+    e.v.add(Obj(RECT, 10, 100, 100, 100, id=77, fill="#FF0000", stroke=""))
+    e.d._command("back")
+    doc, n = result(e)
+    pm = doc[n].get_pixmap(dpi=144)
+    assert pm.pixel(200, 320) == (255, 0, 0) and min(sum(pm.pixel(x, 2 * 147)) for x in range(40, 80)) < 100 and not said
+
+
 def test_panel_says_which_font_writes_the_missing_characters(editor, tmp_path):
     e = opened(editor, tmp_path, raw(THREE))
     e.click(50, 147)
@@ -594,3 +746,25 @@ def test_rest_of_the_page_is_untouched(editor, tmp_path):
         a, b = (doc[k].get_pixmap(dpi=150, clip=fitz.Rect(0, y0, 300, y1)).samples for k in (0, n))
         assert a == b
     assert differing(doc, 0, n) > 0
+
+
+def test_old_wording_does_not_stay_in_the_structure(editor, tmp_path):
+    """Drzewo struktury (czytniki ekranu) też powtarza tekst; zapis go nie przenosi."""
+    from spinacz.pdfcore import build_document
+    doc = raw(b"/P <</MCID 0>> BDC BT /helv 12 Tf 20 150 Td (Ala ma kota) Tj ET EMC")
+    root, se, tree = (doc.get_new_xref() for _ in range(3))
+    doc.update_object(se, f"<</Type/StructElem/S/P/P {root} 0 R/Pg {doc.page_xref(0)} 0 R/K 0/ActualText(Ala ma kota)>>")
+    doc.update_object(tree, f"<</Nums[0 [{se} 0 R]]>>")
+    doc.update_object(root, f"<</Type/StructTreeRoot/K[{se} 0 R]/ParentTree {tree} 0 R>>")
+    doc.xref_set_key(doc.pdf_catalog(), "StructTreeRoot", f"{root} 0 R")
+    doc.xref_set_key(doc.page_xref(0), "StructParents", "0")
+    e = opened(editor, tmp_path, doc)
+    e.click(50, 147)
+    e.key(Qt.Key_F2)
+    e.type("Ola ma psa")
+    e.key(Qt.Key_Return)
+    assert "kota" in doc.xref_object(se)
+    _, n = result(e)
+    out = build_document([replace(e.d.item, page=n)], {s.sid: s for s in e.d.ws.sources})
+    data = out.tobytes(garbage=4, expand=255, deflate=False)
+    assert b"kota" not in data and b"StructTreeRoot" not in data

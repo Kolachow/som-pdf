@@ -7,7 +7,7 @@ import pymupdf as fitz
 from pymupdf import mupdf
 
 from . import lexer
-from .dom import (BLACK_FILL, BLACK_STROKE, EVERYTHING, GROUP, IDENTITY, IMAGE, PATH, SHADING, TEXT, Anchor, Box, Matrix,
+from .dom import (BLACK_FILL, BLACK_STROKE, EVERYTHING, GROUP, IDENTITY, IMAGE, MAX_CLIPS, PATH, SHADING, TEXT, Anchor, Box, Clip, Matrix,
                   NativeColor, Node, PageDom, Scope, TextState, apply, mul)
 from .fonts import PdfFont
 from .resources import identity, lookup, own, page_resources, present
@@ -27,7 +27,7 @@ _DEVICE_SPACES = frozenset(_DEVICE.values())
 class _State:
     """Stan graficzny zapamiętywany przez q."""
     __slots__ = ("ctm", "clip", "fill", "stroke", "fill_space", "stroke_space", "width", "ca", "stroke_ca", "mask", "odd", "font",
-                 "font_name", "size", "tc", "tw", "th", "tl", "rise", "render")
+                 "font_name", "size", "tc", "tw", "th", "tl", "rise", "render", "within")
 
     def __init__(self, ctm: Matrix) -> None:
         self.ctm, self.clip = ctm, EVERYTHING
@@ -37,6 +37,7 @@ class _State:
         self.font, self.font_name, self.size = None, "", 0.0
         self.tc = self.tw = self.tl = self.rise = 0.0
         self.th, self.render = 1.0, 0
+        self.within: "tuple[int, ...]" = ()                 # numery przycięć (Interpreter.clips)
 
     def copy(self) -> "_State":
         s = _State.__new__(_State)
@@ -106,6 +107,8 @@ class _Interpreter:
         self.stats: Counter = Counter()
         self.ops = 0
         self.res: tuple = ()
+        self.clips: "list[Clip]" = []
+        self.said: tuple = ()                               # oznaczenia z tekstem zastępczym wokół formularza
 
     # ---- zasoby -----------------------------------------------------------------------------
 
@@ -125,7 +128,7 @@ class _Interpreter:
 
     def add(self, kind: str, path: tuple, start: int, end: int, st: _State, bbox: Box, frames: list, marks: list, **kw) -> Node:
         node = Node(len(self.nodes), kind, Anchor(path, start, end), st.ctm, bbox & st.clip if kind != TEXT else bbox,
-                    st.fill, st.stroke, width=st.width, clip=st.clip, res=self.res,
+                    st.fill, st.stroke, width=st.width, clip=st.clip, within=st.within, res=self.res,
                     alpha=st.stroke_ca if kw.get("paint") in ("S", "s") else st.ca, **kw)
         node.cut = kind == SHADING or any(abs(a - b) > 0.5 for a, b in zip(node.bbox, bbox))
         node.held = st.mask or st.odd
@@ -136,11 +139,16 @@ class _Interpreter:
             if mcid is not None and node.mcid is None:
                 node.mcid = mcid
             if spoken is not None:
-                node.spoken += (spoken,)
+                node.spoken += ((path, *spoken),)
+        node.spoken += self.said
         self.nodes.append(node)
         for f in frames:
             f.nodes.append(node)
         return node
+
+    def clip(self, st: _State, path: tuple, start: "int | None", end: int, box: Box, rect: bool, fixed: bool) -> "tuple[int, ...]":
+        self.clips.append(Clip(len(self.clips), path, -1 if start is None else start, end, box, rect, fixed or start is None))
+        return (st.within + (len(self.clips) - 1,))[:MAX_CLIPS]
 
     def run(self, buf: bytes, res: tuple, st: _State, path: tuple, depth: int) -> None:
         self.streams[path] = buf
@@ -293,8 +301,11 @@ class _Interpreter:
                         box = box.grown(max(grow, 0.3))
                     self.add(PATH, path, start, op.end, st, box, frames, marks, paint=name, clips=clip_pending)
                 if clip_pending:
-                    st.clip = st.clip & (box or Box(0, 0, 0, 0))
-                    st.odd = st.odd or bool(points) and not _is_rect(points, names, st.ctm)
+                    area = box or Box(0, 0, 0, 0)
+                    rect = not points or _is_rect(points, names, st.ctm)
+                    st.within = self.clip(st, path, start, op.end, area, rect, name != "n")
+                    st.clip = st.clip & area
+                    st.odd = st.odd or not rect
                     for f in frames[-1:]:
                         f.clips = True
                 points, names, start, clip_pending = [], set(), None, False
@@ -435,6 +446,10 @@ class _Interpreter:
             v = [mupdf.pdf_array_get_real(bbox, i) for i in range(4)]
             area = _transformed(inner.ctm, Box(min(v[0], v[2]), min(v[1], v[3]), max(v[0], v[2]), max(v[1], v[3])))
             inner.clip = inner.clip & area
+            flat = min(abs(inner.ctm[0]), abs(inner.ctm[1])) < 1e-6 and min(abs(inner.ctm[2]), abs(inner.ctm[3])) < 1e-6
+            inner.within = self.clip(inner, path, None, op.end, area, flat, True)
+        if own(obj):
+            inner.font_name = ""                            # nazwa z zasobów strony może tu znaczyć inną czcionkę
         group = self.add(GROUP, path, op.start, op.end, st, area, frames, marks, name=name, xref=num)
         self.own_layer(group, obj)
         kind = mupdf.pdf_dict_gets(obj, "Group")
@@ -454,8 +469,10 @@ class _Interpreter:
             except Exception:
                 self.data[num] = b""
                 self.stats["bad_form"] += 1
+        said = self.said
+        self.said = tuple((path, *s) for *_, s in marks if s is not None) + said
         self.run(self.data[num], own(obj) + res, inner, where, depth + 1)
-        self.res = res
+        self.res, self.said = res, said
         group.children = list(range(first, len(self.nodes)))
 
 
@@ -464,4 +481,4 @@ def interpret(doc: fitz.Document, pno: int, glyphs: bool = False) -> PageDom:
     it = _Interpreter(doc, glyphs)
     it.run(page.read_contents() or b"", (page_resources(doc, page.xref),), _State(IDENTITY), (), 0)
     it.stats["ops"] = it.ops
-    return PageDom(it.nodes, it.streams, it.forms, identity(doc, pno), dict(it.stats))
+    return PageDom(it.nodes, it.streams, it.forms, identity(doc, pno), dict(it.stats), it.clips)

@@ -311,6 +311,9 @@ def synthetic(font: QRawFont) -> bool:
     return italic or (font.weight() >= QFont.DemiBold and not mac & 1 and weight < 600)
 
 
+_CODES = [bytes([i]) for i in range(1, 256) if i != 32]
+
+
 class _Font:
     def __init__(self, font: QRawFont) -> None:
         self.raw = font
@@ -329,7 +332,7 @@ class _Font:
         self._parts = None
 
     def parts(self) -> "list[tuple[Res, dict[int, bytes]]]":
-        """[(zasób, {glif: kod})] – Type3 mieści najwyżej 255 glifów, więc bywa ich kilka."""
+        """[(zasób, {glif: kod})] – Type3 mieści najwyżej 254 glify (kod 32 dostawałby odstęp między wyrazami), więc bywa ich kilka."""
         if self._parts is None:
             key = (*face(self.raw), tuple(sorted(self.used.items())))
             self._parts = _made.get(key)
@@ -338,8 +341,8 @@ class _Font:
                 if self.truetype:
                     parts = [(_truetype(self.raw, self.used, self.upem), {g: struct.pack(">H", g) for g in gids})]
                 else:
-                    parts = [(_type3(self.raw, part, self.used), {g: bytes([i + 1]) for i, g in enumerate(part)})
-                             for part in (gids[i:i + 255] for i in range(0, len(gids), 255))]
+                    parts = [(_type3(self.raw, part, self.used), dict(zip(part, _CODES)))
+                             for part in (gids[i:i + len(_CODES)] for i in range(0, len(gids), len(_CODES)))]
                 self._parts = _made[key] = parts
                 while len(_made) > 50:
                     _made.popitem(last=False)
@@ -492,14 +495,18 @@ def _type3(font: QRawFont, gids: "list[int]", used: "dict[int, str]") -> Res:
         body = numbers(adv, 0, r.left(), r.top(), r.right(), r.bottom()) + b" d1\n" + (path_ops(p) + b"\nf" if not p.isEmpty() else b"")
         procs.append(f"/g{g} @{i + 2}@")
         streams.append(_flate(body))
-    names = " ".join(f"/g{g}" for g in gids)
-    widths = " ".join(f"{a:.4g}" for a in advances)
+    codes = _CODES[:len(gids)]
+    last = codes[-1][0]
+    shown, wide = ["/.notdef"] * last, ["0"] * last
+    for code, g, a in zip(codes, gids, advances):
+        shown[code[0] - 1], wide[code[0] - 1] = f"/g{g}", f"{a:.4g}"
+    names, widths = " ".join(shown), " ".join(wide)
     return Res.make("Font", (
         (f"<</Type/Font/Subtype/Type3/Name/{_name(font)}/FontMatrix[.001 0 0 -.001 0 0]/Resources<<>>"
          f"/FontBBox[{box.left():.0f} {box.top():.0f} {box.right():.0f} {box.bottom():.0f}]"
-         f"/FirstChar 1/LastChar {len(gids)}/Widths[{widths}]/Encoding<</Type/Encoding/Differences[1 {names}]>>"
+         f"/FirstChar 1/LastChar {last}/Widths[{widths}]/Encoding<</Type/Encoding/Differences[1 {names}]>>"
          f"/CharProcs<<{''.join(procs)}>>/ToUnicode @1@>>", None),
-        _flate(_to_unicode([(bytes([i + 1]), used[g]) for i, g in enumerate(gids)])),
+        _flate(_to_unicode([(code, used[g]) for code, g in zip(codes, gids)])),
         *streams,
     ))
 

@@ -31,7 +31,11 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - **Zmiana treści strony** – narzędzie *Treść* w tym samym oknie: przesuwanie, zmiana wielkości, obrót, kolor i usuwanie
   oryginalnych obrazów, kształtów i grup; zamiana i przycinanie obrazów, węzły kształtów, wnętrze grup (dwuklik), ta sama
   zmiana na wszystkich stronach z tym samym obrazem lub grupą. Usunięty obiekt znika z pliku; zakrycie czegoś albo
-  przycięcie obrazu tylko go ukrywa. Tekstu strony jeszcze nie da się zmieniać.
+  przycięcie obrazu tylko go ukrywa.
+- **Zmiana tekstu strony** – obiektem jest też każdy wiersz tekstu: można go przesunąć, obrócić, zmienić mu rozmiar, kolor
+  i krycie, usunąć albo po dwukliku poprawić wpis. Nowe litery piszą czcionki strony; znaki, których w nich nie ma, pisze
+  podobna czcionka z tego komputera, a panel mówi która. Tekst nie przechodzi do następnego wiersza, a pisma od prawej do
+  lewej i o łączonych literach nie da się wpisać. To nie jest certyfikowane zaczernianie danych.
   ![Okno edycji strony](docs/okno-edycji.png)
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
@@ -147,10 +151,11 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   w procesie pomocniczym po sprawdzeniu sumy kontrolnej).
 - `spinacz/edit/` – `overlay.py`: obiekty dopisane do strony jako nowa wersja strony (osobne, oznaczone fragmenty; strumienie
   oryginału zostają co do bajtu); zmiana samej treści: spis obiektów strony (`interp.py`, `dom.py`), najmniejsze zmiany bajtów
-  (`patch.py`, `delta.py`), kolory w przestrzeni pliku (`colors.py`), osobny obraz wybranych obiektów (`isolate.py`).
+  (`patch.py`, `delta.py`), kolory w przestrzeni pliku (`colors.py`), osobny obraz wybranych obiektów (`isolate.py`),
+  wiersze tekstu i nowy wpis (`textline.py`, czcionki: `fonts.py`).
 - `spinacz/editor/` – okno *Edytuj stronę*: obiekty (`objects.py`), skład tekstu i osadzanie potrzebnych znaków czcionek
   (`typeset.py`), wspólne kształty ekranu i pliku (`draw.py`), płótno (`canvas.py`), oryginalna treść strony (`content.py`,
-  węzły: `nodes.py`), cofanie (`session.py`), znak wodny, podpis.
+  węzły: `nodes.py`, czcionki zastępcze: `fallback.py`), cofanie (`session.py`), znak wodny, podpis.
 - `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI
   (`gdi.py`), więc sterownik drukarki nie działa w oknie programu; okno *Drukuj*: `spinacz/print_dialog.py`.
 - `spinacz/sharing/` – arkusz *Udostępnij* Windows (`winshare.py`), poczta przez Simple MAPI w osobnym procesie (`mail.py`),

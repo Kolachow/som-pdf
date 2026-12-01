@@ -413,7 +413,7 @@ class EditorDialog(QDialog):
                 for ch, name in typed.foreign:
                     foreign.setdefault(name, {})[ch] = None
                 lost += typed.lost
-        return LineInfo(names.pop() if len(names) == 1 else "…", sizes.pop() if len(sizes) == 1 else c.font_size(sel[0]),
+        return LineInfo(names.pop() if len(names) == 1 else "…", 0.0 if 0.0 in sizes else sizes.pop() if len(sizes) == 1 else c.font_size(sel[0]),
                         len(sel) == 1 and (self.view.editing or c.typable(sel[0])),
                         tuple((name, "".join(chars)) for name, chars in foreign.items()), "".join(dict.fromkeys(lost)))
 
@@ -497,6 +497,8 @@ class EditorDialog(QDialog):
 
     def _command(self, name: str) -> None:
         self.view.finish_text()
+        if name in ("edit", "open") and not self.view.selected():      # pusty wpis: wiersza już nie ma
+            return
         {"front": lambda: self._reorder(True), "back": lambda: self._reorder(False),
          "duplicate": self.view.duplicate_selected, "delete": self.view.delete_selected,
          "replace": self._replace_image, "restore": self.view.restore_selected,

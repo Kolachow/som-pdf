@@ -147,22 +147,32 @@ class Content:
 
     def _shows(self, i: int) -> bool:
         """Biała kartka rysowana jako tło nie jest obiektem, który ktokolwiek chciałby zaznaczyć."""
-        n = self.dom.nodes[i]
-        if n.kind == D.PATH and paints(n.paint) == ("f", False) and self.large(i):
-            return self.color(n.fill, n) != "#FFFFFF"
-        return True
+        return not (self.dom.nodes[i].kind == D.PATH and self.large(i) and self._white(self.dom.nodes[i]))
+
+    def _white(self, n: Node) -> bool:
+        fill, line = paints(n.paint)
+        return bool(fill) and n.alpha >= 1.0 and self.color(n.fill, n) == "#FFFFFF" and (not line or self.color(n.stroke, n) == "#FFFFFF")
 
     def sheets(self) -> "list[int] | None":
         """Białe kartki pod całą treścią; None, gdy taka kartka leży wyżej i zakrywa to, co pod nią."""
         out, last = [], True
         for i in self.leaves:
+            n = self.dom.nodes[i]
             if not self._shows(i):
                 if not last:
                     return None
                 out.append(i)
+            elif last and n.kind == D.PATH and self._part_of_sheet(n):
+                out.append(i)
             else:
                 last = False
         return out
+
+    def _part_of_sheet(self, n: Node) -> bool:
+        """Kawałek białej kartki złożonej z kilku: na samym spodzie i tak go nie widać."""
+        x0, y0, x1, y1 = self.box(n.id)
+        w, h = min(x1, self.size[0]) - max(x0, 0.0), min(y1, self.size[1]) - max(y0, 0.0)
+        return w > 0 and h > 0 and w * h >= 0.05 * self.size[0] * self.size[1] and self._white(n)
 
     def sheet(self, i: int) -> Obj:
         """Biała kartka do usunięcia ze strony."""
@@ -508,6 +518,8 @@ class Content:
 
     def sized(self, o: Obj, size: float) -> Obj:
         """Inny rozmiar pisma; początek wiersza zostaje na miejscu."""
+        if not self.font_size(o):
+            return o
         k = size / self.font_size(o)
         at = (0.0, self.baseline(o))
         return anchored(o, replace(o, w=o.w * k, h=o.h * k), at, at)
@@ -602,10 +614,8 @@ class Content:
                 fonts = fallback.Substitutes()
                 self._collect(o, fonts)
         m = part_matrix(o) if place else D.IDENTITY
-        grown = None
-        if typed is not None and typed.grow > 0:
-            pad = 0.25 * (line.hi - line.lo)
-            grown = Box.of([line.at(a, b) for a in (line.a0, line.a1 + typed.grow) for b in (line.lo + pad, line.hi - pad)])
+        for c in self._loose(o, not place) or () if not part.removed else ():
+            ps.unclip(c)
         for n in (self.dom.nodes[k] for k in line.ids):
             if part.removed:
                 ps.delete(n)
@@ -622,8 +632,6 @@ class Content:
                 ps.set_text(n, items)
                 for r in res:
                     ps.add(r)
-                if grown is not None and not _inside(grown, n.clip):
-                    ps.unclip(n)
             d = typed.shift.get(n.id, 0.0) if typed is not None else 0.0
             if d:
                 ps.transform(n, (1.0, 0.0, 0.0, 1.0, d * line.u[0], d * line.u[1]))
@@ -638,7 +646,58 @@ class Content:
             return False
         if moved and self._patterned(o):
             return True
-        return any(self._cut(self.dom.nodes[k], o, moved) for k in self.members(o.part.node))
+        if o.part.kind == D.TEXT:
+            return self._loose(o) is None
+        return self._cut(self.dom.nodes[o.part.node], o, moved)
+
+    def _loose(self, o: Obj, alone: bool = False) -> "list[D.Clip] | None":
+        """Przycięcia do usunięcia, żeby wiersz było widać w całości; None – któregoś usunąć nie można, bo obcina coś innego
+        (alone: niczego innego tam nie ma)."""
+        line = self.lines[o.part.node]
+        moved, grown = not alone and part_matrix(o) != D.IDENTITY, None
+        if o.part.text is not None:
+            grow = self.typed(o, o.part.text).grow
+            if grow > 0:
+                pad = 0.25 * (line.hi - line.lo)            # ramka wiersza jest wyższa od liter
+                grown = Box.of([line.at(a, b) for a in (line.a0, line.a1 + grow) for b in (line.lo + pad, line.hi - pad)])
+        if not moved and grown is None:
+            return []
+        new = grown
+        if moved:
+            pad, at = 0.25 * o.h, o.matrix()
+            new = Box.of([apply(self.matrix, *apply(at, x, y)) for x in (0.0, o.w) for y in (pad, o.h - pad)])
+        page = Box.of([apply(self.matrix, *p) for p in ((0, 0), (self.size[0], 0), (0, self.size[1]), self.size)])
+        out: "dict[int, D.Clip]" = {}
+        for n in (self.dom.nodes[k] for k in line.ids):
+            s = n.scope
+            if moved and (s.held if s is not None else n.held):
+                return None
+            if len(n.within) >= D.MAX_CLIPS and not alone and not _inside(new & page, n.clip):
+                return None
+            for c in (self.dom.clips[k] for k in n.within):
+                if s is not None and c.path == n.anchor.path and c.start >= s.at:      # przesuwa się razem z napisem
+                    if grown is not None and not _inside(grown, c.box):
+                        out[c.id] = c
+                elif not _inside(new & page, c.box):
+                    if not c.fixed and (alone or self._idle(c, line.ids)):
+                        out[c.id] = c
+                    elif not alone:
+                        return None
+        return list(out.values())
+
+    def _idle(self, c: D.Clip, ids) -> bool:
+        """Czy to przycięcie niczego poza napisami ids nie obcina."""
+        for n in self.dom.nodes:
+            if c.id not in n.within or n.id in ids:
+                continue
+            if not c.rect or n.cut:
+                return False
+            if n.kind == D.TEXT:
+                b = n.bbox
+                pad = 0.25 * min(b.x1 - b.x0, b.y1 - b.y0)
+                if not _inside(Box(b.x0 + pad, b.y0 + pad, b.x1 - pad, b.y1 - pad), c.box):
+                    return False
+        return True
 
     def _cut(self, n: Node, o: Obj, moved: bool) -> bool:
         if moved and (n.scope.held if n.scope is not None else n.held):
@@ -649,9 +708,8 @@ class Content:
         if clip == D.EVERYTHING:
             return False
         m = self.matrix
-        pad = 0.25 * o.h if n.kind == D.TEXT else 0.0       # ramka wiersza jest wyższa od liter
         at = o.matrix()
-        box = Box.of([apply(m, *apply(at, x, y)) for x in (0.0, o.w) for y in (pad, o.h - pad)])
+        box = Box.of([apply(m, *apply(at, x, y)) for x in (0.0, o.w) for y in (0.0, o.h)])
         page = Box.of([apply(m, *p) for p in ((0, 0), (self.size[0], 0), (0, self.size[1]), self.size)])
         return not _inside(box & page, clip)
 

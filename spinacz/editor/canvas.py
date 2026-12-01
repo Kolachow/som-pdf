@@ -31,6 +31,7 @@ TURN = 26                                                   # px – odległoś�
 FRAME = "#3B73B9"                                           # kartka jest biała w obu motywach
 SNAP = 6                                                    # px
 MAX_TEXT = 20000
+MAX_LINE = 2000                                             # znaków w wierszu strony
 MANY = 24                                                   # więcej naraz wyjętych z treści – jeden wspólny obiekt
 PASTE_STEP = 12.0                                           # pt
 BOX = ((0, 0), (.5, 0), (1, 0), (1, .5), (1, 1), (.5, 1), (0, 1), (0, .5))
@@ -40,6 +41,11 @@ def plain(text: str) -> str:
     """Tekst bez znaków sterujących (tabulator → odstępy)."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
     return "".join(c for c in text if c == "\n" or c >= " ")[:MAX_TEXT]
+
+
+def in_line(text: str) -> str:
+    """Wpis jednego wiersza: każdy odstęp to spacja, znaki bez szerokości znikają."""
+    return "".join(" " if c.isspace() and c != "\xa0" else c for c in text if c not in "\u200b\ufeff")
 
 
 def utf16(text: str) -> int:
@@ -85,7 +91,10 @@ class _TextItem(QGraphicsTextItem):
 
     def insert(self, text: str) -> None:
         text = plain(text)
-        self.textCursor().insertText(" ".join(text.split("\n")) if self.view.look is not None else text)
+        if self.view.look is not None:
+            room = MAX_LINE - len(written(self.document())) + len(self.textCursor().selectedText())
+            text = in_line(text)[:max(0, room)]
+        self.textCursor().insertText(text)
 
     def dropEvent(self, e) -> None:
         if e.mimeData().hasText():
@@ -701,6 +710,7 @@ class EditView(PageView):
             return
         d, text, before = self._item.document(), written(self._item.document()), self._editing
         if self.look is not None:
+            text = in_line(text)
             self._editing = self.content.retyped(self._editing, text)
             self.look = replace(self.look, text=text)
         else:
@@ -757,14 +767,16 @@ class EditView(PageView):
         self.viewport().update()
 
     def _finish_line(self) -> None:
-        o, text = self._editing, written(self._item.document())
+        o, text = self._editing, in_line(written(self._item.document()))
         self._drop_text()
         left = self.content.writable(o, text)
-        if not left.strip():
+        if not text.strip():
             self.selection = ()
             o = self._without(o)
-        else:
+        elif left.strip():
             o = self.content.retyped(o, left)
+        else:                                               # niczego z tego nie da się zapisać: zostaje dawny wpis
+            o = self.content.retyped(o, self.content.text(self.part(o.id)))
         if o != self.part(o.id):
             self.put({o.id: o})
         self.selectionChanged.emit()

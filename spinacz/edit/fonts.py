@@ -13,12 +13,10 @@ from pymupdf import mupdf
 
 from .resources import present
 
-_RANGES = re.compile(rb"begincodespacerange(.*?)endcodespacerange", re.S)
 _HEX = re.compile(rb"<([0-9A-Fa-f\s]*)>")
-_BFCHAR = re.compile(rb"beginbfchar(.*?)endbfchar", re.S)
-_BFRANGE = re.compile(rb"beginbfrange(.*?)endbfrange", re.S)
 _PAIR = re.compile(rb"<([0-9A-Fa-f\s]*)>\s*<([0-9A-Fa-f\s]*)>")
-_RANGE = re.compile(rb"<([0-9A-Fa-f\s]*)>\s*<([0-9A-Fa-f\s]*)>\s*(?:<([0-9A-Fa-f\s]*)>|\[([^\]]*)\])")
+_RANGE = re.compile(rb"<([0-9A-Fa-f\s]*)>\s*<([0-9A-Fa-f\s]*)>\s*(?:<([0-9A-Fa-f\s]*)>|\[([^\[\]]*)\])")
+MAX_CMAP, MAX_MEANINGS, MAX_MEANING = 4_000_000, 65_536, 16     # bajty strumienia, kody z kilkoma znakami, znaki jednego kodu
 _SUBSET = re.compile(r"[A-Z]{6}\+")
 _SERIFS = ("times", "serif", "roman", "georgia", "garamond", "cambria", "minion", "palatino", "bookman", "century")
 _IDENTITY = mupdf.FzMatrix()                                # musi żyć tak długo, jak jej internal()
@@ -63,10 +61,23 @@ def _predefined(name: str) -> "list[int]":
     return [2] * 256                                       # "H", "V" i nieznane
 
 
+def _blocks(data: bytes, kind: bytes) -> "list[bytes]":
+    """Części strumienia między begin… a end…"""
+    out, at = [], 0
+    data = data[:MAX_CMAP]
+    while True:
+        a = data.find(b"begin" + kind, at)
+        b = data.find(b"end" + kind, a) if a >= 0 else -1
+        if b < 0:
+            return out
+        out.append(data[a + len(kind) + 5:b])
+        at = b + len(kind) + 3
+
+
 def codespace(data: bytes) -> "list[int] | None":
     """Długość kodu według pierwszego bajtu – z osadzonej CMap; None, gdy nie podaje zakresów."""
     ranges = []
-    for block in _RANGES.findall(data):
+    for block in _blocks(data, b"codespacerange"):
         values = [bytes.fromhex(re.sub(rb"\s", b"", h).decode("ascii").ljust(2, "0")) for h in _HEX.findall(block)
                   if len(re.sub(rb"\s", b"", h)) % 2 == 0]
         ranges += [(a, b) for a, b in zip(values[::2], values[1::2]) if a and len(a) == len(b) <= 4]
@@ -88,15 +99,17 @@ def several(data: bytes) -> "dict[int, str]":
 
     def text(h: bytes) -> str:
         raw = re.sub(rb"\s", b"", h)
-        return bytes.fromhex(raw[:len(raw) // 4 * 4].decode("ascii")).decode("utf-16-be", "replace") if len(raw) > 4 else ""
+        return bytes.fromhex(raw[:min(len(raw) // 4, MAX_MEANING) * 4].decode("ascii")).decode("utf-16-be", "replace") if len(raw) > 4 else ""
 
-    for block in _BFCHAR.findall(data):
+    for block in _blocks(data, b"bfchar"):
         for a, b in _PAIR.findall(block):
             s = text(b)
             if s:
                 out[_code(a)] = s
-    for block in _BFRANGE.findall(data):
+    for block in _blocks(data, b"bfrange"):
         for a, b, one, many in _RANGE.findall(block):
+            if len(out) > MAX_MEANINGS:
+                return out
             first = _code(a)
             if one:
                 s = text(one)
@@ -115,10 +128,10 @@ def mapped(data: bytes) -> "set[int] | None":
     if b"usecmap" in data:
         return None
     out: "set[int]" = set()
-    for block in _BFCHAR.findall(data):
+    for block in _blocks(data, b"bfchar"):
         out.update(_code(a) for a, _ in _PAIR.findall(block))
     total = 0
-    for block in _BFRANGE.findall(data):
+    for block in _blocks(data, b"bfrange"):
         for a, b, *_ in _RANGE.findall(block):
             row = range(_code(a), min(_code(b), 0xFFFF) + 1)
             total += len(row)
@@ -140,10 +153,12 @@ class PdfFont:
         """obj – słownik czcionki; None = nie ma jej w zasobach strony."""
         if obj is None:
             self._substitute(pdf)
+            self.style = self._style()
             return
         self.obj = obj
         self.subtype = mupdf.pdf_to_name(mupdf.pdf_dict_gets(obj, "Subtype"))
         self.name = mupdf.pdf_to_name(mupdf.pdf_dict_gets(obj, "BaseFont"))
+        self.style = self._style()
         known = self.subtype in ("Type0", "Type1", "MMType1", "TrueType", "Type3")
         procs, descendants = (present(mupdf.pdf_dict_gets(obj, k)) for k in ("CharProcs", "DescendantFonts"))
         self.type3 = self.subtype == "Type3" or not known and procs              # nieznany rodzaj – tak zgaduje MuPDF
@@ -302,8 +317,7 @@ class PdfFont:
                         self._codes.setdefault(s, []).append(code.to_bytes(n, "big"))
         return self._codes
 
-    @property
-    def style(self) -> "tuple[bool, bool, bool, bool]":
+    def _style(self) -> "tuple[bool, bool, bool, bool]":
         """Jaki to krój: (stała szerokość, szeryfy, pogrubiony, pochyły) – według nazwy i opisu w pliku."""
         name = _SUBSET.sub("", self.name, count=1).lower()
         flags, weight = 0, 0.0

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from . import lexer
 from .delta import Delta, Edit
-from .dom import GROUP, IDENTITY, PATH, TEXT, Matrix, NativeColor, Node, PageDom, apply, inverse, mul
+from .dom import GROUP, IDENTITY, PATH, TEXT, Clip, Matrix, NativeColor, Node, PageDom, apply, inverse, mul
 from .overlay import Res
 
 
@@ -34,7 +34,6 @@ class _Change:
     shape: "tuple | None" = None                            # nowa ścieżka (układ obiektu): ((operator, liczby), …)
     image: "tuple[str, Matrix] | None" = None               # nowy obraz: (zasób, kwadrat jednostkowy → strona PDF)
     text: "tuple | None" = None                             # nowy napis: kody (bytes), odstępy TJ (float), czcionki (str, "" – własna)
-    unclip: bool = False                                    # bez własnego przycięcia
 
     @property
     def styled(self) -> bool:
@@ -68,6 +67,7 @@ class PatchSet:
         self.dom = dom
         self.changes: "dict[int, _Change]" = {}
         self.resources: "dict[str, Res]" = {}
+        self.loose: "dict[int, Clip]" = {}                  # przycięcia do usunięcia
         self.groups: "list[tuple[int, ...]]" = []           # formularze, których krycie ma dotyczyć całości
 
     def _change(self, node: Node) -> _Change:
@@ -108,10 +108,10 @@ class PatchSet:
             raise CannotEdit("rodzaj")
         self._change(node).text = tuple(items)
 
-    def unclip(self, node: Node) -> None:
-        """Bez własnego przycięcia (Scope): dłuższy wpis nie może zniknąć za ramką, którą miał krótszy."""
-        if node.scope is not None:
-            self._change(node).unclip = True
+    def unclip(self, clip: Clip) -> None:
+        """Bez tego przycięcia: dłuższy albo przesunięty wpis nie może zniknąć za ramką, którą miał dawny."""
+        if not clip.fixed:
+            self.loose[clip.id] = clip
 
     def add(self, res: Res) -> None:
         self.resources[res.name] = res
@@ -140,6 +140,10 @@ class PatchSet:
                 self.groups.append(inside)
                 path = inside
             paths.update(path[:k] for k in range(len(path) + 1))
+        for c in self.loose.values():
+            raw = self.dom.streams[c.path][c.start:c.end]
+            edits += [Edit(c.path, c.start + op.start, c.start + op.end, b" ") for op in lexer.operators(raw) if op.name in _CLIPPING]
+            paths.update(c.path[:k] for k in range(len(c.path) + 1))
         digests = tuple((p, hashlib.sha256(self.dom.streams[p]).hexdigest()) for p in sorted(paths))
         return Delta(self.dom.identity, digests, tuple(dict.fromkeys(edits)),
                      any(c.delete or c.image or c.text is not None for c in self.changes.values()),
@@ -150,7 +154,7 @@ class PatchSet:
         raw = self.dom.streams[path][start:end]
         if node.kind == TEXT:
             return self._text_edits(node, change, raw)
-        silent = [Edit(path, *s) for s in node.spoken] if change.delete else []
+        silent = [Edit(*s) for s in node.spoken] if change.delete else []
         state = b""
         if node.kind == PATH:
             state, raw = _split(raw)
@@ -189,11 +193,9 @@ class PatchSet:
         deleted = change.delete or text == ()
         if node.text.render >= 4 and (deleted or change.matrix or text is not None):
             raise CannotEdit("przycięcie tekstem")          # napis jest też przycięciem dla reszty strony
-        out = [Edit(path, *s) for s in node.spoken] if deleted or text is not None else []
+        out = [Edit(*s) for s in node.spoken] if deleted or text is not None else []
         if deleted:
             return [*out, Edit(path, start, end, b" " + self.deleted_text(node, raw) + b" ")]
-        if change.unclip:
-            out += self._clips(node)
         before, after = self._colors(node, change)
         if change.alpha is not None:
             new, old = alpha_state(change.alpha), alpha_state(*node.text.alphas)
@@ -209,24 +211,6 @@ class PatchSet:
         if not before:
             return out
         return [*out, Edit(path, start, start, b" " + before + b" "), Edit(path, end, end, b" " + after + b" ")]
-
-    def _clips(self, node: Node) -> "list[Edit]":
-        """Wycina przycięcia z fragmentu q … Q, w którym jest tylko ten obiekt."""
-        path, at = node.anchor.path, node.scope.at
-        out: "list[Edit]" = []
-        begin, pending = None, []
-        for op in lexer.operators(self.dom.streams[path][at:node.anchor.start]):
-            if op.name in _BUILD:
-                begin = op.start if begin is None else begin
-            elif op.name in ("W", "W*"):
-                pending.append(op)
-            elif op.name in _PAINT:
-                if pending and op.name == "n":
-                    out.append(Edit(path, at + (pending[0].start if begin is None else begin), at + op.end, b" "))
-                else:
-                    out += [Edit(path, at + p.start, at + p.end, b" ") for p in pending]
-                begin, pending = None, []
-        return out
 
     def _opened(self, node: Node, change: _Change, m: "Matrix | None") -> bytes:
         """Początek obiektu z nowym wyglądem, zamkniętego w q … Q."""
@@ -356,8 +340,7 @@ def path_code(shape) -> bytes:
     return b" ".join(b" ".join((numbers(*v), op.encode("ascii"))) if v else op.encode("ascii") for op, v in shape)
 
 
-_BUILD = ("m", "l", "c", "v", "y", "h", "re")
-_PAINT = ("n", "f", "F", "f*", "B", "B*", "b", "b*", "S", "s")
+_CLIPPING = ("m", "l", "c", "v", "y", "h", "re", "W", "W*", "n")
 _FILLS = {"f": "f", "F": "f", "f*": "f*", "B": "f", "B*": "f*", "b": "f", "b*": "f*"}
 
 

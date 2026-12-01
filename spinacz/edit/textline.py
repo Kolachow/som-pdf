@@ -16,12 +16,13 @@ import pymupdf as fitz
 from pymupdf import mupdf
 
 from . import lexer
-from .dom import PATH, TEXT, Box, Node, PageDom, mul
+from .dom import PATH, TEXT, Box, Node, PageDom, apply, mul
 from .fonts import PdfFont, family
 from .resources import keys, lookup
 
 SPACE = 0.2                                                 # tak szeroka przerwa (em) jest odstępem między wyrazami
 JOIN = 0.7                                                  # tak szeroka (em) jeszcze nie rozdziela wiersza
+WALLS = 200_000                                             # tyle bajtów ścieżek przegląda się w poszukiwaniu linii tabeli
 ASCENT, DESCENT = (0.6, 1.0), (-0.35, -0.1)                 # granice wysokości ramki (w plikach bywają dowolne liczby)
 UNKNOWN = "�"                                          # znak, którego znaczenia plik nie podaje
 # pisma, w których kształt znaku zależy od sąsiednich albo od kierunku: wpis można przesunąć i usunąć, ale nie poprawić
@@ -56,6 +57,7 @@ class Line:
     runs: "list[_Run]"
     free: bool = False                                      # bez kierunku (pismo pionowe): tylko ramka
     box: "Box | None" = None
+    tip: "_Run | None" = None                               # napis, który sięga najdalej
 
     @property
     def v(self) -> "tuple[float, float]":
@@ -67,6 +69,8 @@ class Line:
         return a * self.u[0] + b * self.v[0], a * self.u[1] + b * self.v[1]
 
     def join(self, r: _Run) -> None:
+        if r.a1 >= self.a1:
+            self.tip = r
         self.runs.append(r)
         self.a0, self.a1 = min(self.a0, r.a0), max(self.a1, r.a1)
         self.lo, self.hi = min(self.lo, r.lo + r.b - self.b), max(self.hi, r.hi + r.b - self.b)
@@ -101,10 +105,10 @@ def _run(node: Node) -> "_Run | None":
     a, b = m[4] * u[0] + m[5] * u[1], m[4] * v[0] + m[5] * v[1]
     end = a + t.advance * long * s
     rise = t.rise * abs(tall) * up * (1 if t.size > 0 else -1)
-    tall_em = t.font.ascent - t.font.descent
-    if t.font.type3 and not 0.5 <= tall_em <= 2.5 and 0.01 < tall_em < 200:      # własna miara: rozmiar wynika z wysokości znaków
+    k = _measure(t.font)
+    if k != 1.0:                                            # własna miara: rozmiar wynika z wysokości znaków
         hi, lo = t.font.ascent * em * up, t.font.descent * em * up
-        em *= tall_em / 1.2
+        em *= k
     else:
         hi = min(max(t.font.ascent, ASCENT[0]), ASCENT[1]) * em * up
         lo = min(max(t.font.descent, DESCENT[0]), DESCENT[1]) * em * up
@@ -127,12 +131,44 @@ def lines(dom: PageDom, ids) -> "list[Line]":
         buckets.setdefault((n.anchor.path, angle, r.up, n.layers), []).append(r)
     thin = []
     if any(len(runs) > 1 for runs in buckets.values()):     # linie tabeli rozdzielają komórki
+        left = WALLS
         for n in dom.nodes:
             b = n.bbox
-            if n.kind == PATH and min(b.x1 - b.x0, b.y1 - b.y0) < 2.5 and max(b.x1 - b.x0, b.y1 - b.y0) > 3:
+            if n.kind != PATH or max(b.x1 - b.x0, b.y1 - b.y0) <= 3:
+                continue
+            if min(b.x1 - b.x0, b.y1 - b.y0) < 2.5:
                 thin.append(b)
+            elif left > 0 and n.anchor.end - n.anchor.start <= left:
+                left -= n.anchor.end - n.anchor.start
+                thin += _sides(dom, n)
     for (_, angle, *_), runs in buckets.items():
         out += _Grouping(dom, runs, thin if angle % 90 == 0 else []).lines()
+    return out
+
+
+def _sides(dom: PageDom, n: Node) -> "list[Box]":
+    """Boki prostokątów i linie poziome albo pionowe jednej ścieżki."""
+    out: "list[Box]" = []
+    cur = None
+
+    def side(a: tuple, b: tuple) -> None:
+        box = Box.of([apply(n.ctm, *a), apply(n.ctm, *b)])
+        if min(box.x1 - box.x0, box.y1 - box.y0) < 0.1:
+            out.append(box)
+    for op in lexer.operators(dom.streams[n.anchor.path][n.anchor.start:n.anchor.end]):
+        v = [x for x in op.args if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        if op.name == "re" and len(v) >= 4:
+            x, y, w, h = v[-4:]
+            side((x, y), (x, y + h))
+            side((x + w, y), (x + w, y + h))
+            side((x, y), (x + w, y))
+            side((x, y + h), (x + w, y + h))
+        elif op.name in ("m", "l") and len(v) >= 2:
+            if op.name == "l" and cur is not None:
+                side(cur, (v[-2], v[-1]))
+            cur = v[-2], v[-1]
+        elif op.name in ("c", "v", "y"):
+            cur = None
     return out
 
 
@@ -208,31 +244,47 @@ class _Grouping:
 
     def _row(self, row: "list[Line]") -> "list[Line]":
         out: "list[Line]" = []
+        last = 0.0
         for x in sorted(row, key=lambda x: (x.a0, -x.a1)):
+            x.runs.sort(key=lambda r: (r.a0, r.id))
             y = out[-1] if out else None
             if y is not None and (self._echo(y, x) or self._continues(y, x)):
                 for r in x.runs:
                     y.join(r)
+                if x.runs[0].a0 < last:
+                    y.runs.sort(key=lambda r: (r.a0, r.id))
             else:
                 out.append(x)
+            last = out[-1].runs[-1].a0
         return out
 
     def _continues(self, y: Line, x: Line) -> bool:
         if max(x.em, y.em) > 1.6 * min(x.em, y.em):
             return False
-        a, b = max(y.runs, key=lambda r: r.a1), min(x.runs, key=lambda r: r.a0)
-        return self._near(a, b, x.a0 - y.a1, min(x.em, y.em), -0.3)
+        return self._near(y.tip or y.runs[0], x.runs[0], x.a0 - y.a1, min(x.em, y.em), -0.3)
 
     def _echo(self, y: Line, x: Line) -> bool:
         """Ten sam napis narysowany drugi raz prawie w tym samym miejscu (sztuczne pogrubienie, cień)."""
-        return any(_twins(self.dom, p, q) for p in y.runs for q in x.runs)
+        if x.a0 > y.a1:
+            return False
+        for q in x.runs:
+            k = bisect.bisect_left(y.runs, q.a0 - 0.2 * max(y.em, q.em), key=lambda r: r.a0)
+            while k < len(y.runs) and y.runs[k].a0 <= q.a0 + 0.2 * max(y.em, q.em):
+                if _twins(self.dom, y.runs[k], q):
+                    return True
+                k += 1
+        return False
 
 
 def _twins(dom: PageDom, p: _Run, q: _Run) -> bool:
     near = min(0.2 * p.em, 0.4 * (p.a1 - p.a0))             # dwie wąskie litery obok siebie to nie powtórzenie
     if abs(p.a0 - q.a0) > near or abs(p.b - q.b) > 0.2 * p.em or abs(p.a1 - q.a1) > 1.5 * near:
         return False
-    return bool(dom.nodes[p.id].string.strip()) and dom.nodes[p.id].string == dom.nodes[q.id].string
+    a, b = dom.nodes[p.id], dom.nodes[q.id]
+    if not a.string.strip() or a.string != b.string:
+        return False
+    s, t = a.text, b.text
+    return s.font is t.font and (s.size, s.tc, s.tw, s.th) == (t.size, t.tc, t.tw, t.th)
 
 
 # ---- znaki --------------------------------------------------------------------------------------
@@ -259,6 +311,17 @@ def shown(s: str) -> str:
             c = UNKNOWN
         out.append(c)
     return "".join(out)
+
+
+def _measure(font: PdfFont) -> float:
+    """Wielkość pisma tej czcionki przy rozmiarze 1 (Type3 bywa rysowana w punktach albo pikselach)."""
+    tall = font.ascent - font.descent
+    return tall / 1.2 if font.type3 and not 0.5 <= tall <= 2.5 and 0.01 < tall < 200 else 1.0
+
+
+def _em(node: Node) -> float:
+    """Wielkość pisma w jednostkach tekstu."""
+    return _unit(node) * _measure(node.text.font)
 
 
 def _unit(node: Node) -> float:
@@ -302,7 +365,7 @@ def cells(dom: PageDom, node: Node) -> "list[Cell]":
                 s = " "
             raw.append((data, s, _advance(node, t.font, data, g.width), before))
             before = []
-    gaps = [-sum(x for x in b if isinstance(x, float)) / 1000.0 for *_, b in raw[1:]]
+    gaps = [-sum(x for x in b if isinstance(x, float)) / 1000.0 / _measure(t.font) for *_, b in raw[1:]]
     limit = SPACE
     if len(gaps) >= 4 and sum(g >= SPACE for g in gaps) > 0.6 * len(gaps):       # rozstrzelony druk
         limit = statistics.median(gaps) + 0.15
@@ -379,10 +442,14 @@ class Typist:
 
     def _read(self, line: Line) -> Wording:
         echoes: "dict[int, int]" = {}
-        for k, q in enumerate(line.runs):
-            p = next((p for p in line.runs[:k] if p.id not in echoes and _twins(self.dom, p, q)), None)
-            if p is not None:
-                echoes[q.id] = p.id
+        for k, q in enumerate(line.runs):                   # napisy idą wzdłuż wiersza, więc powtórzenie jest tuż obok
+            for j in range(k - 1, -1, -1):
+                p = line.runs[j]
+                if q.a0 - p.a0 > 0.2 * max(line.em, p.em):
+                    break
+                if p.id not in echoes and _twins(self.dom, p, q):
+                    echoes[q.id] = p.id
+                    break
         out: "list[Cell]" = []
         last = None
         for r in line.runs:
@@ -465,7 +532,7 @@ class Typist:
             out = self._siblings[key] = []
             own = mupdf.pdf_to_num(font.obj) if font.obj is not None else 0
             if key[1]:
-                for name in dict.fromkeys(k for res in node.res for k in keys(mupdf.pdf_dict_gets(res, "Font"))
+                for name in dict.fromkeys(k for res in node.res[:1] for k in keys(mupdf.pdf_dict_gets(res, "Font"))
                                           if mupdf.pdf_is_dict(res)):
                     obj = lookup(node.res, "Font", name)
                     num = mupdf.pdf_to_num(obj) if obj is not None else 0
@@ -494,17 +561,20 @@ class Typist:
         writer = _Writer(self, w, line.em, substitute)
         order = [r for r in line.runs if r.id not in w.echoes and any(c.node == r.id for c in w.cells)]
         items, shift, moved, tail = {}, {}, 0.0, 0.0
+        own: "dict[int, list[tuple]]" = {}
+        for p in parts:
+            own.setdefault(p[0], []).append(p)
         for k, r in enumerate(order):
             tail = 0.0
             if k:
-                gap = next(i for i, c in enumerate(w.cells) if c.node == -1 and w.cells[i + 1].node == r.id)
+                gap = writer.mine[r.id][0] - 1
                 if w.cells[gap].text and gap not in kept:   # usunięty odstęp między napisami
                     moved -= w.cells[gap].adv
             node = self.dom.nodes[r.id]
-            mine = [p for p in parts if p[0] == r.id]
+            mine = own.get(r.id, [])
             if moved:
                 shift[r.id] = moved
-            if [p[1] for p in mine] != [i for i, c in enumerate(w.cells) if c.node == r.id]:
+            if [p[1] for p in mine] != writer.mine[r.id]:
                 items[r.id], d, tail = writer.write(node, mine)
                 moved += d * _along(node)
                 tail *= _along(node)
@@ -545,7 +615,7 @@ class Typist:
 
         def home(k: int) -> int:
             """Napis znaku k; przerwa należy do napisu przed nią."""
-            return w.cells[max((i for i in real if i <= k), default=real[0])].node
+            return w.cells[real[max(0, bisect.bisect_right(real, k) - 1)]].node
         kept: "set[int]" = set()
         out: "list[tuple]" = []
         near = real[0]                                      # znak, którego wygląd dostaną następne nowe
@@ -585,7 +655,12 @@ class _Writer:
         self.typist, self.w, self.substitute = typist, w, substitute
         self.foreign: "dict[str, str]" = {}
         self.lost: "list[str]" = []
-        spaces = [c.adv / (_unit(typist.dom.nodes[c.node]) if c.node >= 0 else em) for c in w.cells if c.text == " " and not c.data]
+        self.mine: "dict[int, list[int]]" = {}
+        for i, c in enumerate(w.cells):
+            if c.node >= 0:
+                self.mine.setdefault(c.node, []).append(i)
+        spaces = [c.adv / (_em(typist.dom.nodes[c.node]) if c.node >= 0 else em) for c in w.cells if c.text == " " and not c.data]
+        spaces = [s for s in spaces if 0 < s < 0.6]         # szersze to kolumny, nie odstępy
         self.space = statistics.median(spaces) if spaces else 0.25
         self.known: "dict[str, list[tuple[Node, bytes]]]" = {}
         for c in w.cells:
@@ -595,7 +670,7 @@ class _Writer:
     def write(self, node: Node, parts: "list[tuple]") -> "tuple[tuple, float, float]":
         """(elementy, o ile dłuższy napis, o ile z tego dłuższy odstęp za ostatnim znakiem) w jednostkach tekstu"""
         w, t = self.w, node.text
-        mine = [i for i, c in enumerate(w.cells) if c.node == node.id]
+        mine = self.mine[node.id]
         items: list = []
         total, cur, last, tail = 0.0, "", None, 0.0
 
@@ -631,6 +706,11 @@ class _Writer:
                                 put("", x)
                         total += _shift(node, c.before)
                     put("", c.data)
+                elif c.adv / _em(node) > JOIN:              # następna kolumna zostaje tam, gdzie była
+                    late = total - _length(node, [w.cells[j] for j in mine if j < i])
+                    adv = max(c.adv - late, min(c.adv, self.space * _em(node)))
+                    items.append(round(-adv / _unit(node) * 1000.0, 4))
+                    total += adv - c.adv
                 else:
                     items += [x for x in c.before if isinstance(x, float)]
                 total += c.adv
@@ -640,8 +720,9 @@ class _Writer:
             last = None
             got = self.typist.encoded(node, ch, self.known)
             if ch == " " and (got is None or not self._types_spaces(node)):
-                items.append(-self.space * 1000.0)
-                total += self.space * _unit(node)
+                wide = self.space * _em(node)
+                items.append(-wide / _unit(node) * 1000.0)
+                total += wide
                 tail = 0.0
                 continue
             if got is not None and not joined(ch):
@@ -666,7 +747,7 @@ class _Writer:
 
     def _foreign(self, node: Node, ch: str) -> list:
         got = None
-        if self.substitute is not None and node.text.font_name and ch.isprintable() and ch != UNKNOWN and not joined(ch):
+        if self.substitute is not None and node.text.font_name and _measure(node.text.font) == 1.0 and ch.isprintable() and ch != UNKNOWN and not joined(ch):
             got = self.substitute(node.text.font, ch)
         if got is None:
             self.lost.append(ch)

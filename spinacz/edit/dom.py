@@ -110,6 +110,20 @@ class Scope(NamedTuple):
     held: bool = False                                      # sprzed q jest też maska albo przycięcie inne niż prostokąt
 
 
+MAX_CLIPS = 64                                              # tyle przycięć jednego obiektu się pamięta
+
+
+class Clip(NamedTuple):
+    """Przycięcie: operator W albo ramka formularza."""
+    id: int
+    path: "tuple[int, ...]"
+    start: int                                              # ścieżka przycięcia razem z operatorem, który ją kończy
+    end: int
+    box: Box
+    rect: bool                                              # prostokąt o bokach równoległych do boków strony
+    fixed: bool                                             # nie da się go usunąć: rysuje też coś albo jest ramką formularza
+
+
 @dataclass(slots=True)
 class Node:
     id: int
@@ -122,7 +136,7 @@ class Node:
     layer: str = ""
     layers: "tuple[str, ...]" = ()                          # wszystkie warstwy, w których leży; „#n” – warstwa samego obrazu albo formularza
     mcid: "int | None" = None
-    spoken: "tuple[tuple[int, int, bytes], ...]" = ()       # oznaczenia z tekstem zastępczym: (start, koniec, to samo bez tekstu)
+    spoken: "tuple[tuple, ...]" = ()                        # oznaczenia z tekstem zastępczym: (strumień, start, koniec, to samo bez tekstu)
     name: str = ""                                          # zasób: obraz, formularz, cieniowanie
     xref: int = 0
     text: "TextState | None" = None
@@ -134,6 +148,7 @@ class Node:
     alpha: float = 1.0                                      # krycie (samej linii, jeżeli obiekt jest samą linią)
     clip: Box = EVERYTHING                                  # co z obiektu widać (ramka przycięcia)
     cut: bool = False                                       # to przycięcie coś z niego zabiera
+    within: "tuple[int, ...]" = ()                          # przycięcia, w których leży (PageDom.clips)
     held: bool = False                                      # rysuje się w masce albo w przycięciu innym niż prostokąt
     grouped: bool = False                                   # formularz jest grupą przezroczystości
     res: tuple = ()                                         # zasoby, z których bierze nazwy
@@ -148,6 +163,7 @@ class PageDom:
     forms: "dict[tuple[int, ...], tuple[str, int]]"         # ścieżka → (nazwa zasobu, xref)
     identity: str                                           # odcisk strony (resources.identity)
     stats: dict
+    clips: "list[Clip]" = field(default_factory=list)
 
     def hit(self, x: float, y: float, margin: float = 1.0) -> "Node | None":
         """Najwyżej położony obiekt pod punktem (układ strony PDF)."""
