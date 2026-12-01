@@ -241,6 +241,26 @@ def test_sticky_and_panel(notes_of):
     assert notes[-1].info["content"].replace("\r", "\n") == "Sprawdź to\ni tamto" and notes[-1].info["title"] == "Ewa"
 
 
+def test_kinds_of_comments_stay_at_hand(notes_of):
+    """Po zakreśleniu od razu można wybrać, co powstanie następne; wpisana treść zostaje przy zakreśleniu."""
+    e = notes_of(COMMENT)
+    box = e.d.notes
+    assert box.style_box.isVisible() and not box.kind_name.isVisible()
+    e.drag((21, 36), (80, 40), (150, 36))
+    made = e.d.layer.selected()
+    assert made is not None and box.style_box.isVisible() and box.kind_name.text() == "Zakreślenie"
+    assert box.styles[HIGHLIGHT].isChecked() and box.text.isVisible()
+    write_in(box.text, "do sprawdzenia")
+    box.styles[UNDERLINE].click()
+    assert e.d.layer.selected() is None and e.d.layer.style == UNDERLINE and box.styles[UNDERLINE].isChecked()
+    assert next(n for n in listed(e) if n.id == made.id).text == "do sprawdzenia" and not box.text.isVisible()
+    e.drag((21, 60), (80, 64), (110, 60))
+    assert e.d.layer.selected().subtype == UNDERLINE and box.kind_name.text() == "Podkreślenie"
+    box.styles[STICKY].click()
+    e.click(250, 300)
+    assert e.d.layer.selected().kind == A.NOTE and box.styles[STICKY].isChecked() and box.style_box.isVisible()
+
+
 def test_existing_comments(notes_of):
     e = notes_of(COMMENT)
     box = e.d.notes
@@ -390,6 +410,39 @@ def test_visiting_a_comment_changes_nothing(editor, tmp_path, entries):
     e.d._finish()
     assert [(n.text, n.author) for n in listed(e, A.NOTE)] == [(a.text, a.author), (b.text, b.author)]
     assert not e.d.session.changed() and e.d.layer.author == author
+
+
+@pytest.mark.parametrize("turn, corner", [(0, (1, .5)), (90, (.5, 0)), (180, (0, .5)), (270, (.5, 1))])
+@pytest.mark.parametrize("rotate", [0, 90])
+def test_list_has_an_arrow_at_its_end(editor, tmp_path, turn, corner, rotate):
+    """Strzałka na końcu pola (tam, gdzie kończy się wpis), tylko przy wypełnianiu i tylko przy listach rozwijanych."""
+    path = one_page(tmp_path / "x.pdf", f"/FT/Ch/Ff 131072/T(p)/V(a)/Opt[(a)(b)]/MK<</R {turn}>>", "/FT/Tx/T(q)", "/FT/Ch/T(r)/Opt[(a)(b)]")
+    if rotate:
+        d = fitz.open(path)
+        d[0].set_rotation(rotate)
+        d.saveIncr()
+        d.close()
+    e = editor(path=path)
+    settle(lambda: e.v._base_scale)
+
+    def arrow(name):
+        n = by_name(e, name)
+        r = e.d.layer._rect(n).boundingRect().toRect()
+        im = e.v.viewport().grab().toImage()
+        k = im.devicePixelRatio()
+        hits = [(x, y) for x in range(r.left(), r.right()) for y in range(r.top(), r.bottom())
+                if im.pixelColor(round(x * k), round(y * k)).name() == "#33486b"]
+        return hits, r
+    assert not arrow("p")[0]
+    e.v.set_tool(FORM)
+    hits, r = arrow("p")
+    assert hits and not arrow("q")[0] and not arrow("r")[0]
+    cx, cy = sum(x for x, _ in hits) / len(hits), sum(y for _, y in hits) / len(hits)
+    px, py = corner                                         # koniec wpisu w układzie strony; obrót strony zgodnie z zegarem
+    for _ in range(rotate // 90):
+        px, py = 1 - py, px
+    ex, ey = r.left() + r.width() * px, r.top() + r.height() * py
+    assert abs(cx - ex) < 18 and abs(cy - ey) < 18
 
 
 def test_copies_of_a_page_are_filled_separately(notes_of):

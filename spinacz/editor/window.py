@@ -24,7 +24,7 @@ from ..theme import Theme
 from ..widgets import BusyOverlay, apply_titlebar, set_prop
 from . import notes as nt, signature, typeset
 from .canvas import CONTENT, CROP, NODES, SELECT, EditView, plain
-from .note_props import FIELD_NAMES, MARK_NAMES, NoteBox
+from .note_props import FIELD_NAMES, NoteBox
 from .notes import COMMENT, FORM, LINK as HYPERLINK, NOTE_TOOLS
 from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, PART, RECT, TEXT, WATERMARK, WHOLE, Obj, from_json, new_id,
                       part_scale)
@@ -645,7 +645,7 @@ class EditorDialog(QDialog):
             elif not n.target:
                 hint = tr("Podaj, dokąd prowadzi odnośnik – bez tego ramka zniknie.")
         elif tool == COMMENT:
-            title = tr("Komentarz") if n is None or n.subtype not in MARK_NAMES else tr(MARK_NAMES[n.subtype])
+            title = tr("Komentarz")
             if n is None:
                 hint = tr("Kliknij miejsce na stronie.") if self.layer.style == nt.STICKY else \
                     tr("Przeciągnij po tekście strony albo kliknij dwukrotnie słowo.")
@@ -665,8 +665,9 @@ class EditorDialog(QDialog):
                              self._position(n.target) if n is not None and n.kind == A.LINK else None)
 
     def _note_styled(self, style: str, color: str) -> None:
-        if style:
+        if style:                                           # co powstanie – zaznaczony komentarz już nie jest potrzebny
             self.layer.style = style
+            self.layer.select(None)
         if color:
             n = self.layer.selected()
             self.layer.colors[n.subtype if n is not None and n.subtype in self.layer.colors else self.layer.style] = color

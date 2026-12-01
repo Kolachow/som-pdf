@@ -2,6 +2,7 @@
 Płótno (EditView) przekazuje tu zdarzenia, gdy wybrane jest jedno z tych narzędzi; historię prowadzi okno."""
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, Qt, QTimer, Signal
@@ -599,6 +600,8 @@ class NotesLayer(QObject):
             p.setPen(Qt.NoPen)
             p.setBrush(soft if n.field.fillable else off)
             p.drawPolygon(self._rect(n))
+            if n.field.type == A.CHOICE and n.field.flags & A.COMBO and n.field.fillable:
+                self._paint_arrow(p, n)
             if n.id == self.current:
                 p.setPen(QPen(QColor(FRAME), 1.8))
                 p.setBrush(Qt.NoBrush)
@@ -606,6 +609,27 @@ class NotesLayer(QObject):
         if self._entry is not None and not self._placing:
             self._placing = True
             QTimer.singleShot(0, self._replace_entry)
+
+    def _paint_arrow(self, p: QPainter, n: Note) -> None:
+        """Strzałka listy rozwijanej na końcu pola (tylko na ekranie: w pliku rysuje ją czytnik)."""
+        corners, k = list(self._rect(n)), n.turn // 90
+        o, right, low = (corners[(i + k) % 4] for i in (0, 1, 3))
+        w, h = math.hypot(right.x() - o.x(), right.y() - o.y()), math.hypot(low.x() - o.x(), low.y() - o.y())
+        side = min(h, 24.0, w * .4)
+        if side < 8:
+            return
+        p.save()
+        p.setTransform(QTransform((right.x() - o.x()) / w, (right.y() - o.y()) / w, (low.x() - o.x()) / h, (low.y() - o.y()) / h,
+                                  o.x(), o.y()), True)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#DCE5F2"))
+        edge = max(1.5, n.field.widgets[n.field.this].width / self.view._px() + 0.5)     # ramka pola zostaje widoczna
+        p.drawRect(QRectF(w - side, edge, side - edge, h - 2 * edge))
+        p.setPen(QPen(QColor("#33486B"), max(1.2, side / 14), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        x, y, s = w - side / 2, h / 2, side / 5
+        p.drawPolyline(QPolygonF([QPointF(x - s, y - s / 2), QPointF(x, y + s / 2), QPointF(x + s, y - s / 2)]))
+        p.restore()
 
     def _replace_entry(self) -> None:
         self._placing = False

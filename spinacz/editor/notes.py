@@ -54,7 +54,11 @@ class Note:
     locked: bool = False
     field: "A.Field | None" = None
     value: str = ""
-    sideways: bool = False                                  # wpis w polu leży bokiem
+    turn: int = 0                                           # o ile wpis w polu jest obrócony (zgodnie z zegarem)
+
+    @property
+    def sideways(self) -> bool:
+        return self.turn in (90, 270)
 
     def contains(self, x: float, y: float, margin: float = 0.0) -> bool:
         return self.x - margin <= x <= self.x + self.w + margin and self.y - margin <= y <= self.y + self.h + margin
@@ -105,7 +109,14 @@ def from_item(item: A.Item, page: Matrix) -> Note:
     return Note(item.kind, x, y, w, h, index=item.index, subtype=item.subtype, quads=quads, text=item.text, author=item.author,
                 date=item.date, color=item.color, target=item.target, locked=item.locked, field=item.field,
                 value=item.field.value if item.field is not None else "",
-                sideways=item.field is not None and (abs(page[0]) < abs(page[1])) != (item.field.widgets[item.field.this].rotate in (90, 270)))
+                turn=_turn(screen, item.field.widgets[item.field.this].rotate) if item.field is not None else 0)
+
+
+def _turn(screen: Matrix, rotate: int) -> int:
+    """Kierunek pisania w polu na ekranie: 0, 90, 180 albo 270 (zgodnie z zegarem)."""
+    a = math.radians(rotate)
+    vx, vy = math.cos(a), math.sin(a)
+    return round(math.degrees(math.atan2(screen[1] * vx + screen[3] * vy, screen[0] * vx + screen[2] * vy)) / 90) * 90 % 360
 
 
 def date_text(pdf_date: str) -> str:

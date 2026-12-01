@@ -141,6 +141,10 @@ class NoteBox(QWidget):
             grid.addWidget(b, k // 2, k % 2)
         v.addLayout(grid)
         self.comment_box, v = self._group()
+        self.kind_name = QLabel()
+        self.kind_name.setObjectName("PanelTitle")
+        self.kind_name.setContentsMargins(0, 8, 0, 0)
+        v.addWidget(self.kind_name)
         self.color = ColorButton(self.theme)
         self.color.picked.connect(self._color_picked)
         self.color_label = label(tr("Kolor"), self.color)
@@ -237,7 +241,7 @@ class NoteBox(QWidget):
         self._filling = True
         try:
             self.link_box.setVisible(tool == LINK and note is not None)
-            self.style_box.setVisible(tool == COMMENT and note is None)
+            self.style_box.setVisible(tool == COMMENT)
             self.comment_box.setVisible(tool == COMMENT)
             self.field_box.setVisible(tool == FORM and note is not None)
             self.btn_remove.setVisible(note is not None and tool != FORM and not note.locked)
@@ -277,6 +281,8 @@ class NoteBox(QWidget):
         for s, b in self.styles.items():
             b.setChecked(s == style)
         own = n is None or n.kind in (A.MARK, A.NOTE) and (n.kind == A.NOTE or n.subtype in MARK_NAMES)
+        self.kind_name.setText(tr(MARK_NAMES[n.subtype]) if n is not None and n.subtype in MARK_NAMES else tr("Komentarz"))
+        self.kind_name.setVisible(n is not None)
         for w in (self.color, self.color_label):
             w.setVisible(own)
             w.setEnabled(n is None or not n.locked)
