@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QGlyphRun, QImage, QPainter, QPainterPath, QRawFont, QTextBlockFormat,
-                           QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextOption)
+                           QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextLine, QTextOption)
 
 from ..edit.overlay import Res
 from ..edit.patch import numbers as exact
@@ -184,15 +184,38 @@ def runs(o: Obj) -> "list[Run]":
         text = block.text()
         units = text.encode("utf-16-le", "surrogatepass")               # Qt liczy znaki w jednostkach UTF-16
         at = lay.position()
-        found = lay.glyphRuns(0, len(units) // 2, QTextLayout.GlyphRunRetrievalFlag.RetrieveAll) if text else ()
-        stops = _stops(lay, [g.stringIndexes() for g in found], len(units) // 2)
-        for g in found:
+        found = [(g, where) for i in range(lay.lineCount()) for g, where in _line(lay.lineAt(i))]
+        stops = _stops(lay, [where for _, where in found], len(units) // 2)
+        for g, where in found:
             font = g.rawFont()
             idx, pos = g.glyphIndexes(), g.positions()
             glyphs = [(gid, (p.x() + at.x()) / K, (p.y() + at.y()) / K, s)
-                      for gid, p, s in zip(idx, pos, _clusters(units, g.stringIndexes(), len(idx), stops))]
+                      for gid, p, s in zip(idx, pos, _clusters(units, where, len(idx), stops))]
             out.append(Run(font, font.pixelSize() / K, glyphs, g, (at.x(), at.y())))
         block = block.next()
+    return out
+
+
+def _line(line: QTextLine) -> "list[tuple[QGlyphRun, list[int]]]":
+    """Glify wiersza i miejsca ich znaków w tekście."""
+    flags = QTextLayout.GlyphRunRetrievalFlag.RetrieveAll
+    found = [(g, list(g.stringIndexes())) for g in line.glyphRuns(line.textStart(), line.textLength(), flags)]
+    starts = [where[0] for _, where in found if where]
+    if len(set(starts)) == len(starts):
+        return found
+    # gdy znak pochodzi z czcionki zastępczej, Qt podaje miejsca następnych kawałków od początku wyrazu – trzeba zapytać o każdy znak
+    def key(gid, p) -> tuple:
+        return gid, round(p.x(), 2), round(p.y(), 2)
+    at: "dict[tuple, int]" = {}
+    for i in range(line.textStart(), line.textStart() + line.textLength()):
+        for g in line.glyphRuns(i, 1, flags):
+            for gid, p in zip(g.glyphIndexes(), g.positions()):
+                at.setdefault(key(gid, p), i)
+    out = []
+    for g, where in found:
+        if where and starts.count(where[0]) > 1:
+            where = [at.get(key(gid, p), w) for gid, p, w in zip(g.glyphIndexes(), g.positions(), where)]
+        out.append((g, where))
     return out
 
 
@@ -248,7 +271,7 @@ class FontPool:
         self._fonts: "OrderedDict[tuple, _Font]" = OrderedDict()
 
     def of(self, font: QRawFont) -> "_Font":
-        key = (font.familyName(), font.styleName(), font.weight(), font.style().value)
+        key = _key(font)
         f = self._fonts.get(key)
         if f is None:
             f = self._fonts[key] = _Font(font)
@@ -259,6 +282,13 @@ class FontPool:
             f = self.of(r.font)
             for gid, _, _, s in r.glyphs:
                 f.use(gid, s)
+
+
+_made: "OrderedDict[tuple, list]" = OrderedDict()           # ten sam napis na wielu stronach = ta sama część czcionki
+
+
+def _key(font: QRawFont) -> tuple:
+    return font.familyName(), font.styleName(), font.weight(), font.style().value
 
 
 class _Font:
@@ -281,12 +311,18 @@ class _Font:
     def parts(self) -> "list[tuple[Res, dict[int, bytes]]]":
         """[(zasób, {glif: kod})] – Type3 mieści najwyżej 255 glifów, więc bywa ich kilka."""
         if self._parts is None:
-            gids = sorted(self.used)
-            if self.truetype:
-                self._parts = [(_truetype(self.raw, self.used, self.upem), {g: struct.pack(">H", g) for g in gids})]
-            else:
-                self._parts = [(_type3(self.raw, part, self.used), {g: bytes([i + 1]) for i, g in enumerate(part)})
-                               for part in (gids[i:i + 255] for i in range(0, len(gids), 255))]
+            key = (*_key(self.raw), tuple(sorted(self.used.items())))
+            self._parts = _made.get(key)
+            if self._parts is None:
+                gids = sorted(self.used)
+                if self.truetype:
+                    parts = [(_truetype(self.raw, self.used, self.upem), {g: struct.pack(">H", g) for g in gids})]
+                else:
+                    parts = [(_type3(self.raw, part, self.used), {g: bytes([i + 1]) for i, g in enumerate(part)})
+                             for part in (gids[i:i + 255] for i in range(0, len(gids), 255))]
+                self._parts = _made[key] = parts
+                while len(_made) > 50:
+                    _made.popitem(last=False)
         return self._parts
 
     def advance(self, gid: int) -> float:
@@ -489,32 +525,55 @@ def _show(name: str, size: float, glyphs, codes, font: _Font) -> bytes:
     out = [f"BT /{name} ".encode() + numbers(size) + b" Tf"]
     i = 0
     while i < len(order):
-        _, x, y, _ = order[i]
-        parts, at, line = [], x, []
+        y = order[i][2]
+        line = []
         while i < len(order) and abs(order[i][2] - y) < 5e-4:
-            gid, gx, _, s = order[i]
-            line.append(s)
-            shift = (at - gx) * 1000 / size
-            if abs(shift) >= 0.05:
-                parts.append(numbers(round(shift, 1)))
-                at -= round(shift, 1) * size / 1000
-            parts.append(b"<" + codes[gid].hex().encode() + b">")
-            at += _advance(font, gid) * size / 1000
+            line.append(order[i])
             i += 1
-        show = numbers(1, 0, 0, -1, x, y) + b" Tm [" + b"".join(parts) + b"] TJ"
-        if not all(line):                                   # znak z kilku glifów: co to za tekst, mówi ActualText
-            text = "".join(g[3] for g in glyphs if abs(g[2] - y) < 5e-4)
-            show = f"/Span <</ActualText <FEFF{_pdf_string(text)}>>> BDC ".encode() + show + b" EMC"
-        out.append(show)
+        first, last, text = _unclear([g for g in glyphs if abs(g[2] - y) < 5e-4], line, font)
+        out.append(numbers(1, 0, 0, -1, line[0][1], y) + b" Tm")
+        at = line[0][1]
+        for a, b in ((0, first), (first, last), (last, len(line))):
+            parts = []
+            for gid, gx, _, _ in line[a:b]:
+                shift = (at - gx) * 1000 / size
+                if abs(shift) >= 0.05:
+                    parts.append(numbers(round(shift, 1)))
+                    at -= round(shift, 1) * size / 1000
+                parts.append(b"<" + codes[gid].hex().encode() + b">")
+                at += _advance(font, gid) * size / 1000
+            if not parts:
+                continue
+            show = b"[" + b"".join(parts) + b"] TJ"
+            if a == first and text is not None:
+                show = f"/Span <</ActualText <FEFF{_pdf_string(text)}>>> BDC ".encode() + show + b" EMC"
+            out.append(show)
     out.append(b"ET")
     return b"\n".join(out)
+
+
+def _unclear(reading, line, font: _Font) -> "tuple[int, int, str | None]":
+    """Część wiersza, której tekstu nie oddają same glify (znak z kilku glifów, glif o różnych znaczeniach), i jej tekst.
+
+    Kolejność czytania: reading, kolejność na stronie: line.
+    """
+    bad = [k for k, g in enumerate(reading) if not g[3] or font.used.get(g[0]) != g[3]]
+    if not bad:
+        return 0, 0, None
+    a, b = bad[0], bad[-1] + 1
+    while a > 0 and not reading[a][3]:                      # tekst całego znaku ma jego pierwszy glif
+        a -= 1
+    where = sorted(line.index(g) for g in reading[a:b])
+    if where != list(range(where[0], where[-1] + 1)):
+        a, b, where = 0, len(reading), [0, len(line) - 1]
+    return where[0], where[-1] + 1, "".join(g[3] for g in reading[a:b])
 
 
 _advances: "dict[tuple, float]" = {}
 
 
 def _advance(font: _Font, gid: int) -> float:
-    key = (font.raw.familyName(), font.raw.styleName(), font.raw.weight(), gid)
+    key = (*_key(font.raw), gid)
     if key not in _advances:
         _advances[key] = float(f"{font.advance(gid):.4g}")  # dokładnie tyle, ile wpisano w szerokościach
     return _advances[key]

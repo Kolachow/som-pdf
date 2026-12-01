@@ -109,6 +109,7 @@ class RenderService(QObject):
 
         self._cond = threading.Condition()
         self._control: deque = deque()
+        self._sent: set = set()                  # (sid, zasób) wysłane do obecnego procesu
         self._previews: "OrderedDict[tuple, tuple]" = OrderedDict()
         self._queue: deque = deque()
         self._pending: set = set()
@@ -147,8 +148,18 @@ class RenderService(QObject):
     def add_version(self, src: SourceDoc, pno: int) -> None:
         """Nowa wersja strony (edycja) – proces rysujący wykonuje ją na swoim egzemplarzu."""
         with self._cond:
-            self._control.append(("version", src.sid, pno, src.versions[pno - src.page_count]))
+            self._control.append(self._version_msg(src, pno - src.page_count))
             self._cond.notify()
+
+    def _version_msg(self, src: SourceDoc, k: int) -> tuple:
+        """Zasoby (czcionki, obrazy), które proces już ma, idą bez zawartości."""
+        v = src.versions[k]
+        if v.overlay is not None:
+            res = v.overlay.resources
+            slim = tuple(r._replace(objects=()) if (src.sid, r.name) in self._sent else r for r in res)
+            self._sent.update((src.sid, r.name) for r in res)
+            v = v._replace(overlay=v.overlay._replace(resources=slim))
+        return "version", src.sid, src.page_count + k, v
 
     def forget_source(self, sid: int) -> None:
         with self._cond:
@@ -330,11 +341,12 @@ class RenderService(QObject):
             # po (ponownym) starcie otwórz wszystkie znane dokumenty przed innymi poleceniami
             pending_opens = {c[1] for c in self._control if c[0] == "open"}
             reopen = []
+            self._sent.clear()
             for sid, src in self._opened.items():
                 if sid not in pending_opens:
                     reopen.append(self._open_msg(src))
                     # te same wersje mogą jeszcze czekać w kolejce – proces wykona każdą raz
-                    reopen += [("version", sid, src.page_count + k, v) for k, v in enumerate(list(src.versions))]
+                    reopen += [self._version_msg(src, k) for k in range(len(src.versions))]
             self._control = deque(reopen + list(self._control))
             self._ready = True
             self._cond.notify_all()

@@ -392,6 +392,10 @@ class WatermarkDialog(QDialog):
         self._show()
         self._check()
 
+    def done(self, result: int) -> None:
+        self._settle.stop()
+        super().done(result)
+
     def _finish(self, remove: bool) -> None:
         pages = self._wanted()
         if pages:

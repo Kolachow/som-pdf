@@ -25,12 +25,19 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - **Dzielenie** – *Podziel…* (`Ctrl+Shift+S`): według zakresów (`1-3, 4-6, 7-`, `+` łączy fragmenty),
   co N stron, na równe części, każda strona osobno, w miejscach cięć (`K` wstawia cięcie za stroną) albo
   tylko zaznaczone strony. Nazwy plików według wzorca `{nazwa}_{nr}` (także `{od}`, `{do}`).
+- **Edycja strony** – *Edytuj stronę* (`Ctrl+E`, ołówek nad nowym dokumentem): tekst, obraz albo strona innego pliku, linie,
+  strzałki, ramki, rysowanie ręczne, **znak wodny** na wybranych stronach i **podpis** (narysowany, wpisany albo z obrazka).
+  Wszystko, co dopiszesz, można później przesunąć, zmienić i usunąć – także po zapisaniu pliku. Treść strony zostaje
+  nietknięta, więc zakrycie czegoś nie usuwa tego z pliku.
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
 - **Udostępnianie** – arkusz *Udostępnij* Windows, nowa wiadomość e-mail z załącznikiem, kopiowanie pliku, otwarcie
   w innym programie albo przeciągnięcie pliku prosto z przycisku. Nic nie zostaje wysłane bez okna, w którym to
   potwierdzasz.
 - Motyw jasny i ciemny, skróty klawiszowe pod `F1`.
+
+Zapamiętane podpisy są tylko na Twoim komputerze, w `%LOCALAPPDATA%\SoMPDF\signatures` (zostają po usunięciu programu).
+Podpis narysowany jest obrazem – to nie podpis elektroniczny z certyfikatem.
 
 Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą). Wszystko dzieje się na
 Twoim komputerze – program łączy się z Internetem tylko po numer wersji i plik aktualizacji (GitHub); można to wyłączyć.
@@ -134,8 +141,10 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
 - `spinacz/importers/` – rozpoznawanie i zamiana innych formatów na strony PDF, zawsze w osobnym procesie: obrazy
   (`raster.py`), SVG (`svg.py`), EPS/PostScript i PCL (`ghost.py`, GhostPDL w trybie SAFER, biblioteka ładowana tylko
   w procesie pomocniczym po sprawdzeniu sumy kontrolnej).
-- `spinacz/edit/` – prototyp edycji treści (jeszcze bez okna): odczyt strony jako listy obiektów i zmiany najmniejszej
-  liczby bajtów, odtwarzalne w innym procesie.
+- `spinacz/edit/` – `overlay.py`: obiekty dopisane do strony jako nowa wersja strony (osobne, oznaczone fragmenty; strumienie
+  oryginału zostają co do bajtu); reszta to prototyp edycji samej treści (jeszcze bez okna).
+- `spinacz/editor/` – okno *Edytuj stronę*: obiekty (`objects.py`), skład tekstu i osadzanie potrzebnych znaków czcionek
+  (`typeset.py`), wspólne kształty ekranu i pliku (`draw.py`), płótno (`canvas.py`), cofanie (`session.py`), znak wodny, podpis.
 - `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI
   (`gdi.py`), więc sterownik drukarki nie działa w oknie programu; okno *Drukuj*: `spinacz/print_dialog.py`.
 - `spinacz/sharing/` – arkusz *Udostępnij* Windows (`winshare.py`), poczta przez Simple MAPI w osobnym procesie (`mail.py`),

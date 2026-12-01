@@ -1174,6 +1174,12 @@ def print_allowed(src: SourceDoc) -> bool:
         return bool(src.doc.permissions & fitz.PDF_PERM_PRINT)
 
 
+def modify_allowed(src: SourceDoc) -> bool:
+    """Czy właściciel pliku pozwala zmieniać treść stron (plik otwarty hasłem właściciela pozwala zawsze)."""
+    with FITZ_LOCK:
+        return bool(src.doc.permissions & fitz.PDF_PERM_MODIFY)
+
+
 def is_owner_password(src: SourceDoc, password: str) -> bool:
     """Sprawdzane na osobnym egzemplarzu: nieudana próba nie może zepsuć otwartego dokumentu."""
     with FITZ_LOCK:

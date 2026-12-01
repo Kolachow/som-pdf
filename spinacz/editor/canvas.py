@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsTextItem, QGraphicsView
 from ..edit.dom import apply, inverse
 from ..preview import PageView
 from . import draw, typeset
-from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, RECT, TEXT, Obj, ink, new_id, normalized)
+from .objects import (ARROW, ELLIPSE, IMAGE, INK, LINE, LINES, MIN_SIZE, RECT, TEXT, WATERMARK, Obj, ink, new_id, normalized)
 
 SELECT = "select"
 TOOLS = (SELECT, TEXT, RECT, ELLIPSE, LINE, ARROW, INK)
@@ -21,8 +21,15 @@ REACH = 6                                                   # px – jak blisko 
 TURN = 26                                                   # px – odległość uchwytu obrotu
 FRAME = "#3B73B9"                                           # kartka jest biała w obu motywach
 SNAP = 6                                                    # px
+MAX_TEXT = 20000
 PASTE_STEP = 12.0                                           # pt
 BOX = ((0, 0), (.5, 0), (1, 0), (1, .5), (1, 1), (.5, 1), (0, 1), (0, .5))
+
+
+def plain(text: str) -> str:
+    """Tekst bez znaków sterujących (tabulator → odstępy)."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
+    return "".join(c for c in text if c == "\n" or c >= " ")[:MAX_TEXT]
 
 
 class _TextItem(QGraphicsTextItem):
@@ -43,15 +50,18 @@ class _TextItem(QGraphicsTextItem):
             e.accept()
             return
         if e.matches(QKeySequence.Paste):                   # sam tekst, bez cudzego formatowania
-            self.textCursor().insertText(QGuiApplication.clipboard().text())
+            self.textCursor().insertText(plain(QGuiApplication.clipboard().text()))
             e.accept()
             return
         super().keyPressEvent(e)
 
     def dropEvent(self, e) -> None:
         if e.mimeData().hasText():
-            self.textCursor().insertText(e.mimeData().text())
+            self.textCursor().insertText(plain(e.mimeData().text()))
         e.accept()
+
+    def contextMenuEvent(self, e) -> None:
+        e.accept()                                          # menu Qt wkleja z formatowaniem
 
     def focusOutEvent(self, e) -> None:
         super().focusOutEvent(e)
@@ -66,6 +76,9 @@ class EditView(PageView):
     toolChanged = Signal(str)
     filesDropped = Signal(object, object)                   # ścieżki, punkt strony
     pasteRequested = Signal()
+    copyRequested = Signal()
+    cutRequested = Signal()
+    watermarkRequested = Signal()                           # dwuklik na znaku wodnym
     navigate = Signal(int)
 
     def __init__(self, render, ws, theme, images: draw.Images, parent=None) -> None:
@@ -209,7 +222,6 @@ class EditView(PageView):
         typeset.setup(d, o)
         d.setPlainText(o.text)
         self._restyle()
-        d.setUndoRedoEnabled(True)
         d.contentsChanged.connect(self._text_changed)
         item.left.connect(self.finish_text)
         self.scene_.addItem(item)
@@ -227,14 +239,14 @@ class EditView(PageView):
     def _restyle(self) -> None:
         d = self._item.document()
         d.blockSignals(True)
-        undo = d.isUndoRedoEnabled()
+        d.setUndoRedoEnabled(False)                         # cofanie w polu dotyczy samego tekstu
         typeset.style(d, self._editing)
         c = self._item.textCursor()
         ch = c.charFormat()
         ch.setFont(typeset.qfont(self._editing))
         ch.setForeground(QColor(self._editing.color))
         c.setCharFormat(ch)
-        d.setUndoRedoEnabled(undo)
+        d.setUndoRedoEnabled(True)
         d.blockSignals(False)
         self._text_changed()
 
@@ -518,7 +530,10 @@ class EditView(PageView):
             super().mouseDoubleClickEvent(e)
             return
         o = self._hit(e.position()) if self.tool == SELECT and not self.locked else None
-        if o is not None and o.kind == TEXT:
+        if o is not None and o.role == WATERMARK:
+            self._drag = None
+            self.watermarkRequested.emit()
+        elif o is not None and o.kind == TEXT:
             self._drag = None
             self.begin_text(o)
         e.accept()
@@ -641,7 +656,7 @@ class EditView(PageView):
             new = replace(o, w=max(x1 - x0, 3 * MIN_SIZE), wrap=True)
             new = typeset.measured(replace(new, align=o.align))
             return _anchored(o, new, (1 - hx, 0))
-        keep = corner and (o.kind in (TEXT, IMAGE, INK) or o.role) != bool(mods & Qt.ShiftModifier) or o.kind == TEXT
+        keep = o.kind == TEXT or corner and (o.kind in (IMAGE, INK) or bool(o.role)) != bool(mods & Qt.ShiftModifier)
         if keep:
             s = max((x1 - x0) / o.w, (y1 - y0) / o.h)
             if o.kind == TEXT:
@@ -673,8 +688,16 @@ class EditView(PageView):
         return replace(o, x=x0, y=y0, w=x1 - x0, h=y1 - y0)
 
     # ------------------------------------------------------------- klawiatura
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        return False if self.editing else super().focusNextPrevChild(forward)     # Tab w tekście to odstęp
+
     def keyPressEvent(self, e) -> None:
         if self.editing:
+            if e.key() in (Qt.Key_Tab, Qt.Key_Backtab):     # scena przeniosłaby fokus
+                if e.key() == Qt.Key_Tab:
+                    self._item.textCursor().insertText("    ")
+                e.accept()
+                return
             super().keyPressEvent(e)
             return
         key, mods = e.key(), e.modifiers()
@@ -696,7 +719,9 @@ class EditView(PageView):
             self.delete_selected()
         elif key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_F2):
             sel = self.selected()
-            if len(sel) == 1 and sel[0].kind == TEXT:
+            if len(sel) == 1 and sel[0].role == WATERMARK:
+                self.watermarkRequested.emit()
+            elif len(sel) == 1 and sel[0].kind == TEXT:
                 self.begin_text(sel[0])
         elif key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down) and self.selection:
             self._nudge(key, 10.0 if mods & Qt.ShiftModifier else 1.0)
@@ -710,6 +735,10 @@ class EditView(PageView):
             self.duplicate_selected()
         elif e.matches(QKeySequence.Paste):
             self.pasteRequested.emit()
+        elif e.matches(QKeySequence.Copy):
+            self.copyRequested.emit()
+        elif e.matches(QKeySequence.Cut):
+            self.cutRequested.emit()
         else:
             e.ignore()
             return

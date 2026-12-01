@@ -164,6 +164,8 @@ def _install(doc: fitz.Document, res: Res):
     known = doc.__dict__.setdefault("_som_resources", {})
     num = known.get(res.name)
     if num is None:
+        if not res.objects:
+            raise KeyError(res.name)                        # miał już tu być (render.RenderService._version_msg)
         nums = [mupdf.pdf_create_object(pdf) for _ in res.objects]
         for n, (text, data) in zip(nums, res.objects):
             mupdf.pdf_update_object(pdf, n, _parse(_REF.sub(lambda m: f"{nums[int(m.group(1))]} 0 R", text), pdf))

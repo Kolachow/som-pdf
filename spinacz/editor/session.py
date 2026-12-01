@@ -23,6 +23,7 @@ class Page:
     objs: "tuple[Obj, ...]" = ()
     ready: "dict[Obj, tuple[ov.Piece, list[ov.Res]]]" = field(default_factory=dict)
     kept: ov.Overlay = ov.Overlay()                         # obiekty, których ta wersja programu nie rozumie – zostają
+    broken: bool = False                                    # tej strony nie da się zmienić
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,11 @@ class Session:
     def page(self, item: PageItem) -> Page:
         p = self.pages.get(item.uid)
         if p is None:
-            p = self.pages[item.uid] = self._load(item)
+            try:
+                p = self._load(item)
+            except Exception:                               # np. uszkodzona strona
+                p = Page(item, item.page, (1.0, 0.0, 0.0, 1.0, 0.0, 0.0), broken=True)
+            self.pages[item.uid] = p
         return p
 
     def _load(self, item: PageItem) -> Page:
@@ -157,12 +162,19 @@ class Session:
         overlay = self._overlay(page, under)
         if not overlay.pieces:
             return page.base
-        return self.version(self.ws.source(item.sid), ov.Version(page.base, overlay))
+        try:
+            return self.version(self.ws.source(item.sid), ov.Version(page.base, overlay))
+        except Exception:
+            page.broken = True
+            return page.base
 
-    def result(self) -> "dict[int, int]":
+    def result(self, progress=None) -> "dict[int, int]":
         """{uid: numer nowej wersji strony} dla zmienionych stron."""
         out = {}
-        for page in self.changed():
+        pages = self.changed()
+        for i, page in enumerate(pages):
+            if progress is not None:
+                progress(i, len(pages))
             src = self.ws.source(page.item.sid)
             overlay = self._overlay(page, self._undo[-1].objs[page.item.uid])
             if not overlay.pieces:

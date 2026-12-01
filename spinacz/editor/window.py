@@ -1,24 +1,25 @@
 """Okno edycji stron: dopisywanie tekstu, obrazów, figur, znaku wodnego i podpisu."""
 from __future__ import annotations
 
+import json
 import os
 import time
 from dataclasses import replace
 
 from PySide6.QtCore import QEventLoop, QMimeData, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon, QImage, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QMenu, QMessageBox, QPushButton,
-                               QToolButton, QVBoxLayout, QWidgetAction)
+from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLineEdit, QMenu,
+                               QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
-from .. import APP_NAME, icons
+from .. import APP_NAME, icons, pdfcore
 from ..i18n import keys, tr
 from ..pdfcore import FITZ_LOCK, PageItem, PdfError
 from ..preview import PreviewEntry, PreviewPanel
 from ..theme import Theme
 from ..widgets import BusyOverlay, apply_titlebar, set_prop
 from . import signature, typeset
-from .canvas import SELECT, EditView
-from .objects import ARROW, ELLIPSE, IMAGE, INK, LINE, RECT, TEXT, WATERMARK, Obj
+from .canvas import SELECT, EditView, plain
+from .objects import ARROW, ELLIPSE, IMAGE, INK, LINE, RECT, TEXT, WATERMARK, Obj, from_json, new_id
 from .props import KIND_NAMES, Props
 from .session import Session
 from .watermark import WatermarkDialog
@@ -29,10 +30,33 @@ PART = 0.6                                                  # nowy obraz zajmuje
 _clipboard: "list[tuple[Obj, object]]" = []                 # skopiowane obiekty i zasoby ich obrazów
 
 
+STYLE_FIELDS = {"font": str, "size": float, "bold": bool, "italic": bool, "underline": bool, "spacing": float, "color": str,
+                "stroke": str, "width": float, "dash": str, "fill": str, "opacity": float, "align": str}
+
+
 def default_styles(rtl: bool) -> "dict[str, Obj]":
     text = Obj(TEXT, 0, 0, 1, 1, size=14.0, font="", align="right" if rtl else "left")
     figures = {k: Obj(k, 0, 0, 1, 1) for k in (RECT, ELLIPSE, LINE, ARROW)}
     return {TEXT: text, **figures, INK: Obj(INK, 0, 0, 1, 1, stroke="#203080", width=2.0)}
+
+
+def load_styles(styles: "dict[str, Obj]", data: str) -> "dict[str, Obj]":
+    """Wygląd zapamiętany z poprzedniej edycji (błędne wpisy pomijamy)."""
+    try:
+        saved = json.loads(data or "{}")
+        for kind, values in saved.items():
+            kw = {k: STYLE_FIELDS[k](v) for k, v in values.items() if k in STYLE_FIELDS}
+            o = from_json(json.dumps({"m": [1, 0, 0, 1, 0, 0], "o": {"kind": kind, "x": 0, "y": 0, "w": 1, "h": 1, **kw}}),
+                          (1.0, 0.0, 0.0, 1.0, 0.0, 0.0))
+            if kind in styles and o is not None:
+                styles[kind] = replace(o, opacity=max(0.05, o.opacity))
+    except (AttributeError, TypeError, ValueError):
+        pass
+    return styles
+
+
+def dump_styles(styles: "dict[str, Obj]") -> str:
+    return json.dumps({k: {f: getattr(o, f) for f in STYLE_FIELDS} for k, o in styles.items()})
 
 
 class EditorDialog(QDialog):
@@ -50,32 +74,41 @@ class EditorDialog(QDialog):
         self.setModal(True)
 
         self.view = EditView(render, ws, theme, self.session.images, self)
+        self.settings = getattr(parent, "settings", None)
         self.view.styles = default_styles(QApplication.layoutDirection() == Qt.RightToLeft)
+        if self.settings is not None:
+            load_styles(self.view.styles, self.settings.value("edit/styles", "", type=str))
         self.view.setLayoutDirection(Qt.LeftToRight)
         self.panel = PreviewPanel(render, ws, theme, parent=self, view=self.view)
         self.props = Props(theme, self)
         self._build()
         self.overlay = BusyOverlay(self, theme)
         self.overlay.cancelRequested.connect(self._stop_loading)
-        self._cancel = False
+        self._cancel = self._busy = False
 
         self.view.committed.connect(self._committed)
         self.view.selectionChanged.connect(self._refresh)
         self.view.toolChanged.connect(self._tool_changed)
         self.view.filesDropped.connect(lambda paths, at: self._insert_files(paths, at))
         self.view.pasteRequested.connect(self.paste)
+        self.view.copyRequested.connect(self.copy)
+        self.view.cutRequested.connect(self.cut)
+        self.view.watermarkRequested.connect(self._watermark)
         self.view.navigate.connect(self._navigate)
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu)
         self.panel.navigateRequested.connect(self._navigate)
         self.props.changed.connect(self._props_changed)
         self.props.command.connect(self._command)
+        self.props.unlock.connect(self._unlock)
         self._settle = QTimer(self)
         self._settle.setSingleShot(True)
         self._settle.setInterval(250)
         self._settle.timeout.connect(self._show_under)
         for seq, fn in ((QKeySequence.Undo, self.undo), (QKeySequence("Ctrl+Y"), self.redo),
-                        (QKeySequence("Ctrl+Shift+Z"), self.redo), (QKeySequence("Ctrl+Return"), self.accept)):
+                        (QKeySequence("Ctrl+Shift+Z"), self.redo), (QKeySequence("Ctrl+Return"), self.accept),
+                        (QKeySequence("Ctrl++"), self.view.zoom_in), (QKeySequence("Ctrl+="), self.view.zoom_in),
+                        (QKeySequence("Ctrl+-"), self.view.zoom_out), (QKeySequence("Ctrl+0"), self.view.fit_page)):
             QShortcut(seq, self).activated.connect(fn)
         self._check_tool(SELECT)
         self.show_page(row)
@@ -180,8 +213,15 @@ class EditorDialog(QDialog):
         objs = self.session.objs(it)
         detail = tr("{name}, s. {page}", name=src.name, page=src.origin(it.page) + 1)
         self._label = (tr("Strona {n} z {count}", n=row + 1, count=len(self.items)), detail)
+        self.view.locked = self._locked(it)
         self.view.load(objs, selection)
         self._show_under()
+        self.view.locked = self._locked(it)                 # dopiero wyświetlanie mogło pokazać, że strona jest uszkodzona
+        if self.view.locked:
+            self.view.set_tool(SELECT)
+            self.view.select(())
+        for b in self.tools.values():
+            b.setEnabled(not self.view.locked)
         self._refresh()
 
     def _show_under(self) -> None:
@@ -204,9 +244,37 @@ class EditorDialog(QDialog):
         self._buttons()
 
     def _refresh(self) -> None:
-        tool = self.view.styles.get(self.view.tool) if not self.view.selected() else None
-        self.props.show_objects(self.view.selected(), tool, len(self.items))
+        if self.view.locked:
+            src = self.ws.source(self.item.sid)
+            broken = self.session.page(self.item).broken
+            self.props.show_locked(tr("Tej strony nie da się zmieniać.") if broken else
+                                   tr("Właściciel pliku „{name}” nie pozwala go zmieniać.", name=src.name), not broken)
+        else:
+            tool = self.view.styles.get(self.view.tool) if not self.view.selected() else None
+            self.props.show_objects(self.view.selected(), tool)
         self._buttons()
+
+    def _locked(self, item: PageItem) -> bool:
+        src = self.ws.source(item.sid)
+        if self.session.page(item).broken:
+            return True
+        if getattr(src, "edit_unlocked", None) is None:
+            src.edit_unlocked = pdfcore.modify_allowed(src)
+        return not src.edit_unlocked
+
+    def _unlock(self) -> None:
+        src = self.ws.source(self.item.sid)
+        text = tr("Właściciel pliku „{name}” nie pozwala go zmieniać. Aby zmieniać strony, podaj hasło właściciela.\n\nHasło:",
+                  name=src.name)
+        while True:
+            pw, ok = QInputDialog.getText(self, tr("Zmiany zablokowane"), text, QLineEdit.Password)
+            if not ok:
+                return
+            if pdfcore.is_owner_password(src, pw):
+                src.edit_unlocked = True
+                self.show_page(self.row)
+                return
+            text = tr("To nie jest hasło właściciela pliku „{name}”.\n\nHasło:", name=src.name)
 
     def _buttons(self) -> None:
         self.btn_undo.setEnabled(self.session.can_undo)
@@ -252,10 +320,14 @@ class EditorDialog(QDialog):
         self.view.setFocus()
 
     def undo(self) -> None:
+        if self._busy:
+            return
         self.view.finish_text()
         self._travel(self.session.undo())
 
     def redo(self) -> None:
+        if self._busy:
+            return
         self.view.finish_text()
         self._travel(self.session.redo())
 
@@ -285,7 +357,7 @@ class EditorDialog(QDialog):
 
     def _image_from(self, path: str, parent) -> "tuple[str, float, float] | None":
         try:
-            return self._load_image(path)
+            return self._load_image(path, parent)
         except PdfError as exc:
             QMessageBox.warning(parent, APP_NAME, str(exc))
         except (RuntimeError, ValueError):
@@ -301,21 +373,44 @@ class EditorDialog(QDialog):
         for path in paths:
             got = self._image_from(path, self)
             if got is not None:
-                self.place_image(*got, at)
+                x, y = at or self.view.center_point()
+                self.place_image(*got, (x, y))
+                at = (x + 12.0, y + 12.0)                   # następny plik trochę dalej
 
-    def _load_image(self, path: str) -> "tuple[str, float, float] | None":
-        self._cancel = False
+    def _load_image(self, path: str, parent) -> "tuple[str, float, float] | None":
+        """Wczytuje plik; okno parent czeka wtedy pod nakładką z przyciskiem Anuluj."""
+        if self._busy:
+            return None
+        overlay = self.overlay if parent is self else BusyOverlay(parent, self.theme)
+        if overlay is not self.overlay:
+            overlay.cancelRequested.connect(self._stop_loading)
+        waiting: "list[QWidget]" = []
         started = time.monotonic()
+        self._cancel, self._busy = False, True
 
         def pump() -> None:
-            if not self.overlay.isVisible() and not self._cancel and time.monotonic() - started > 0.4:
-                self.overlay.start(tr("Wczytywanie plików…"), os.path.basename(path))
-            QApplication.processEvents(QEventLoop.AllEvents, 30)
+            if overlay.isVisible() or self._cancel:
+                QApplication.processEvents(QEventLoop.AllEvents, 30)
+            else:
+                QApplication.processEvents(QEventLoop.ExcludeUserInputEvents, 30)
+                if time.monotonic() - started > 0.4:
+                    overlay.start(tr("Wczytywanie plików…"), os.path.basename(path))
+                    waiting.extend(w for w in parent.findChildren(QWidget, options=Qt.FindDirectChildrenOnly)
+                                   if w is not overlay and not w.isWindow() and w.isEnabled())
+                    for w in waiting:
+                        w.setEnabled(False)
+            if not parent.isVisible():
+                self._cancel = True
 
         try:
             src = self.loader(path, pump, lambda: self._cancel)
         finally:
-            self.overlay.stop()
+            self._busy = False
+            for w in waiting:
+                w.setEnabled(True)
+            overlay.stop()
+            if overlay is not self.overlay:
+                overlay.deleteLater()
         if src is None:
             return None
         try:
@@ -356,6 +451,8 @@ class EditorDialog(QDialog):
         self.view.delete_selected()
 
     def paste(self) -> None:
+        if self.view.locked:
+            return
         mime = QGuiApplication.clipboard().mimeData()
         if mime is None:
             return
@@ -372,15 +469,15 @@ class EditorDialog(QDialog):
             if not img.isNull():
                 self.place_image(*self.session.images.add_image(img))
         elif mime.hasText() and mime.text().strip():
-            o = typeset.measured(replace(self.view.styles[TEXT], text=mime.text().strip()[:20000], angle=self.view.upright))
+            o = typeset.measured(replace(self.view.styles[TEXT], text=plain(mime.text()).strip(), angle=self.view.upright))
             width = self.view._page_w * PART
             if o.w > width:
                 o = typeset.measured(replace(o, w=width, wrap=True))
             x, y = self.view.center_point()
-            self.view.add(replace(o, id=Obj(TEXT, 0, 0, 1, 1).id).moved(x - o.center[0], y - o.center[1]))
+            self.view.add(replace(o, id=new_id()).moved(x - o.center[0], y - o.center[1]))
 
     def _menu(self, pos) -> None:
-        if self.view.editing:
+        if self.view.editing or self.view.locked:
             return
         m = QMenu(self)
         sel = self.view.selected()
@@ -390,7 +487,10 @@ class EditorDialog(QDialog):
             a.setEnabled(on)
             a.triggered.connect(lambda _=False: fn())
 
-        if len(sel) == 1 and sel[0].kind == TEXT:
+        if len(sel) == 1 and sel[0].role == WATERMARK:
+            add(tr("Zmień znak wodny…"), "stamp", self._watermark, "Enter")
+            m.addSeparator()
+        elif len(sel) == 1 and sel[0].kind == TEXT:
             add(tr("Zmień tekst"), "type", lambda: self.view.begin_text(sel[0]), "Enter")
             m.addSeparator()
         add(tr("Wytnij"), "scissors", self.cut, "Ctrl+X", bool(sel))
@@ -405,9 +505,6 @@ class EditorDialog(QDialog):
         m.deleteLater()
 
     # ------------------------------------------------------------- znak wodny i podpis
-    def _locked(self, item: PageItem) -> bool:
-        return False
-
     def _watermark(self) -> None:
         self.view.finish_text()
         dlg = WatermarkDialog(self.session, self.ws, self.render_, self.theme, self.items, self.row, self._picked_image,
@@ -482,19 +579,47 @@ class EditorDialog(QDialog):
             return
         super().keyPressEvent(e)
 
+    def done(self, result: int) -> None:
+        self._settle.stop()
+        super().done(result)
+
     def accept(self) -> None:
-        self.view.finish_text()
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            self.result_pages = self.session.result()
-        except Exception as exc:
-            QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, APP_NAME, tr("Nie udało się wprowadzić zmian.\n\n{error}", error=str(exc)))
+        if self._busy:
             return
-        QApplication.restoreOverrideCursor()
+        self.view.finish_text()
+        started, self._busy = time.monotonic(), True
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+
+        def progress(i: int, n: int) -> None:
+            if not self.overlay.isVisible() and time.monotonic() - started > 0.4:
+                self.overlay.start(tr("Wprowadzanie zmian…"), "", False)
+            if self.overlay.isVisible():
+                self.overlay.progress(i, n)
+            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+
+        error = None
+        try:
+            self.result_pages = self.session.result(progress)
+        except Exception as exc:
+            error = str(exc)
+        finally:
+            self._busy = False
+            self.overlay.stop()
+            QApplication.restoreOverrideCursor()
+        if error is not None:
+            QMessageBox.warning(self, APP_NAME, tr("Nie udało się wprowadzić zmian.\n\n{error}", error=error))
+            return
+        self._remember_styles()
         super().accept()
 
+    def _remember_styles(self) -> None:
+        if self.settings is not None:
+            self.settings.setValue("edit/styles", dump_styles(self.view.styles))
+
     def reject(self) -> None:
+        if self._busy:
+            self._cancel = True
+            return
         self.view.finish_text()
         if self.session.changed():
             box = QMessageBox(QMessageBox.Question, APP_NAME, tr("Odrzucić zmiany wprowadzone w tym oknie?"),
@@ -505,4 +630,5 @@ class EditorDialog(QDialog):
             box.exec()
             if box.clickedButton() is not drop:
                 return
+        self._remember_styles()
         super().reject()

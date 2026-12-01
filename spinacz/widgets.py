@@ -736,6 +736,7 @@ SHORTCUTS: "list[tuple[str, str, list[tuple[tuple[str, ...] | str, str]]]]" = [
         (("Ctrl+A",), N_("Zaznacz wszystkie")),
         (("Del",), N_("Usuń zaznaczone strony")),
         (("R", "Shift+R"), N_("Obróć w prawo / w lewo")),
+        (("Ctrl+E",), N_("Edytuj stronę")),
         (("Ctrl+D",), N_("Duplikuj zaznaczone")),
         (("Ctrl+←", "Ctrl+→"), N_("Przesuń zaznaczone o jedno miejsce")),
         (("Ctrl+Home", "Ctrl+End"), N_("Przenieś zaznaczone na początek / koniec")),

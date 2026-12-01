@@ -17,11 +17,18 @@ A Windows program for **merging and splitting PDF files** with page previews –
   copied byte for byte, and when a new file loses the conformance or the signature, the program says so.
 - **Merge** – saves the arranged pages as one PDF. **Split** – by ranges, every N pages, into equal parts, page by page
   or at the cut marks you place.
+- **Edit a page** (`Ctrl+E`) – add text, pictures (or a page of another file), lines, arrows, boxes, freehand drawing,
+  a **watermark** on chosen pages and your **signature** (drawn, typed or from a picture). Everything you add can be
+  moved, changed or removed later, also after saving. The original content of the page stays untouched – which also
+  means that covering something does not remove it from the file.
 - **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
   grey, with a preview of the sheet and access to every option of the printer.
 - **Share** – the Windows share sheet, a new e-mail message with the file attached, copy the file, open it in another
   program, or drag it straight from the button. Nothing is sent without a window in which you confirm it.
 - Light and dark theme. The program and its installer speak **61 European languages** (see [Languages](#languages)).
+
+Signatures you choose to keep are stored only on your computer, in `%LOCALAPPDATA%\SoMPDF\signatures` (they stay there
+after the program is removed). A drawn signature is a picture – it is not a certificate-based digital signature.
 
 Original files are never changed. Everything happens on your computer – no document leaves it unless you share it yourself. The only network
 connection is the optional check for a new version (GitHub; version number and the update file).

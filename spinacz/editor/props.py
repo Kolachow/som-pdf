@@ -144,6 +144,7 @@ class ColorButton(QToolButton):
 class Props(QFrame):
     changed = Signal(object, str)                           # {pole: wartość}, klucz łączenia zmian
     command = Signal(str)                                   # front back duplicate delete
+    unlock = Signal()                                       # podać hasło właściciela
 
     def __init__(self, theme: Theme, parent=None) -> None:
         super().__init__(parent)
@@ -171,6 +172,11 @@ class Props(QFrame):
         self.hint.setObjectName("Muted")
         self.hint.setWordWrap(True)
         self.lay.addWidget(self.hint)
+        self.btn_unlock = QPushButton(tr("Podaj hasło właściciela…"))
+        self.btn_unlock.setAutoDefault(False)
+        self.btn_unlock.clicked.connect(self.unlock)
+        self.btn_unlock.hide()
+        self.lay.addWidget(self.btn_unlock)
         self._build_text()
         self._build_figure()
         self._build_common()
@@ -318,10 +324,17 @@ class Props(QFrame):
         self._emit("opacity", v / 100, "opacity")
 
     # ------------------------------------------------------------- stan
-    def show_objects(self, objs: "list[Obj]", tool: "Obj | None", page_count: int) -> None:
+    def show_locked(self, text: str, password: bool) -> None:
+        """Strony nie wolno albo nie da się zmieniać."""
+        self.show_objects([], None)
+        self.hint.setText(text)
+        self.btn_unlock.setVisible(password)
+
+    def show_objects(self, objs: "list[Obj]", tool: "Obj | None") -> None:
         """Zaznaczone obiekty; bez nich – wzór bieżącego narzędzia; bez narzędzia – podpowiedź."""
         shown = objs or ([tool] if tool is not None else [])
         self._filling = True
+        self.btn_unlock.hide()
         try:
             if not shown:
                 self.title.setText(tr("Właściwości"))

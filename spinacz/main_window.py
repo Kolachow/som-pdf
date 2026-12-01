@@ -694,6 +694,7 @@ class MainWindow(QMainWindow):
         self.a_rot_r = self._action(N_("Obróć w prawo"), lambda: self.rotate_selected(90), "R", g, wc)
         self.a_rot_l = self._action(N_("Obróć w lewo"), lambda: self.rotate_selected(-90), "Shift+R", g, wc)
         self.a_dup = self._action(N_("Duplikuj"), self.duplicate_selected, "Ctrl+D", g, wc)
+        self.a_edit = self._action(N_("Edytuj stronę"), self.edit_page, "Ctrl+E")
         self.a_cut = self._action(N_("Cięcie za stroną"), self.toggle_cut, "K", g, wc)
         self.a_left = self._action(N_("Przesuń w lewo"), lambda: self.move_selected(-1), "Ctrl+Left", g, wc)
         self.a_right = self._action(N_("Przesuń w prawo"), lambda: self.move_selected(1), "Ctrl+Right", g, wc)
@@ -1062,7 +1063,7 @@ class MainWindow(QMainWindow):
         else:
             msg = tr("Plik „{name}” jest zabezpieczony hasłem.\n\nHasło:", name=name)
         self.overlay.stop()
-        text, ok = QInputDialog.getText(self, tr("Plik zabezpieczony"), msg, QLineEdit.Password)
+        text, ok = QInputDialog.getText(QApplication.activeModalWidget() or self, tr("Plik zabezpieczony"), msg, QLineEdit.Password)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         return text if ok else None
 
@@ -1801,6 +1802,7 @@ class MainWindow(QMainWindow):
         if has:
             add(tr("Duży podgląd"), lambda: self._open_large_preview("comp", self.comp_grid.currentIndex().row()),
                 "eye", "Space")
+            add(tr("Edytuj stronę…"), lambda: self.edit_page(self.comp_grid.currentIndex().row()), "square-pen", "Ctrl+E")
             m.addSeparator()
             add(tr("Obróć w prawo"), lambda: self.rotate_selected(90), "rotate-cw", "R")
             add(tr("Obróć w lewo"), lambda: self.rotate_selected(-90), "rotate-ccw", "Shift+R")

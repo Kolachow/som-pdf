@@ -1,6 +1,7 @@
 """Obiekty na ekranie (QPainter) i w pliku (treść PDF). Obie strony korzystają z tych samych kształtów."""
 from __future__ import annotations
 
+import contextlib
 import math
 from collections import OrderedDict
 
@@ -100,15 +101,21 @@ class Images:
 
     def add_page(self, src: fitz.Document, pno: int = 0) -> "tuple[str, float, float]":
         """Strona dokumentu (także z zamienionego pliku graficznego) jako formularz: (nazwa, szerokość, wysokość)."""
-        tmp = fitz.open()
+        tmp, one = fitz.open(), fitz.open()
         try:
-            r = src[pno].rect
+            one.insert_pdf(src, from_page=pno, to_page=pno)
+            turn = one[0].rotation
+            r = one[0].rect
+            one[0].set_rotation(0)                          # show_pdf_page źle liczy strony z własnym obrotem
+            with contextlib.suppress(Exception):
+                one.bake()                                  # adnotacje i pola też widać
             page = tmp.new_page(width=r.width, height=r.height)
-            page.show_pdf_page(page.rect, src, pno, rotate=-src[pno].rotation)
+            page.show_pdf_page(page.rect, one, 0, rotate=-turn)
             name = page.get_xobjects()[0][1] if page.get_xobjects() else ""
             form = ov.export(tmp, page.xref, name) if name else None
         finally:
             tmp.close()
+            one.close()
         if form is None:
             raise ValueError("pusta strona")
         text, stream = form.objects[0]

@@ -154,6 +154,51 @@ def _report(out: "list[str]", result: int) -> int:
     return result
 
 
+def _edit_check(path: str, tmp: str) -> bool:
+    """Dopisanie tekstu, figury, znaku wodnego i podpisu; po zapisie są w pliku i dalej dają się poprawiać."""
+    from dataclasses import replace
+
+    from PySide6.QtGui import QColor, QGuiApplication, QImage
+
+    from . import pdfcore
+    from .editor import signature, typeset, watermark
+    from .editor.objects import ARROW, RECT, TEXT, Obj, ink
+    from .editor.session import Session
+    from .models import Workspace
+    app = QGuiApplication.instance() or QGuiApplication([])
+
+    class Render:
+        def add_version(self, *_a) -> None:
+            pass
+
+    def opened(p: str):
+        src = pdfcore.open_source(p, 0)
+        ws = Workspace()
+        ws.register(src)
+        ws.apply("", items=[pdfcore.PageItem.make(src.sid, 0)], order=(src.sid,))
+        return src, ws, Session(ws, Render())
+    src, ws, s = opened(path)
+    it = ws.items[0]
+    img = QImage(20, 10, QImage.Format_ARGB32)
+    img.fill(QColor(200, 30, 40, 128))
+    objs = (typeset.measured(Obj(TEXT, 72, 200, 1, 1, text="Zażółć – Привет", font=typeset.default_family(), size=18)),
+            Obj(RECT, 72, 300, 90, 40, fill="#FFFF00"), Obj(ARROW, 72, 400, 90, 40), ink([[(80, 500), (120, 520), (160, 490)]]),
+            signature.Signature(signature.IMAGE, image=img).obj(s.images),
+            watermark.build(watermark.Settings(text="SoM", font=typeset.default_family()), *src.page_sizes[0], 0, s.images))
+    s.page(it)
+    s.set({it.uid: objs})
+    out = os.path.join(tmp, "edycja.pdf")
+    pdfcore.write_pdf([replace(it, page=s.result()[it.uid])], ws.registry, out)
+    again, ws2, s2 = opened(out)
+    text = again.doc[0].get_text()
+    found = s2.objs(ws2.items[0])
+    ok = ("Zażółć – Привет" in text and "SoM" in text and "strona 1" in text and sorted(o.kind for o in found) == sorted(o.kind for o in objs)
+          and again.doc[0].get_pixmap().pixel(100, 320) == (255, 255, 0))
+    src.close()
+    again.close()
+    return bool(ok and app)
+
+
 def run_selftest() -> int:
     import pymupdf as fitz
 
@@ -197,9 +242,11 @@ def run_selftest() -> int:
         out.append(f"print: {'OK' if printing else 'BŁĄD'}")
         unshared = _share_check(paths[0], tmp)
         out.append("share: " + (f"BŁĄD {unshared}" if unshared else "OK"))
+        editing = _edit_check(paths[0], tmp)
+        out.append(f"edit: {'OK' if editing else 'BŁĄD'}")
         missing = _language_check()
         out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
-        result = 0 if ok and ok2 and ok3 and not bad and printing and not unshared and not missing else 1
+        result = 0 if ok and ok2 and ok3 and not bad and printing and editing and not unshared and not missing else 1
     except Exception as exc:  # pragma: no cover
         out.append(f"wyjątek: {exc!r}")
         result = 2
