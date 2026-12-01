@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 import time
 from typing import Callable
@@ -79,6 +80,7 @@ class Outputs(QObject):
         self.devmodes: "dict[str, bytes]" = {}              # ustawienia sterowników w tej sesji programu
         self._bridge = _Bridge(self)
         self._shared: "tuple | None" = None                 # (klucz dokumentu, plik, stan pliku)
+        self._signed: "tuple | None" = None                 # (klucz dokumentu, podpisany plik, stan pliku)
         self._mails: "list[tuple[mail.Compose, str]]" = []
         self._mail_timer = QTimer(self)
         self._mail_timer.setInterval(300)
@@ -282,12 +284,24 @@ class Outputs(QObject):
         path, stamp = self._shared[1:]
         return path if stamp == _stamp(path) else ""
 
+    def signed(self, items, path: str) -> None:
+        """Po zapisie: plik podpisany ("" – zwykły). Udostępniany jest potem właśnie on, nie kopia bez podpisu."""
+        self._signed = (self._key(items), path, _stamp(path)) if path else None
+        self._shared = None
+
     def _build(self, items, name: str, sources, progress=None, cancelled=None) -> str:
         folder = sharing.new_folder()
         stem, ext = os.path.splitext(name)
         path = os.path.join(folder, stem[:LONGEST_NAME].rstrip(" .") + ext)
+        ready = self._signed
         try:
-            pdfcore.write_pdf(items, sources, path, progress, cancelled)
+            if ready is not None and ready[0] == self._key(items) and ready[2] == _stamp(ready[1]):
+                shutil.copyfile(ready[1], path)
+            else:
+                pdfcore.write_pdf(items, sources, path, progress, cancelled)
+        except OSError:
+            sharing.discard(folder)
+            raise PdfError(tr("Zapis „{name}” nie powiódł się. Sprawdź, czy na dysku jest wolne miejsce.", name=name)) from None
         except BaseException:
             sharing.discard(folder)
             raise

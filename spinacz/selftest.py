@@ -231,6 +231,21 @@ def _content_check(tmp: str, opened) -> bool:
     return got == [(255, 255, 255)] * 3 + [(255, 255, 0), (0, 0, 255)] and place.width() > 130 and not img.isNull() and         "Ola ma żółwia" in text and "kota" not in text
 
 
+def _sign_check() -> bool:
+    """Podpis cyfrowy bez klucza: lista certyfikatów, wygląd znaku i odmowa dla certyfikatu spoza Windows."""
+    import datetime
+
+    from .esign import cms, dialog, mark
+    cms.certificates()
+    look = mark.look("Podpisano cyfrowo", "Żaneta – Привет", "1.12.2026")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    try:
+        cms.Signer.of(cms.Certificate("", "", now, now, b"x"))
+    except cms.SignError as exc:
+        return exc.code == "gone" and bool(look and look.content) and bool(dialog.error_text(exc))
+    return False
+
+
 def run_selftest() -> int:
     import pymupdf as fitz
 
@@ -276,9 +291,11 @@ def run_selftest() -> int:
         out.append("share: " + (f"BŁĄD {unshared}" if unshared else "OK"))
         editing = _edit_check(paths[0], tmp)
         out.append(f"edit: {'OK' if editing else 'BŁĄD'}")
+        signing = _sign_check()
+        out.append(f"sign: {'OK' if signing else 'BŁĄD'}")
         missing = _language_check()
         out.append("languages: " + (f"BŁĄD {missing}" if missing else "OK"))
-        result = 0 if ok and ok2 and ok3 and not bad and printing and editing and not unshared and not missing else 1
+        result = 0 if ok and ok2 and ok3 and not bad and printing and editing and signing and not unshared and not missing else 1
     except Exception as exc:  # pragma: no cover
         out.append(f"wyjątek: {exc!r}")
         result = 2

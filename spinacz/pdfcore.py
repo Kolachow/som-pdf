@@ -1144,14 +1144,18 @@ def check_writable(folder: str) -> "str | None":
         return tr("Nie można użyć folderu „{folder}”.", folder=folder)
 
 
-def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None) -> None:
+def _save_atomic(doc: fitz.Document, out_path: str, meta: "dict | None" = None,
+                 finish: "Callable[[str], None] | None" = None) -> None:
     def write(tmp: str) -> None:
-        if meta:
-            try:
-                doc.set_metadata(meta)
-            except Exception:
-                pass
-        doc.save(tmp, garbage=2, deflate=True, use_objstms=1)
+        with FITZ_LOCK:
+            if meta:
+                try:
+                    doc.set_metadata(meta)
+                except Exception:
+                    pass
+            doc.save(tmp, garbage=2, deflate=True, use_objstms=1)
+        if finish is not None:
+            finish(tmp)
 
     _write_atomic(out_path, write)
 
@@ -1238,8 +1242,8 @@ def whole_source(items: Sequence[PageItem], sources: dict[int, SourceDoc]) -> "S
     return src if src.data is not None or not file_changed(src) else None
 
 
-def _copy_source(src: SourceDoc, out_path: str, progress, cancelled) -> None:
-    if not file_changed(src):
+def _copy_source(src: SourceDoc, out_path: str, progress, cancelled, finish=None) -> None:
+    if finish is None and not file_changed(src):
         try:
             if os.path.samefile(src.path, out_path):
                 return                     # ten sam, niezmieniony plik
@@ -1247,19 +1251,21 @@ def _copy_source(src: SourceDoc, out_path: str, progress, cancelled) -> None:
             pass
 
     def write(tmp: str) -> None:
+        done = 0
         if src.data is not None:
             with open(tmp, "wb") as fh:
                 fh.write(src.data)
-            return
-        done = 0
-        with open(src.path, "rb") as a, open(tmp, "wb") as b:
-            while chunk := a.read(COPY_CHUNK):
-                if cancelled and cancelled():
-                    raise Cancelled()
-                b.write(chunk)
-                done += len(chunk)
-                if progress:
-                    progress(min(src.page_count, done * src.page_count // max(1, src.file_size)), src.page_count)
+        else:
+            with open(src.path, "rb") as a, open(tmp, "wb") as b:
+                while chunk := a.read(COPY_CHUNK):
+                    if cancelled and cancelled():
+                        raise Cancelled()
+                    b.write(chunk)
+                    done += len(chunk)
+                    if progress:
+                        progress(min(src.page_count, done * src.page_count // max(1, src.file_size)), src.page_count)
+        if finish is not None:
+            finish(tmp)
 
     _write_atomic(out_path, write)
 
@@ -1281,21 +1287,26 @@ def lost_claims(groups: Iterable[Sequence[PageItem]], sources: dict[int, SourceD
 
 def write_pdf(items: Sequence[PageItem], sources: dict[int, SourceDoc], out_path: str,
               progress: "ProgressCallback | None" = None,
-              cancelled: "Callable[[], bool] | None" = None) -> str:
+              cancelled: "Callable[[], bool] | None" = None,
+              finish: "Callable[[str], None] | None" = None) -> str:
+    """finish(gotowy plik tymczasowy) – ostatnia zmiana, zanim plik stanie na swoim miejscu (podpis); bez FITZ_LOCK,
+    bo może czekać na użytkownika. Zgłasza tylko PdfError albo Cancelled."""
     if not items:
         raise PdfError(tr("Dokument nie ma żadnych stron."))
     with FITZ_LOCK:
         whole = whole_source(items, sources)
     if whole is not None:
-        _copy_source(whole, out_path, progress, cancelled)
+        _copy_source(whole, out_path, progress, cancelled, finish)
         return out_path
     with FITZ_LOCK:
         doc = build_document(items, sources, progress, cancelled)
-        try:
-            if cancelled and cancelled():
-                raise Cancelled()
-            _save_atomic(doc, out_path, _metadata_for(items, sources, out_path))
-        finally:
+        meta = _metadata_for(items, sources, out_path)
+    try:
+        if cancelled and cancelled():
+            raise Cancelled()
+        _save_atomic(doc, out_path, meta, finish)
+    finally:
+        with FITZ_LOCK:
             doc.close()
     return out_path
 

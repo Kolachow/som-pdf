@@ -643,6 +643,22 @@ QFrame#LanguagePopup {{
     background: {t.surface};
     border: 1px solid {t.border_strong};
 }}
+QListWidget#CertList, QLabel#CertEmpty {{
+    background: {t.surface};
+    border: 1px solid {t.border};
+    border-radius: 8px;
+    outline: none;
+}}
+QListWidget#CertList {{
+    padding: 4px;
+}}
+QListWidget#CertList:focus {{
+    border: 1px solid {t.accent};
+}}
+QLabel#CertEmpty {{
+    color: {t.muted};
+    padding: 10px 28px;
+}}
 QListWidget#LanguageList {{
     background: transparent;
     border: none;

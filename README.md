@@ -14,7 +14,8 @@ A Windows program for **merging and splitting PDF files** with page previews –
 - **Arrange the new document** – drag pages, rotate, duplicate, delete, reverse, sort by file. Unlimited undo/redo.
 - **Preview** with zoom up to 600 %.
 - **PDF/A, PDF/X and digital signatures** – the file list shows what a file declares; a file saved whole and unchanged is
-  copied byte for byte, and when a new file loses the conformance or the signature, the program says so.
+  copied byte for byte, and when a new file loses the conformance or the signature, the program says so (the visible mark
+  of the former signature stays on the page).
 - **Merge** – saves the arranged pages as one PDF. **Split** – by ranges, every N pages, into equal parts, page by page
   or at the cut marks you place.
 - **Edit a page** (`Ctrl+E`) – add text, pictures (or a page of another file), lines, arrows, boxes, freehand drawing,
@@ -30,6 +31,14 @@ A Windows program for **merging and splitting PDF files** with page previews –
   font of your computer, and the panel says which. The text does not flow to the next line, and scripts written from right
   to left or with joined letters cannot be typed. This is not a certified redaction tool.
   ![The page editing window](docs/edit-window.png)
+- **Links, comments and forms** – in the same window: links to a web address, e-mail or page, highlights, underlines,
+  strikethroughs and notes with text, and filling in form fields (text, check boxes, lists). Existing links and comments
+  can be changed and deleted, too. The program does not create new fields and never runs scripts in forms.
+- **Digital signature** – the shield in the top bar (*Save and sign*): signs with a certificate from Windows – a smart
+  card, your provider's program (such as SimplySign) or the system store – as PAdES (ETSI.CAdES.detached, SHA-256).
+  Earlier signatures of a file saved unchanged stay valid. Optional: a visible mark on the page, an existing signature
+  field, a reason, and a time stamp from a server whose address you enter. The PIN is asked for by Windows or the
+  certificate provider, never by the program.
 - **Print** (`Ctrl+P`) – the whole document, selected pages or page numbers; copies, two-sided, paper size, scale,
   grey, with a preview of the sheet and access to every option of the printer.
 - **Share** – the Windows share sheet, a new e-mail message with the file attached, copy the file, open it in another
@@ -37,10 +46,11 @@ A Windows program for **merging and splitting PDF files** with page previews –
 - Light and dark theme. The program and its installer speak **61 European languages** (see [Languages](#languages)).
 
 Signatures you choose to keep are stored only on your computer, in `%LOCALAPPDATA%\SoMPDF\signatures` (they stay there
-after the program is removed). A drawn signature is a picture – it is not a certificate-based digital signature.
+after the program is removed). A drawn signature is a picture – *Save and sign* makes one with a certificate.
 
 Original files are never changed. Everything happens on your computer – no document leaves it unless you share it yourself. The only network
-connection is the optional check for a new version (GitHub; version number and the update file).
+connections are the optional check for a new version (GitHub; version number and the update file) and – only when you turn
+it on for a signature – the time stamp server you enter (it receives just the digest of the signature).
 
 ## Download
 

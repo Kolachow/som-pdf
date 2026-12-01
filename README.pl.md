@@ -20,7 +20,8 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - **Podgląd z powiększeniem** – panel *Podgląd* po prawej; dwuklik albo spacja otwiera duży podgląd.
   `Ctrl + kółko` – powiększenie, przyciski: dopasuj do szerokości / cała strona, 10–600%.
 - **PDF/A, PDF/X i podpisy cyfrowe** – lista plików pokazuje, jaką zgodność deklaruje plik. Plik zapisany w całości i bez
-  zmian jest kopiowany co do bajtu; gdy nowy plik traci zgodność albo podpis, program o tym informuje.
+  zmian jest kopiowany co do bajtu; gdy nowy plik traci zgodność albo podpis, program o tym informuje (widoczny znak
+  dawnego podpisu zostaje na stronie).
 - **Łączenie** – *Zapisz PDF* (`Ctrl+S`) zapisuje ułożone strony jako jeden plik.
 - **Dzielenie** – *Podziel…* (`Ctrl+Shift+S`): według zakresów (`1-3, 4-6, 7-`, `+` łączy fragmenty),
   co N stron, na równe części, każda strona osobno, w miejscach cięć (`K` wstawia cięcie za stroną) albo
@@ -38,6 +39,13 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
   komputera, a panel mówi która. Tekst nie przechodzi do następnego wiersza, a pisma od prawej do lewej i o łączonych
   literach nie da się wpisać. To nie jest certyfikowane zaczernianie danych.
   ![Okno edycji strony](docs/okno-edycji.png)
+- **Odnośniki, komentarze i formularze** – w tym samym oknie: odnośniki do adresu WWW, e-mail albo strony, zakreślenia,
+  podkreślenia, przekreślenia i notatki z treścią oraz wypełnianie pól formularza (tekst, pola wyboru, listy). Istniejące
+  odnośniki i komentarze też można zmienić i usunąć. Nowych pól program nie tworzy, a skryptów w formularzach nie uruchamia.
+- **Podpis cyfrowy** – tarcza w pasku górnym (*Zapisz i podpisz*): podpis certyfikatem z Windows – z karty, programu
+  dostawcy (np. SimplySign) albo magazynu systemu – w postaci PAdES (ETSI.CAdES.detached, SHA-256). Wcześniejsze podpisy
+  pliku zapisanego bez zmian zostają ważne. Do wyboru: widoczny znak na stronie, istniejące pole podpisu, powód i znacznik
+  czasu z serwera, którego adres wpiszesz. O kod PIN pyta Windows albo dostawca certyfikatu, nigdy program.
 - **Drukowanie** – drukarka w pasku górnym albo `Ctrl+P`: cały dokument, zaznaczone strony albo numery; kopie, druk
   dwustronny, papier, rozmiar, odcienie szarości, podgląd kartki i wszystkie opcje drukarki.
 - **Udostępnianie** – arkusz *Udostępnij* Windows, nowa wiadomość e-mail z załącznikiem, kopiowanie pliku, otwarcie
@@ -46,10 +54,11 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - Motyw jasny i ciemny, skróty klawiszowe pod `F1`.
 
 Zapamiętane podpisy są tylko na Twoim komputerze, w `%LOCALAPPDATA%\SoMPDF\signatures` (zostają po usunięciu programu).
-Podpis narysowany jest obrazem – to nie podpis elektroniczny z certyfikatem.
+Podpis narysowany jest obrazem – podpis z certyfikatem składa *Zapisz i podpisz*.
 
 Oryginalne pliki nigdy nie są zmieniane (chyba że świadomie zapiszesz wynik pod tą samą nazwą). Wszystko dzieje się na
-Twoim komputerze – program łączy się z Internetem tylko po numer wersji i plik aktualizacji (GitHub); można to wyłączyć.
+Twoim komputerze – program łączy się z Internetem tylko po numer wersji i plik aktualizacji (GitHub; można to wyłączyć)
+oraz – gdy sam to zaznaczysz przy podpisie – po znacznik czasu (wychodzi tylko skrót podpisu).
 
 ## Aktualizacje
 
@@ -156,7 +165,11 @@ Program można też uruchomić z plikami lub folderami jako argumentami (np. prz
   wiersze tekstu i nowy wpis (`textline.py`, czcionki: `fonts.py`).
 - `spinacz/editor/` – okno *Edytuj stronę*: obiekty (`objects.py`), skład tekstu i osadzanie potrzebnych znaków czcionek
   (`typeset.py`), wspólne kształty ekranu i pliku (`draw.py`), płótno (`canvas.py`), oryginalna treść strony (`content.py`,
-  węzły: `nodes.py`, czcionki zastępcze: `fallback.py`), cofanie (`session.py`), znak wodny, podpis.
+  węzły: `nodes.py`, czcionki zastępcze: `fallback.py`), odnośniki, komentarze i pola (`notes.py`, `notes_view.py`; zmiany
+  w pliku: `spinacz/edit/annots.py`), cofanie (`session.py`), znak wodny, podpis.
+- `spinacz/forms.py` – przenoszenie pól formularzy do nowego dokumentu: wszystkie pola raz, bez treści innych stron.
+- `spinacz/esign/` – podpis cyfrowy przez CryptoAPI Windows: certyfikaty i CMS (`cms.py`), dopisanie podpisu do pliku
+  (`pdf.py`), znak (`mark.py`), okno (`dialog.py`). Magazyn certyfikatów jest tylko czytany.
 - `spinacz/printing/` – drukowanie w osobnym procesie: strony rysuje MuPDF, pasami obrazu przekazuje je drukarce GDI
   (`gdi.py`), więc sterownik drukarki nie działa w oknie programu; okno *Drukuj*: `spinacz/print_dialog.py`.
 - `spinacz/sharing/` – arkusz *Udostępnij* Windows (`winshare.py`), poczta przez Simple MAPI w osobnym procesie (`mail.py`),

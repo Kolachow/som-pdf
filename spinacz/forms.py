@@ -97,6 +97,10 @@ class Forms:
 
     def _widget(self, pno: int, doc, sid: int, ref, graft, epoch: int, origin) -> None:
         chain = _chain(ref)
+        if next((_name(get(o, "FT")) for o in chain if get(o, "FT") is not None), "") == "Sig" and \
+                any(get(o, "V") is not None for o in chain):
+            self._stamp(pno, ref, graft)
+            return
         at = next((i for i, obj in enumerate(chain) if get(obj, "T") is not None), 0)
         top, up = chain[at], chain[at:]
         key = (sid, epoch, _num(top)) if _num(top) else None
@@ -122,6 +126,10 @@ class Forms:
         if key:
             self.made.setdefault(key, made)
         self.named.setdefault((sid, epoch, ".".join(_parts(up))), made)
+        self._on_page(pno, new)
+        self._jump(doc, sid, ref, new, origin)
+
+    def _on_page(self, pno: int, new) -> None:
         mupdf.pdf_dict_puts(new, "P", mupdf.pdf_new_indirect(self.pdf, self.out.page_xref(pno), 0))
         page = mupdf.pdf_lookup_page_obj(self.pdf, pno)
         arr = get(page, "Annots")
@@ -129,7 +137,22 @@ class Forms:
             mupdf.pdf_dict_puts(page, "Annots", mupdf.pdf_new_array(self.pdf, 4))
             arr = mupdf.pdf_dict_gets(page, "Annots")
         mupdf.pdf_array_push(arr, new)
-        self._jump(doc, sid, ref, new, origin)
+
+    def _stamp(self, pno: int, ref, graft) -> None:
+        """Złożony podpis byłby w nowym pliku nieważny: zostaje sam jego widoczny znak."""
+        look = get(get(ref, "AP"), "N") if get(ref, "AP") is not None else None
+        if look is None or not mupdf.pdf_is_stream(look):
+            return
+        copy = mupdf.pdf_new_dict(mupdf.pdf_get_bound_document(look), 6)
+        mupdf.pdf_dict_puts(copy, "Type", mupdf.pdf_new_name("Annot"))
+        mupdf.pdf_dict_puts(copy, "Subtype", mupdf.pdf_new_name("Stamp"))
+        for k in ("Rect", "F", "OC"):
+            if get(ref, k) is not None:
+                mupdf.pdf_dict_puts(copy, k, get(ref, k))
+        ap = mupdf.pdf_new_dict(mupdf.pdf_get_bound_document(look), 1)
+        mupdf.pdf_dict_puts(ap, "N", look)
+        mupdf.pdf_dict_puts(copy, "AP", ap)
+        self._on_page(pno, mupdf.pdf_add_object(self.pdf, mupdf.pdf_graft_mapped_object(graft, copy)))
 
     def _field(self, doc, sid: int, chain: list, graft, widget: bool):
         copy = mupdf.pdf_copy_dict(mupdf.pdf_resolve_indirect(chain[0]))
@@ -139,8 +162,8 @@ class Forms:
         for k in ("Parent", "Kids", "P") if widget else ("Parent", "Kids", "P", "Rect", "AP", "AS", "Subtype", "Type"):
             mupdf.pdf_dict_dels(copy, k)
         kind, form = _name(get(copy, "FT")), _form_of(doc)
-        if kind == "Sig":                                   # podpis w nowym pliku i tak byłby nieważny
-            for k in ("V", "Lock", "SV"):
+        if kind == "Sig":                                   # zasady podpisu odnoszą się do pliku źródłowego
+            for k in ("Lock", "SV"):
                 mupdf.pdf_dict_dels(copy, k)
         for k in ("DA", "Q") if kind in ("Tx", "Ch") and form is not None else ():
             if get(copy, k) is None:

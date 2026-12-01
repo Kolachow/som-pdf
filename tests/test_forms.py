@@ -214,9 +214,23 @@ def test_signature_is_dropped(tmp_path, opened):
     d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{w} 0 R]/SigFlags 3>>")
     s = opened(saved(d, tmp_path / "a.pdf"))
     out = built([(0, 0)], s)
-    text = out.xref_object(next(out[0].widgets()).xref, compressed=True)
-    assert "/V" not in text and "/Lock" not in text and out.get_sigflags() <= 0
+    assert not list(out[0].widgets()) and not list(out[0].annots()) and out.get_sigflags() <= 0
     assert b"PPKLite" not in dump(out)
+    # widoczny znak zostaje jako zwykła adnotacja, wolne pole – jako pole bez zasad pliku źródłowego
+    look = obj(s.doc, "<</Type/XObject/Subtype/Form/BBox[0 0 50 20]>>")
+    s.doc.update_stream(look, b"1 0 0 rg 0 0 50 20 re f")
+    s.doc.xref_set_key(w, "AP", f"<</N {look} 0 R>>")
+    x = obj(s.doc, f"<</Type/Annot/Subtype/Widget/FT/Sig/T(wolne)/Lock<</Action/All>>/SV<</Ff 1>>/Rect[60 0 90 20]>>")
+    s.doc.xref_set_key(s.doc[0].xref, "Annots", f"[{w} 0 R {x} 0 R]")
+    s.doc.xref_set_key(s.doc.pdf_catalog(), "AcroForm", f"<</Fields[{w} 0 R {x} 0 R]>>")
+    out = built([(0, 0)], s)
+    page = out[0]
+    [field] = list(page.widgets())
+    [stamp] = list(page.annots())
+    text = out.xref_object(field.xref, compressed=True)
+    assert field.field_name == "wolne" and "/Lock" not in text and "/SV" not in text
+    assert stamp.type[1] == "Stamp" and page.get_pixmap().pixel(25, int(page.rect.height) - 10) == (255, 0, 0)
+    assert b"PPKLite" not in dump(out) and b"podpis" not in dump(out)
 
 
 def test_damaged_fields(tmp_path, opened):

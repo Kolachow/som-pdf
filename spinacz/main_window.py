@@ -247,8 +247,10 @@ class MainWindow(QMainWindow):
         self.btn_print = self._tool("printer", N_("Drukuj (Ctrl+P)"))
         self.btn_share = self._tool("share-2", N_("Udostępnij – kliknij albo przeciągnij, aby upuścić plik w innym programie"),
                                     button=ShareButton())
+        self.btn_sign = self._tool("shield-check", N_("Zapisz i podpisz cyfrowo"))
         hl.addWidget(self.btn_print)
         hl.addWidget(self.btn_share)
+        hl.addWidget(self.btn_sign)
         hl.addSpacing(2)
         self.btn_split = self._button(N_("Podziel…"), "scissors", kind="soft",
                                       tip=N_("Podziel na osobne pliki (Ctrl+Shift+S)"))
@@ -712,6 +714,7 @@ class MainWindow(QMainWindow):
         self.btn_undo.clicked.connect(lambda: self.ws.undo.undo())
         self.btn_redo.clicked.connect(lambda: self.ws.undo.redo())
         self.btn_print.clicked.connect(lambda: self.outputs.print_document())
+        self.btn_sign.clicked.connect(lambda: self.sign_document())
         self.btn_share.clicked.connect(lambda: self.outputs.show_share_menu())
         self.btn_share.dragRequested.connect(self.outputs.drag)
         self.btn_settings.clicked.connect(lambda: self.show_settings())
@@ -1610,7 +1613,7 @@ class MainWindow(QMainWindow):
         elif self._status_tag == "cuts":
             self._set_status(None)
         self.doc_stack.setCurrentIndex(1 if n else 0)
-        for b in (self.btn_save, self.btn_print, self.btn_share):
+        for b in (self.btn_save, self.btn_print, self.btn_share, self.btn_sign):
             b.setEnabled(n > 0)
         self.btn_split.setEnabled(n > 0 or bool(self.ws.sources))
         self.tb_clear.setEnabled(n > 0)
@@ -1903,10 +1906,33 @@ class MainWindow(QMainWindow):
             text += "\n" + tr("Zapisany plik nie deklaruje już zgodności z {formats}.",
                                 formats=", ".join(_one_line(f) for f in formats))
         if signature:
-            text += "\n" + tr("Podpis cyfrowy nie przeszedł do zapisanego pliku.")
+            text += "\n" + tr("Wcześniejszy podpis cyfrowy nie przeszedł do zapisanego pliku.")
         return text
 
-    def save_document(self, *, items=None, close_after: bool = False) -> None:
+    def sign_document(self) -> None:
+        """Zapisz i podpisz: okno z certyfikatem, potem zwykły zapis i podpis gotowego pliku."""
+        if self._busy:
+            return
+        items = list(self.ws.items)
+        if not items:
+            self.toast.show_message(self.theme, tr("Dokument jest pusty – najpierw dodaj strony."), "warn")
+            return
+        from .esign.dialog import SignDialog, look_for_fields    # edytor i czcionki dopiero, gdy są potrzebne
+        fields, certified = look_for_fields(items, self.ws.registry)
+        saved = {k: self.settings.value(f"esign/{k}", "") for k in ("cert", "place", "corner", "url")}
+        saved["stamp"] = self.settings.value("esign/stamp", False, type=bool)
+        dlg = SignDialog(self.theme, fields, certified, remembered=saved, parent=self)
+        try:
+            if dlg.exec() != SignDialog.Accepted or dlg.plan is None:
+                return
+            plan = dlg.plan
+            for k, v in dlg.settings().items():
+                self.settings.setValue(f"esign/{k}", v)
+        finally:
+            dlg.deleteLater()
+        self.save_document(signing=plan)
+
+    def save_document(self, *, items=None, close_after: bool = False, signing: "SignPlan | None" = None) -> None:
         if self._busy:
             return
         selected_only = items is not None
@@ -1915,9 +1941,10 @@ class MainWindow(QMainWindow):
             self.toast.show_message(self.theme, tr("Dokument jest pusty – najpierw dodaj strony."), "warn")
             return
         start = self.settings.value("saveDir", "") or self.settings.value("lastDir", os.path.expanduser("~"))
-        path, _ = QFileDialog.getSaveFileName(self, tr("Zapisz jako PDF"),
-                                              os.path.join(start, self._suggest_name(items)),
-                                              tr("Dokument PDF ({patterns})", patterns="*.pdf"))
+        name = self._suggest_name(items) if signing is None else \
+            tr("{stem}_podpisany.pdf", stem=os.path.splitext(self.outputs._name(items))[0])
+        path, _ = QFileDialog.getSaveFileName(self, tr("Zapisz jako PDF") if signing is None else tr("Zapisz i podpisz"),
+                                              os.path.join(start, name), tr("Dokument PDF ({patterns})", patterns="*.pdf"))
         if not path:
             return
         if not path.lower().endswith(".pdf"):
@@ -1928,26 +1955,32 @@ class MainWindow(QMainWindow):
         sources = dict(self.ws.registry)
         snapshot = tuple(self.ws.items)
         lost = self._lost_text([items], sources)
+        finish = signing.finisher(int(self.winId())) if signing is not None else None
 
         def job(progress, cancelled):
-            return pdfcore.write_pdf(items, sources, path, progress, cancelled)
+            return pdfcore.write_pdf(items, sources, path, progress, cancelled,
+                                     finish and (lambda tmp: finish(tmp, cancelled)))
 
         def done(_res):
             if not selected_only:
+                self.outputs.signed(items, path if signing is not None else "")
                 self._saved_items, self.saved_path = snapshot, path
                 if tuple(self.ws.items) == snapshot:
                     self.ws.undo.setClean()
             self._mark_overwritten([path])
             n = len(items)
-            msg = ntr(n, "Zapisano „{name}” · {n} strona", "Zapisano „{name}” · {n} strony",
-                      "Zapisano „{name}” · {n} stron", name=os.path.basename(path))
+            if signing is not None:
+                msg = tr("Zapisano i podpisano „{name}”", name=os.path.basename(path))
+            else:
+                msg = ntr(n, "Zapisano „{name}” · {n} strona", "Zapisano „{name}” · {n} strony",
+                          "Zapisano „{name}” · {n} stron", name=os.path.basename(path))
             self.toast.show_message(self.theme, msg + lost, "warn" if lost else "ok", tr("Pokaż w folderze"),
                                     lambda: self._reveal(path), timeout=12000 if lost else 7000)
             self._set_status(lambda: tr("Zapisano: {path}", path=path))
             if close_after:
                 QTimer.singleShot(0, self.close)
 
-        self._run_job(tr("Zapisywanie dokumentu…"), job, done)
+        self._run_job(tr("Zapisywanie dokumentu…") if signing is None else tr("Zapisywanie i podpisywanie…"), job, done)
 
     def save_selected(self) -> None:
         rows = self.comp_grid.selected_rows()
