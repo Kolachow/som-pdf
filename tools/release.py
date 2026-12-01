@@ -88,6 +88,10 @@ def main() -> int:
     engine.verify(cfg, __version__).close()
 
     files = [setup, setup + release.SIG_EXT, portable, portable + release.SIG_EXT, latest, latest + release.SIG_EXT]
+    if __version__ == build_exe.GPDL_SOURCE_RELEASE:
+        if not os.path.isfile(build_exe.GPDL_SOURCE):
+            fail(f"brak źródeł biblioteki EPS/PCL: {build_exe.GPDL_SOURCE} (tools/ghostpdl/build.py --source)")
+        files.append(shutil.copy2(build_exe.GPDL_SOURCE, out))
     print("\nWydanie gotowe:", out)
     for p in files:
         print(f"  {os.path.basename(p):40} {os.path.getsize(p):>12,}")

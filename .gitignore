@@ -8,6 +8,7 @@ __pycache__/
 
 # wyniki budowania (pliki .exe są w GitHub Releases)
 build/
+vendor/
 dist/
 *.exe
 *.issig
