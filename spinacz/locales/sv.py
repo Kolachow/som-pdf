@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Inget märke',
     'Na pierwszej stronie': 'På första sidan',
     'Na ostatniej stronie': 'På sista sidan',
+    # update_ui.py
+    'Adres skopiowany': 'Adressen har kopierats',
+    'Nie udało się otworzyć programu „{name}”.': 'Det gick inte att öppna programmet ”{name}”.',
+    'Nie znaleziono programu pocztowego': 'Inget e-postprogram hittades',
+    'Kopiuj adres e-mail': 'Kopiera e-postadress',
+    # props.py
+    'Zmieniaj cały akapit': 'Ändra hela stycket',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Texten radbryts och fortsätter på följande rader i stycket',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ark'),
     # main_window.py
     'Zmień {n} stronę': ('Ändra {n} sida', 'Ändra {n} sidor'),
+
 
 }
 

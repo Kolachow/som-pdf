@@ -28,8 +28,9 @@ A Windows program for **merging and splitting PDF files** with page previews –
 - **Change the text of the page** – every line of text is an object, too: move it, turn it, change its size, colour or
   opacity, delete it, or double-click it and type. A colour chosen while typing is the colour of the selected words, or of
   what you type next. New words use the fonts of the page; characters those fonts do not have are written with a similar
-  font of your computer, and the panel says which. The text does not flow to the next line, and scripts written from right
-  to left or with joined letters cannot be typed. This is not a certified redaction tool.
+  font of your computer, and the panel says which. With *Change the whole paragraph* the text wraps and flows on to the
+  next lines of its paragraph (what is below the paragraph does not move). Hebrew and Arabic text, written from right to
+  left, can be changed, too. This is not a certified redaction tool.
   ![The page editing window](docs/edit-window.png)
 - **Links, comments and forms** – in the same window: links to a web address, e-mail or page, highlights, underlines,
   strikethroughs and notes with text, and filling in form fields (text, check boxes, lists). Existing links and comments

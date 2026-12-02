@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Dim marc',
     'Na pierwszej stronie': 'Ar y dudalen gyntaf',
     'Na ostatniej stronie': 'Ar y dudalen olaf',
+    # update_ui.py
+    'Adres skopiowany': 'Cyfeiriad wedi’i gopïo',
+    'Nie udało się otworzyć programu „{name}”.': 'Doedd dim modd agor y rhaglen “{name}”.',
+    'Nie znaleziono programu pocztowego': 'Heb ganfod rhaglen e-bost',
+    'Kopiuj adres e-mail': 'Copïo’r cyfeiriad e-bost',
+    # props.py
+    'Zmieniaj cały akapit': 'Newid y paragraff cyfan',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Mae’r testun yn lapio ac yn symud ymlaen i linellau nesaf y paragraff',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} dalen', '{n} ddalen', '{n} ddalen', '{n} dalen', '{n} dalen', '{n} dalen'),
     # main_window.py
     'Zmień {n} stronę': ('Newid {n} tudalen', 'Newid {n} dudalen', 'Newid {n} dudalen', 'Newid {n} tudalen', 'Newid {n} thudalen', 'Newid {n} tudalen'),
+
 
 }
 

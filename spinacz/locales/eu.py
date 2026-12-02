@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Markarik gabe',
     'Na pierwszej stronie': 'Lehen orrialdean',
     'Na ostatniej stronie': 'Azken orrialdean',
+    # update_ui.py
+    'Adres skopiowany': 'Helbidea kopiatu da',
+    'Nie udało się otworzyć programu „{name}”.': 'Ezin izan da “{name}” programa ireki.',
+    'Nie znaleziono programu pocztowego': 'Ez da posta-programarik aurkitu',
+    'Kopiuj adres e-mail': 'Kopiatu helbide elektronikoa',
+    # props.py
+    'Zmieniaj cały akapit': 'Aldatu paragrafo osoa',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Testua doitu egiten da eta paragrafoaren hurrengo lerroetan jarraitzen du',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('orri {n}', '{n} orri'),
     # main_window.py
     'Zmień {n} stronę': ('Aldatu orrialde {n}', 'Aldatu {n} orrialde'),
+
 
 }
 

@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Bez atzīmes',
     'Na pierwszej stronie': 'Pirmajā lapā',
     'Na ostatniej stronie': 'Pēdējā lapā',
+    # update_ui.py
+    'Adres skopiowany': 'Adrese nokopēta',
+    'Nie udało się otworzyć programu „{name}”.': 'Neizdevās atvērt programmu „{name}”.',
+    'Nie znaleziono programu pocztowego': 'Pasta programma nav atrasta',
+    'Kopiuj adres e-mail': 'Kopēt e-pasta adresi',
+    # props.py
+    'Zmieniaj cały akapit': 'Mainīt visu rindkopu',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Teksts tiek aplauzts un turpinās nākamajās rindkopas rindās',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lokšņu', '{n} loksne', '{n} loksnes'),
     # main_window.py
     'Zmień {n} stronę': ('Mainīt {n} lapu', 'Mainīt {n} lapu', 'Mainīt {n} lapas'),
+
 
 }
 

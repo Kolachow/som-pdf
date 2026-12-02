@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Bez značky',
     'Na pierwszej stronie': 'Na první stránce',
     'Na ostatniej stronie': 'Na poslední stránce',
+    # update_ui.py
+    'Adres skopiowany': 'Adresa zkopírována',
+    'Nie udało się otworzyć programu „{name}”.': 'Program „{name}“ se nepodařilo otevřít.',
+    'Nie znaleziono programu pocztowego': 'E-mailový program nebyl nalezen',
+    'Kopiuj adres e-mail': 'Kopírovat e-mailovou adresu',
+    # props.py
+    'Zmieniaj cały akapit': 'Měnit celý odstavec',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Text se zalamuje a přechází na další řádky odstavce',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} list', '{n} listy', '{n} listů'),
     # main_window.py
     'Zmień {n} stronę': ('Změnit {n} stránku', 'Změnit {n} stránky', 'Změnit {n} stránek'),
+
 
 }
 

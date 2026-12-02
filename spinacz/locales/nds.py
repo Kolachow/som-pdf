@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Ahn Teken',
     'Na pierwszej stronie': 'Op de eerste Siet',
     'Na ostatniej stronie': 'Op de letzte Siet',
+    # update_ui.py
+    'Adres skopiowany': 'Adress kopeert',
+    'Nie udało się otworzyć programu „{name}”.': 'Dat Programm „{name}“ leet sik nich opmaken.',
+    'Nie znaleziono programu pocztowego': 'Keen E-Mail-Programm funnen',
+    'Kopiuj adres e-mail': 'E-Mail-Adress koperen',
+    # props.py
+    'Zmieniaj cały akapit': 'Den ganzen Afsatz ännern',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'De Text warrt ümbraken un geiht in de neegsten Regen vun den Afsatz wieder',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} Blatt', '{n} Bläder'),
     # main_window.py
     'Zmień {n} stronę': ('{n} Siet ännern', '{n} Sieden ännern'),
+
 
 }
 

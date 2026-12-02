@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Be ženklo',
     'Na pierwszej stronie': 'Pirmame puslapyje',
     'Na ostatniej stronie': 'Paskutiniame puslapyje',
+    # update_ui.py
+    'Adres skopiowany': 'Adresas nukopijuotas',
+    'Nie udało się otworzyć programu „{name}”.': 'Nepavyko atidaryti programos „{name}“.',
+    'Nie znaleziono programu pocztowego': 'Pašto programa nerasta',
+    'Kopiuj adres e-mail': 'Kopijuoti el. pašto adresą',
+    # props.py
+    'Zmieniaj cały akapit': 'Keisti visą pastraipą',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Tekstas laužomas ir perkeliamas į kitas pastraipos eilutes',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lapas', '{n} lapai', '{n} lapų'),
     # main_window.py
     'Zmień {n} stronę': ('Keisti {n} puslapį', 'Keisti {n} puslapius', 'Keisti {n} puslapių'),
+
 
 }
 

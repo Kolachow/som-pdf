@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Einki merki',
     'Na pierwszej stronie': 'Á fyrstu síðu',
     'Na ostatniej stronie': 'Á seinastu síðu',
+    # update_ui.py
+    'Adres skopiowany': 'Adressan er avritað',
+    'Nie udało się otworzyć programu „{name}”.': 'Tað bar ikki til at lata forritið “{name}” upp.',
+    'Nie znaleziono programu pocztowego': 'Einki teldupostforrit funnið',
+    'Kopiuj adres e-mail': 'Avrita teldupostadressu',
+    # props.py
+    'Zmieniaj cały akapit': 'Broyt alt brotið',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Teksturin heldur fram á næstu linjunum í brotinum',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} ark', '{n} ørk'),
     # main_window.py
     'Zmień {n} stronę': ('Broyt {n} síðu', 'Broyt {n} síður'),
+
 
 }
 

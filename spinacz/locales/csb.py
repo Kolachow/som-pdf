@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Bez znaka',
     'Na pierwszej stronie': 'Na pierszi starnie',
     'Na ostatniej stronie': 'Na slédny starnie',
+    # update_ui.py
+    'Adres skopiowany': 'Adresa skòpiowónô',
+    'Nie udało się otworzyć programu „{name}”.': 'Nie dało sã òtemknąc programë „{name}”.',
+    'Nie znaleziono programu pocztowego': 'Nie dało sã nalezc pòcztowi programë',
+    'Kopiuj adres e-mail': 'Kòpiëjë adresã e-mail',
+    # props.py
+    'Zmieniaj cały akapit': 'Zmieniôj całi akapit',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Tekst sã zawijô ë przechòdzy do nôslédnëch régów akapitu',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} kôrtka', '{n} kôrtczi', '{n} kôrtków'),
     # main_window.py
     'Zmień {n} stronę': ('Zmieni {n} starnã', 'Zmieni {n} starnë', 'Zmieni {n} starn'),
+
 
 }
 

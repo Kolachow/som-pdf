@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Bźez znamjenja',
     'Na pierwszej stronie': 'Na prědnem boku',
     'Na ostatniej stronie': 'Na slědnem boku',
+    # update_ui.py
+    'Adres skopiowany': 'Adresa kopěrowana',
+    'Nie udało się otworzyć programu „{name}”.': 'Program „{name}“ njedajo se wócyniś.',
+    'Nie znaleziono programu pocztowego': 'E-mailowy program njejo se namakał',
+    'Kopiuj adres e-mail': 'E-mailowu adresu kopěrowaś',
+    # props.py
+    'Zmieniaj cały akapit': 'Ceły wótstawk změniś',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Tekst se łamjo a pókšacujo w pśiducych smužkach wótstawka',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} łopjeno', '{n} łopjenje', '{n} łopjena', '{n} łopjenow'),
     # main_window.py
     'Zmień {n} stronę': ('{n} bok změniś', '{n} boka změniś', '{n} boki změniś', '{n} bokow změniś'),
+
 
 }
 

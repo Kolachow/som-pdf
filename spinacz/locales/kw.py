@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Heb merk',
     'Na pierwszej stronie': 'War an kynsa folen',
     'Na ostatniej stronie': 'War an folen diwettha',
+    # update_ui.py
+    'Adres skopiowany': 'Trigva kopiys',
+    'Nie udało się otworzyć programu „{name}”.': 'Ny veu possybl igeri an dowlen “{name}”.',
+    'Nie znaleziono programu pocztowego': 'Ny veu kevys towlen ebost',
+    'Kopiuj adres e-mail': 'Kopia an drigva ebost',
+    # props.py
+    'Zmieniaj cały akapit': 'Chanjya an paragraf yn tien',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Maylys yw an tekst ha pesya a wra war linennow nessa an paragraf',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper', '{n} folen baper'),
     # main_window.py
     'Zmień {n} stronę': ('Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen', 'Chanjya {n} folen'),
+
 
 }
 

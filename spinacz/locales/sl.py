@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Brez oznake',
     'Na pierwszej stronie': 'Na prvi strani',
     'Na ostatniej stronie': 'Na zadnji strani',
+    # update_ui.py
+    'Adres skopiowany': 'Naslov kopiran',
+    'Nie udało się otworzyć programu „{name}”.': 'Programa »{name}« ni bilo mogoče odpreti.',
+    'Nie znaleziono programu pocztowego': 'Poštnega programa ni bilo mogoče najti',
+    'Kopiuj adres e-mail': 'Kopiraj e-poštni naslov',
+    # props.py
+    'Zmieniaj cały akapit': 'Spreminjaj cel odstavek',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Besedilo se prelamlja in prehaja v naslednje vrstice odstavka',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} list', '{n} lista', '{n} listi', '{n} listov'),
     # main_window.py
     'Zmień {n} stronę': ('Spremeni {n} stran', 'Spremeni {n} strani', 'Spremeni {n} strani', 'Spremeni {n} strani'),
+
 
 }
 

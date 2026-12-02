@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Pa shenjë',
     'Na pierwszej stronie': 'Në faqen e parë',
     'Na ostatniej stronie': 'Në faqen e fundit',
+    # update_ui.py
+    'Adres skopiowany': 'Adresa u kopjua',
+    'Nie udało się otworzyć programu „{name}”.': 'Programi “{name}” nuk mundi të hapej.',
+    'Nie znaleziono programu pocztowego': 'Nuk u gjet asnjë program i postës',
+    'Kopiuj adres e-mail': 'Kopjo adresën e emailit',
+    # props.py
+    'Zmieniaj cały akapit': 'Ndrysho të gjithë paragrafin',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Teksti mbështillet dhe vazhdon në rreshtat e ardhshëm të paragrafit',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} fletë', '{n} fletë'),
     # main_window.py
     'Zmień {n} stronę': ('Ndrysho {n} faqe', 'Ndrysho {n} faqe'),
+
 
 }
 

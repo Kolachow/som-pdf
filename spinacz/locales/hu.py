@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Jelzés nélkül',
     'Na pierwszej stronie': 'Az első oldalon',
     'Na ostatniej stronie': 'Az utolsó oldalon',
+    # update_ui.py
+    'Adres skopiowany': 'Cím másolva',
+    'Nie udało się otworzyć programu „{name}”.': 'Nem sikerült megnyitni a(z) „{name}” programot.',
+    'Nie znaleziono programu pocztowego': 'Nem található levelezőprogram',
+    'Kopiuj adres e-mail': 'E-mail-cím másolása',
+    # props.py
+    'Zmieniaj cały akapit': 'Teljes bekezdés módosítása',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'A szöveg tördelődik, és a bekezdés következő soraiban folytatódik',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} lap', '{n} lap'),
     # main_window.py
     'Zmień {n} stronę': ('{n} oldal módosítása', '{n} oldal módosítása'),
+
 
 }
 

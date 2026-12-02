@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Sense marca',
     'Na pierwszej stronie': 'A la primera pàgina',
     'Na ostatniej stronie': 'A l’última pàgina',
+    # update_ui.py
+    'Adres skopiowany': 'S’ha copiat l’adreça',
+    'Nie udało się otworzyć programu „{name}”.': 'No s’ha pogut obrir el programa «{name}».',
+    'Nie znaleziono programu pocztowego': 'No s’ha trobat cap programa de correu',
+    'Kopiuj adres e-mail': 'Copia l’adreça electrònica',
+    # props.py
+    'Zmieniaj cały akapit': 'Canvia tot el paràgraf',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'El text s’ajusta i continua a les línies següents del paràgraf',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} full', '{n} fulls'),
     # main_window.py
     'Zmień {n} stronę': ('Modifica {n} pàgina', 'Modifica {n} pàgines'),
+
 
 }
 

@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Gun chomharra',
     'Na pierwszej stronie': 'Air a’ chiad duilleag',
     'Na ostatniej stronie': 'Air an duilleag mu dheireadh',
+    # update_ui.py
+    'Adres skopiowany': 'Chaidh lethbhreac dhen t-seòladh a dhèanamh',
+    'Nie udało się otworzyć programu „{name}”.': 'Cha b’ urrainn dhuinn am prògram “{name}” fhosgladh.',
+    'Nie znaleziono programu pocztowego': 'Cha deach prògram puist-d a lorg',
+    'Kopiuj adres e-mail': 'Dèan lethbhreac dhen t-seòladh puist-d',
+    # props.py
+    'Zmieniaj cały akapit': 'Atharraich am paragraf gu lèir',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Paisgidh an teacsa agus leanaidh e air adhart air na loidhnichean eile sa pharagraf',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} siota', '{n} shiota', '{n} siotaichean', '{n} siota'),
     # main_window.py
     'Zmień {n} stronę': ('Atharraich {n} duilleag', 'Atharraich {n} dhuilleag', 'Atharraich {n} duilleagan', 'Atharraich {n} duilleag'),
+
 
 }
 

@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Билгесез',
     'Na pierwszej stronie': 'Беренче биттә',
     'Na ostatniej stronie': 'Соңгы биттә',
+    # update_ui.py
+    'Adres skopiowany': 'Адрес күчереп алынды',
+    'Nie udało się otworzyć programu „{name}”.': '«{name}» программасын ачып булмады.',
+    'Nie znaleziono programu pocztowego': 'Почта программасы табылмады',
+    'Kopiuj adres e-mail': 'Электрон почта адресын күчереп алу',
+    # props.py
+    'Zmieniaj cały akapit': 'Бөтен абзацны үзгәртү',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Текст юлдан юлга күчеп, абзацның киләсе юлларында дәвам итә',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} табак',),
     # main_window.py
     'Zmień {n} stronę': ('{n} битне үзгәртү',),
+
 
 }
 

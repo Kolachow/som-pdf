@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Mingħajr marka',
     'Na pierwszej stronie': 'Fuq l-ewwel paġna',
     'Na ostatniej stronie': 'Fuq l-aħħar paġna',
+    # update_ui.py
+    'Adres skopiowany': 'Indirizz ikkupjat',
+    'Nie udało się otworzyć programu „{name}”.': 'Il-programm “{name}” ma setax jinfetaħ.',
+    'Nie znaleziono programu pocztowego': 'Ma nstab l-ebda programm tal-email',
+    'Kopiuj adres e-mail': 'Ikkopja l-indirizz tal-email',
+    # props.py
+    'Zmieniaj cały akapit': 'Ibdel il-paragrafu kollu',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'It-test jitgeżwer u jkompli fil-linji li jmiss tal-paragrafu',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} folja', '{n} folji', '{n} folji', '{n}-il folja', '{n} folja'),
     # main_window.py
     'Zmień {n} stronę': ('Ibdel {n} paġna', 'Ibdel {n} paġni', 'Ibdel {n} paġni', 'Ibdel {n}-il paġna', 'Ibdel {n} paġna'),
+
 
 }
 

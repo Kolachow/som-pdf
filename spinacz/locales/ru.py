@@ -865,6 +865,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Без отметки',
     'Na pierwszej stronie': 'На первой странице',
     'Na ostatniej stronie': 'На последней странице',
+    # update_ui.py
+    'Adres skopiowany': 'Адрес скопирован',
+    'Nie udało się otworzyć programu „{name}”.': 'Не удалось открыть программу «{name}».',
+    'Nie znaleziono programu pocztowego': 'Почтовая программа не найдена',
+    'Kopiuj adres e-mail': 'Копировать адрес электронной почты',
+    # props.py
+    'Zmieniaj cały akapit': 'Изменять весь абзац',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Текст переносится и продолжается на следующих строках абзаца',
 }
 
 PLURALS: dict = {
@@ -950,5 +958,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} лист', '{n} листа', '{n} листов'),
     # main_window.py
     'Zmień {n} stronę': ('Изменение {n} страницы', 'Изменение {n} страниц', 'Изменение {n} страниц'),
+
 
 }

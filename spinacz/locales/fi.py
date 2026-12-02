@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Ei merkintää',
     'Na pierwszej stronie': 'Ensimmäisellä sivulla',
     'Na ostatniej stronie': 'Viimeisellä sivulla',
+    # update_ui.py
+    'Adres skopiowany': 'Osoite kopioitu',
+    'Nie udało się otworzyć programu „{name}”.': 'Ohjelman ”{name}” avaaminen epäonnistui.',
+    'Nie znaleziono programu pocztowego': 'Sähköpostiohjelmaa ei löytynyt',
+    'Kopiuj adres e-mail': 'Kopioi sähköpostiosoite',
+    # props.py
+    'Zmieniaj cały akapit': 'Muuta koko kappaletta',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Teksti rivittyy ja jatkuu kappaleen seuraaville riveille',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} arkki', '{n} arkkia'),
     # main_window.py
     'Zmień {n} stronę': ('Muuta {n} sivu', 'Muuta {n} sivua'),
+
 
 }
 

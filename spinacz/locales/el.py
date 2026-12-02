@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Χωρίς ένδειξη',
     'Na pierwszej stronie': 'Στην πρώτη σελίδα',
     'Na ostatniej stronie': 'Στην τελευταία σελίδα',
+    # update_ui.py
+    'Adres skopiowany': 'Η διεύθυνση αντιγράφηκε',
+    'Nie udało się otworzyć programu „{name}”.': 'Δεν ήταν δυνατό το άνοιγμα του προγράμματος «{name}».',
+    'Nie znaleziono programu pocztowego': 'Δεν βρέθηκε πρόγραμμα αλληλογραφίας',
+    'Kopiuj adres e-mail': 'Αντιγραφή διεύθυνσης email',
+    # props.py
+    'Zmieniaj cały akapit': 'Αλλαγή όλης της παραγράφου',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Το κείμενο αναδιπλώνεται και συνεχίζει στις επόμενες γραμμές της παραγράφου',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} φύλλο', '{n} φύλλα'),
     # main_window.py
     'Zmień {n} stronę': ('Αλλαγή {n} σελίδας', 'Αλλαγή {n} σελίδων'),
+
 
 }
 

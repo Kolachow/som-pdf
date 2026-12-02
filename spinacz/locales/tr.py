@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'İşaret yok',
     'Na pierwszej stronie': 'İlk sayfada',
     'Na ostatniej stronie': 'Son sayfada',
+    # update_ui.py
+    'Adres skopiowany': 'Adres kopyalandı',
+    'Nie udało się otworzyć programu „{name}”.': '“{name}” programı açılamadı.',
+    'Nie znaleziono programu pocztowego': 'E-posta programı bulunamadı',
+    'Kopiuj adres e-mail': 'E-posta adresini kopyala',
+    # props.py
+    'Zmieniaj cały akapit': 'Tüm paragrafı değiştir',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Metin kaydırılır ve paragrafın sonraki satırlarına geçer',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} yaprak', '{n} yaprak'),
     # main_window.py
     'Zmień {n} stronę': ('{n} sayfayı değiştir', '{n} sayfayı değiştir'),
+
 
 }
 

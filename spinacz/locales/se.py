@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Mearkka haga',
     'Na pierwszej stronie': 'Vuosttaš siiddus',
     'Na ostatniej stronie': 'Maŋimuš siiddus',
+    # update_ui.py
+    'Adres skopiowany': 'Čujuhus máŋgejuvvon',
+    'Nie udało się otworzyć programu „{name}”.': 'Ii lihkostuvvan rahpat prográmma ”{name}”.',
+    'Nie znaleziono programu pocztowego': 'E-poastaprográmma ii gávdnon',
+    'Kopiuj adres e-mail': 'Máŋge e-poastačujuhusa',
+    # props.py
+    'Zmieniaj cały akapit': 'Rievdat olles teakstaoasi',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Teaksta joatkašuvvá teakstaoasi čuovvovaš linnjáide',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} árka', '{n} árkka', '{n} árkka'),
     # main_window.py
     'Zmień {n} stronę': ('Rievdat {n} siiddu', 'Rievdat {n} siiddu', 'Rievdat {n} siiddu'),
+
 
 }
 

@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Gyn cowrey',
     'Na pierwszej stronie': 'Er y chied ghuillag',
     'Na ostatniej stronie': 'Er y duillag s’jerree',
+    # update_ui.py
+    'Adres skopiowany': 'Enmys coipit',
+    'Nie udało się otworzyć programu „{name}”.': 'Cha dod y claare “{name}” goll er foshley.',
+    'Nie znaleziono programu pocztowego': 'Cha row claare post-l ry-gheddyn',
+    'Kopiuj adres e-mail': 'Coip yn enmys post-l',
+    # props.py
+    'Zmieniaj cały akapit': 'Caghlaa yn paragraf slane',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Ta’n teks filley as goll er dys ny linnaghyn elley ’sy pharagraf',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} duillag phabyr', '{n} ghuillag phabyr', '{n} duillag phabyr', '{n} duillagyn pabyr'),
     # main_window.py
     'Zmień {n} stronę': ('Caghlaa {n} duillag', 'Caghlaa {n} ghuillag', 'Caghlaa {n} duillag', 'Caghlaa {n} duillagyn'),
+
 
 }
 

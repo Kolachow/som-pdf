@@ -865,6 +865,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Senza contrassegno',
     'Na pierwszej stronie': 'Sulla prima pagina',
     'Na ostatniej stronie': "Sull'ultima pagina",
+    # update_ui.py
+    'Adres skopiowany': 'Indirizzo copiato',
+    'Nie udało się otworzyć programu „{name}”.': 'Impossibile aprire il programma «{name}».',
+    'Nie znaleziono programu pocztowego': 'Nessun programma di posta trovato',
+    'Kopiuj adres e-mail': 'Copia indirizzo e-mail',
+    # props.py
+    'Zmieniaj cały akapit': 'Modifica tutto il paragrafo',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Il testo va a capo e prosegue nelle righe successive del paragrafo',
 }
 
 PLURALS: dict = {
@@ -938,5 +946,6 @@ PLURALS: dict = {
     '{n} kartka': ('{n} foglio', '{n} fogli'),
     # main_window.py
     'Zmień {n} stronę': ('Modifica {n} pagina', 'Modifica {n} pagine'),
+
 
 }

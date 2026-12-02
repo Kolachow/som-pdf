@@ -36,8 +36,9 @@ serbski cyrylicą i łacinką). Język zmienia przycisk w nagłówku – lista z
 - **Zmiana tekstu strony** – obiektem jest też każdy wiersz tekstu: można go przesunąć, obrócić, zmienić mu rozmiar, kolor
   i krycie, usunąć albo po dwukliku poprawić wpis. Kolor wybrany w trakcie pisania dostają zaznaczone słowa albo to, co
   napiszesz dalej. Nowe litery piszą czcionki strony; znaki, których w nich nie ma, pisze podobna czcionka z tego
-  komputera, a panel mówi która. Tekst nie przechodzi do następnego wiersza, a pisma od prawej do lewej i o łączonych
-  literach nie da się wpisać. To nie jest certyfikowane zaczernianie danych.
+  komputera, a panel mówi która. Z „Zmieniaj cały akapit” tekst zawija się i przechodzi do następnych wierszy akapitu (to,
+  co jest pod akapitem, się nie przesuwa). Można zmieniać także tekst hebrajski i arabski, pisany od prawej do lewej. To nie
+  jest certyfikowane zaczernianie danych.
   ![Okno edycji strony](docs/okno-edycji.png)
 - **Odnośniki, komentarze i formularze** – w tym samym oknie: odnośniki do adresu WWW, e-mail albo strony, zakreślenia,
   podkreślenia, przekreślenia i notatki z treścią oraz wypełnianie pól formularza (tekst, pola wyboru, listy). Istniejące

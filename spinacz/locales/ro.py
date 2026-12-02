@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Fără marcaj',
     'Na pierwszej stronie': 'Pe prima pagină',
     'Na ostatniej stronie': 'Pe ultima pagină',
+    # update_ui.py
+    'Adres skopiowany': 'Adresă copiată',
+    'Nie udało się otworzyć programu „{name}”.': 'Programul „{name}” nu a putut fi deschis.',
+    'Nie znaleziono programu pocztowego': 'Nu s-a găsit niciun program de e-mail',
+    'Kopiuj adres e-mail': 'Copiere adresă de e-mail',
+    # props.py
+    'Zmieniaj cały akapit': 'Modificare paragraf întreg',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Textul se încadrează și continuă pe rândurile următoare ale paragrafului',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} foaie', '{n} foi', '{n} de foi'),
     # main_window.py
     'Zmień {n} stronę': ('Modificare {n} pagină', 'Modificare {n} pagini', 'Modificare {n} de pagini'),
+
 
 }
 

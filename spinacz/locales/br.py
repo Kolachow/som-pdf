@@ -615,6 +615,14 @@ MESSAGES: dict = {
     'Bez znaku': 'Merk ebet',
     'Na pierwszej stronie': 'War ar bajenn gentañ',
     'Na ostatniej stronie': 'War ar bajenn ziwezhañ',
+    # update_ui.py
+    'Adres skopiowany': 'Chomlec’h eilet',
+    'Nie udało się otworzyć programu „{name}”.': 'N’haller ket digeriñ ar program «\xa0{name}\xa0».',
+    'Nie znaleziono programu pocztowego': 'N’eo bet kavet program postel ebet',
+    'Kopiuj adres e-mail': 'Eilañ ar chomlec’h postel',
+    # props.py
+    'Zmieniaj cały akapit': 'Kemmañ ar rannbennad a-bezh',
+    'Tekst zawija się i przechodzi do następnych wierszy akapitu': 'Gronnet e vez an destenn hag e kendalc’h war linennoù da-heul ar rannbennad',
 }
 
 PLURALS: dict = {
@@ -659,6 +667,7 @@ PLURALS: dict = {
     '{n} kartka': ('{n} follenn', '{n} follenn', '{n} follenn', '{n} follenn'),
     # main_window.py
     'Zmień {n} stronę': ('Kemmañ {n} bajenn', 'Kemmañ {n} bajenn', 'Kemmañ {n} fajenn', 'Kemmañ {n} pajenn'),
+
 
 }
 
