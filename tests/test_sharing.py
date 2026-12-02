@@ -558,6 +558,12 @@ def test_unknown_mail_program_is_not_started():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows")
+@pytest.mark.parametrize("path, ok", [(r"C:\Program Files\Mail\mail.exe", True), (r"\\serwer\udzial\mail.exe", False),
+                                      ("//serwer/udzial/mail.exe", False), ("mail.exe", False), ("", False)])
+def test_icon_of_a_mail_program_is_a_local_file(path, ok):
+    assert mailto.local(path) == (path if ok else "")
+
+
 def test_chosen_mail_program_gets_the_address(monkeypatch):
     """Wywołanie idzie do wybranego programu z danymi adresu; niczego nie uruchamia (atrapa metody Invoke)."""
     calls = []
@@ -570,4 +576,8 @@ def test_chosen_mail_program_gets_the_address(monkeypatch):
             calls.append((self.key, what, index, bool(data)))
     monkeypatch.setattr(mailto, "_handlers", lambda protocol: [Handler("a"), Handler("b")])
     monkeypatch.setattr(mailto, "_key", lambda h: h.key)
-    assert mailto.compose(mailto.Program("B", "b", ""), "a@b.pl") and calls == [("b", "Invoke", 8, True)]
+    done = []
+    t = threading.Thread(target=lambda: done.append(mailto.compose(mailto.Program("B", "b", ""), "a@b.pl")))     # jak w oknie
+    t.start()
+    t.join()
+    assert done == [True] and calls == [("b", "Invoke", 8, True)]

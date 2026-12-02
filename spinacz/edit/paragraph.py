@@ -39,6 +39,7 @@ _ALIKE = {"ي": "ی", "ی": "ي", "ه": "ھہ", "ھ": "هہ", "ہ": "هھ", "ك"
 
 _BULLET = re.compile(r"^\s*(?:[•‣▪▫◦·●○■□➢➤✓–—*§\-]|\(?(?:\d{1,3}|[A-Za-z]|[ivxIVX]{1,5})[.)])\s")
 _HYPHENS = ("-", "‐")
+_LEADER = re.compile(r"(?:\.\s?){4,}|…{2,}|(?:·\s?){4,}|_{4,}|^\s{2,}\S")      # kropki spisu treści, wcięcie spacjami
 _WORD = re.compile(r"[^\W\d_]+(?:[-‐][^\W\d_]+)*")
 _HEAD, _TAIL = re.compile(r"[^\W\d_]*"), re.compile(r"[^\W\d_]*$")
 
@@ -139,6 +140,7 @@ class Flows:
         self._marked: "set[int]" = set()                    # wiersze, obok których stoi znak wyliczenia
         self._rules: "list[Box] | None" = None
         self._words: "set[str] | None" = None
+        self._memo: "dict[tuple, object]" = {}              # to, co liczy się raz na wiersz albo kolumnę
         self._orders: "dict[tuple, list[int] | None]" = {}
         self._drawn: "dict[int, bool] | None" = None        # czcionka → czy nawiasy są takie, jakie widać
         self._shapes: "dict[tuple, bytes] | None" = None    # (czcionka, litery, kształt) → kod
@@ -221,13 +223,22 @@ class Flows:
             q = column[i]
             got = self._joined(cur, options, start, q, texts[i - 1], texts[i], rtl, column)
             if got is None:
-                out.append((cur, rtl, options, start, column))
+                out += self._sentences(cur, rtl, options, start, column, texts[i - len(cur):i])
                 cur, options, start = [q], set(SIDES), _start(q, rtl)
             else:
                 cur.append(q)
                 options, start = got
-        out.append((cur, rtl, options, start, column))
+        out += self._sentences(cur, rtl, options, start, column, texts[len(column) - len(cur):])
         return out
+
+    @staticmethod
+    def _sentences(cur: "list[Line]", rtl: bool, options: "set[str]", start: float, column: "list[Line]",
+                   texts: "list[str]") -> "list[tuple]":
+        """Akapit albo – gdy każdy wiersz kończy zdanie, a następny zaczyna nowe – osobne wiersze."""
+        if len(cur) > 2 and all(a.rstrip()[-1:] in ".!?:" and (b.lstrip()[:1].isupper() or b.lstrip()[:1].isdigit())
+                                for a, b in zip(texts, texts[1:])):
+            return [([x], rtl, set(SIDES), _start(x, rtl), column) for x in cur]
+        return [(cur, rtl, options, start, column)]
 
     def _order(self, line: Line, rtl: bool, before: str = "", after: str = "") -> "list[int] | None":
         """Kolejność czytania znaków wiersza; None – nie da się jej odgadnąć. before, after – sąsiednie wiersze akapitu."""
@@ -288,8 +299,12 @@ class Flows:
             left.discard("end")
         if any(abs(_end(x, rtl) + _start(x, rtl) - e - s) > 2 * near for x in cur):
             left.discard("center")
-        far, wide = max(_end(x, rtl) for x in column), max(x.a1 - x.a0 for x in column)
-        need = 0.3 * em + self._first_word(q, rtl)
+        far, wide, ends = self._extent(column, rtl)
+
+        def reach(edge: float) -> bool:
+            """Czy jakiś wiersz kolumny oprócz p kończy się nie bliżej niż edge."""
+            return len(ends) - bisect.bisect_left(ends, edge) > (_end(p, rtl) >= edge)
+        need = self._space(p, q) * em + self._first_word(q, rtl)
         if need <= far - _end(p, rtl):                      # następny wyraz by się zmieścił: wiersz skończono celowo
             left.discard("start")
         if need <= wide - (p.a1 - p.a0):
@@ -302,12 +317,16 @@ class Flows:
             return left, start
         if rtl or not first.isupper() and any(map(_cjk, opening[:4])):      # pismo bez wielkich liter
             return left, start
-        if "start" in left and wide >= SHORT * em and abs(_end(p, rtl) - far) <= near \
-                and any(x is not p and abs(_end(x, rtl) - far) <= near for x in column):
+        if "start" in left and wide >= SHORT * em and abs(_end(p, rtl) - far) <= near and reach(far - near):
             return left, start                              # wyjustowane
-        if wide >= NARROW * em and any(x is not p and _end(x, rtl) >= far - 5 * em for x in column):
+        if wide >= NARROW * em and reach(far - 5 * em):
             return left, start
         return None
+
+    def _space(self, *lines: Line) -> float:
+        """Zwykły odstęp między wyrazami (em) – ten sam, którym zapis składa akapit; gdy go nie widać – trochę szerszy niż zwykle."""
+        usual = [x for x in ([w / k for w, k in self._blanks(line) if w / k < 0.6] for line in lines) if x]
+        return min(map(statistics.median, usual)) if usual else 0.3
 
     def _first_word(self, line: Line, rtl: bool) -> float:
         """Szerokość pierwszego wyrazu wiersza."""
@@ -321,11 +340,21 @@ class Flows:
                 break
         return max(0.0, hi - lo)
 
-    @staticmethod
-    def _tight(column: "list[Line]") -> float:
+    def _tight(self, column: "list[Line]") -> float:
         """Zwykła odległość wierszy w kolumnie: najmniejsza, która się powtarza."""
-        found = sorted(abs(a.b - b.b) / a.em for a, b in zip(column, column[1:]))
-        return next((b * column[0].em for a, b in zip(found, found[1:]) if b - a <= 0.02), math.inf)
+        key = "tight", id(column)
+        if key not in self._memo:
+            found = sorted(abs(a.b - b.b) / a.em for a, b in zip(column, column[1:]))
+            self._memo[key] = next((b * column[0].em for a, b in zip(found, found[1:]) if b - a <= 0.02), math.inf)
+        return self._memo[key]
+
+    def _extent(self, column: "list[Line]", rtl: bool) -> "tuple[float, float, list[float]]":
+        """Najdalszy koniec wierszy kolumny, najszerszy wiersz i końce wszystkich (rosnąco)."""
+        key = "extent", id(column), rtl
+        if key not in self._memo:
+            ends = sorted(_end(x, rtl) for x in column)
+            self._memo[key] = ends[-1], max(x.a1 - x.a0 for x in column), ends
+        return self._memo[key]
 
     def shape(self, font, text: str, form: int) -> "bytes | None":
         """Kod, którym ta czcionka rysuje literę (albo ich połączenie) w tym kształcie – znany ze słów tej strony."""
@@ -357,8 +386,11 @@ class Flows:
         return None
 
     def _tabbed(self, x: Line, text: str) -> bool:
-        """Czy wiersz ma w środku przerwę jak między kolumnami tabeli."""
-        found = [w for w, _ in self._blanks(x)]
+        """Czy wiersz ma w środku przerwę jak między kolumnami tabeli (albo kropki spisu treści)."""
+        blanks = self._blanks(x)
+        if _LEADER.search(text) or any(k >= 3 for _, k in blanks):
+            return True
+        found = [w for w, _ in blanks]
         if _BULLET.match(text):
             found = found[1:]
         return bool(found) and max(found) > max(1.5, 2.5 * statistics.median(found) if len(found) > 1 else 0.0)
@@ -472,6 +504,12 @@ class Flows:
 
     def _blanks(self, line: Line) -> "list[tuple[float, int]]":
         """Przerwy między wyrazami wiersza: (szerokość w em, z ilu odstępów)."""
+        key = "blanks", line.ids[0]
+        if key not in self._memo:
+            self._memo[key] = self._gaps(line)
+        return self._memo[key]
+
+    def _gaps(self, line: Line) -> "list[tuple[float, int]]":
         seen = self.typist.visible(line)
         shown = iter(zip(seen, seen[1:]))
         out, spaces, begun = [], 0, False
@@ -490,7 +528,7 @@ class Flows:
 
     def _joint(self, flow: Flow, n: int, cells: "list[_FCell]", following: "list[_FCell]") -> _FCell:
         """Przejście do następnego wiersza. Kreska na końcu dzieli wyraz albo jest jego częścią."""
-        texts = [c.cell.text for c in cells]
+        texts = [c.cell.text for c in cells[-40:]]
         last, opening = texts[-1], next((c.cell.text for c in following if c.cell.text), " ")
         text = " "
         if last[-1:] == " " or opening[:1] == " " or _cjk(last[-1:] or " ") and _cjk(opening[:1]):
@@ -846,7 +884,7 @@ class _Composer:
             new, a, width, even = self._set(row, self._levels[r.start:r.start + len(row)], self._opening(r.start), r.last, b)
             pieces += new
             lines.append(Placed(at(r.start), at(r.end), a, width, b, None, even))
-        return Composed(lines, pieces, min(drop) if pieces else None, drop, shift, tuple(self.foreign.items()),
+        return Composed(lines, pieces, max(drop) if pieces else None, drop, shift, tuple(self.foreign.items()),
                         "".join(dict.fromkeys(self.lost)))
 
     def _opening(self, i: int) -> bool:

@@ -7,6 +7,7 @@ from __future__ import annotations
 import bisect
 import difflib
 import math
+import re
 import statistics
 import unicodedata
 from dataclasses import dataclass
@@ -395,6 +396,28 @@ def cells(dom: PageDom, node: Node) -> "list[Cell]":
     return out
 
 
+_TOKEN = re.compile(r"\w+\W*|\W+", re.S)                  # wyraz razem z tym, co za nim
+
+
+def _opcodes(a: str, b: str) -> "list[tuple]":
+    """Różnice znak po znaku; w długich tekstach najpierw wyrazami (inaczej każdy wpisany znak w długim akapicie trwałby długo)."""
+    if len(a) * len(b) <= 250_000:
+        return difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    ta, tb = (_TOKEN.findall(x) for x in (a, b))
+    at, bt = ([0] for _ in range(2))
+    for t, out in ((ta, at), (tb, bt)):
+        for w in t:
+            out.append(out[-1] + len(w))
+    ops = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ta, tb, autojunk=False).get_opcodes():
+        x1, x2, y1, y2 = at[i1], at[i2], bt[j1], bt[j2]
+        if tag == "equal" or (x2 - x1) * (y2 - y1) > 250_000:
+            ops.append((tag, x1, x2, y1, y2))
+        else:
+            ops += [(t, u + x1, v + x1, w + y1, z + y1) for t, u, v, w, z in _opcodes(a[x1:x2], b[y1:y2])]
+    return ops
+
+
 def _shift(node: Node, before) -> float:
     return -sum(x for x in before if isinstance(x, float)) / 1000.0 * _unit(node)
 
@@ -718,8 +741,7 @@ class Typist:
         while s < min(len(old), len(new)) - p and old[-1 - s] == new[-1 - s]:
             s += 1
         ops = [("equal", 0, p, 0, p)] if p else []
-        match = difflib.SequenceMatcher(None, old[p:len(old) - s], new[p:len(new) - s], autojunk=False)
-        ops += [(t, a + p, b + p, c + p, d + p) for t, a, b, c, d in match.get_opcodes()]
+        ops += [(t, a + p, b + p, c + p, d + p) for t, a, b, c, d in _opcodes(old[p:len(old) - s], new[p:len(new) - s])]
         if s:
             ops.append(("equal", len(old) - s, len(old), len(new) - s, len(new)))
         real = [i for i, c in enumerate(w.cells) if c.node >= 0]
@@ -727,6 +749,20 @@ class Typist:
         def home(k: int) -> int:
             """Napis znaku k; przerwa należy do napisu przed nią."""
             return w.cells[real[max(0, bisect.bisect_right(real, k) - 1)]].node
+        marks: "dict[int, bool]" = {}                     # napisy z samych znaków nad literami i pod nimi
+        for c in w.cells:
+            if c.node >= 0:
+                marks[c.node] = marks.get(c.node, True) and all(map(bidi.mark, c.text))
+
+        def letter(k: int) -> int:
+            """Napis dla nowej litery: nie taki, który niesie same znaki samogłosek (ma własne przesunięcie w pionie)."""
+            if not marks.get(home(k)):
+                return home(k)
+            at = max(0, bisect.bisect_right(real, k) - 1)
+            for i in [*range(at - 1, -1, -1), *range(at + 1, len(real))]:
+                if not marks[w.cells[real[i]].node]:
+                    return w.cells[real[i]].node
+            return home(k)
         kept: "set[int]" = set()
         out: "list[tuple]" = []
         near = real[0]                                      # znak, którego wygląd dostaną następne nowe
@@ -755,7 +791,7 @@ class Typist:
             elif tag == "insert" and not out and i1 < len(w.owner):
                 near = w.owner[i1]
             for n, ch in enumerate(unicodedata.normalize("NFC", new[j1:j2])):
-                out.append((home(near), None, ch, min(j1 + n, j2 - 1)))
+                out.append((home(near) if bidi.mark(ch) else letter(near), None, ch, min(j1 + n, j2 - 1)))
         return kept, out
 
 

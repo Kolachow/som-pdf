@@ -118,7 +118,7 @@ class _TextItem(QGraphicsTextItem):
         self.setFlag(QGraphicsItem.ItemIsFocusable, True)
 
     def keyPressEvent(self, e) -> None:
-        if e.key() == Qt.Key_Escape or self.view.look is not None and not self.view.flowing and e.key() in (Qt.Key_Return, Qt.Key_Enter):
+        if e.key() == Qt.Key_Escape or self.view.look is not None and not self.view.breaking and e.key() in (Qt.Key_Return, Qt.Key_Enter):
             self.view.finish_text()
             self.view.setFocus()
             e.accept()
@@ -168,7 +168,7 @@ class _TextItem(QGraphicsTextItem):
         text = plain(text)
         if self.view.look is not None:
             room = (MAX_TEXT if self.view.flowing else MAX_LINE) - len(written(self.document())) + len(self.textCursor().selectedText())
-            text = (in_paragraph if self.view.flowing else in_line)(text)[:max(0, room)]
+            text = (in_paragraph if self.view.breaking else in_line)(text)[:max(0, room)]
         self.textCursor().insertText(text)
 
     def dropEvent(self, e) -> None:
@@ -752,6 +752,11 @@ class EditView(PageView):
         """Czy pisze się w akapicie."""
         return self._editing is not None and self._editing.kind == PART and bool(self._editing.part.para)
 
+    @property
+    def breaking(self) -> bool:
+        """Czy Enter zaczyna nowy wiersz (w akapicie; sam wiersz pisma od prawej też jest akapitem, ale Enter go kończy)."""
+        return self.flowing and len(self._editing.part.para) > 1
+
     def _rows(self) -> "list[Row]":
         """Wiersze pola, w którym poprawia się akapit."""
         o, (text, colors) = self._editing, self._wording()
@@ -836,7 +841,7 @@ class EditView(PageView):
         d = self._item.document()
         text, colors = written(d), tints(d)
         if self.look is not None:
-            kept = [(x, c) for ch, c in zip(text, colors) for x in (in_paragraph if self.flowing else in_line)(ch)]
+            kept = [(x, c) for ch, c in zip(text, colors) for x in (in_paragraph if self.breaking else in_line)(ch)]
             text, colors = "".join(x for x, _ in kept), [c for _, c in kept]
         return text, colors
 

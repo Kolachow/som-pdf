@@ -77,7 +77,12 @@ def _icon(handler: Ptr) -> str:
         f.argtypes, f.restype = [wt.LPCWSTR, wt.LPWSTR, wt.UINT, P], HR
         buf = ctypes.create_unicode_buffer(1024)
         path = buf.value if f(path, buf, len(buf), None) >= 0 else ""
-    return path if os.path.isabs(path) else ""
+    return local(path)
+
+
+def local(path: str) -> str:
+    """Ścieżka pliku na tym komputerze (udział sieciowy oznaczałby sięganie do sieci przy samym pokazaniu listy); inaczej pusta."""
+    return path if os.path.isabs(path) and not path.replace("/", "\\").startswith("\\\\") else ""
 
 
 def _default() -> "set[str]":

@@ -74,12 +74,14 @@ class FlowLayout(QAbstractTextDocumentLayout):
             lay.setTextOption(self._option)
             lay.beginLayout()
             y = rows[first - 1].b if 0 < first <= len(rows) else 0.0
+            pre, extra = lay.preeditAreaPosition(), len(lay.preeditAreaText())     # tekst, który metoda wprowadzania dopiero składa
             for i in mine:
                 r = rows[i]
                 line = lay.createLine()
                 if not line.isValid():
                     break
-                want = min(r.end, stop) - at - line.textStart()
+                end = min(r.end, stop) - at
+                want = end + (extra if extra and end >= pre >= 0 else 0) - line.textStart()
                 for n in range(max(1, want), 0, -1):        # liczą się znaki razem z tymi, które stoją nad nimi
                     line.setNumColumns(n)
                     if line.textLength() <= want:

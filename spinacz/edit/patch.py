@@ -360,6 +360,15 @@ def _segments(anchor: Node, segs: "tuple[Seg, ...]", m: "Matrix | None", change:
     own = anchor.text
     cur, paint = own, [change.fill or anchor.fill, change.stroke or anchor.stroke]
     first = list(paint)
+    line = anchor.width
+
+    def width(n: Node) -> None:
+        """Grubość obrysu liter (pogrubienie obrysem) taka, jak w napisie, z którego jest kawałek."""
+        nonlocal line
+        new = n.width * math.sqrt(abs(_det(n.ctm)) / max(abs(_det(anchor.ctm)), 1e-12))
+        if n.text.render % 4 in (1, 2) and abs(new - line) > 1e-6:
+            out.append(number(new) + b" w")
+            line = new
 
     def look(t) -> None:
         nonlocal cur
@@ -382,14 +391,21 @@ def _segments(anchor: Node, segs: "tuple[Seg, ...]", m: "Matrix | None", change:
 
     for s in segs:
         look(s.node.text)
+        width(s.node)
         color(0, s.fill)
         color(1, s.stroke)
         out.append(numbers(*mul(mul(s.matrix, m) if m else s.matrix, inv)) + b" Tm")
         out.append(_typed(s.node, s.items))
     look(own)
+    if line != anchor.width:
+        out.append(number(anchor.width) + b" w")
     color(0, first[0])
     color(1, first[1])
     return b" ".join(out)
+
+
+def _det(m: Matrix) -> float:
+    return m[0] * m[3] - m[1] * m[2]
 
 
 def without_paint(raw: bytes) -> bytes:

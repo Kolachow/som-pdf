@@ -174,19 +174,34 @@ def marked_page(split):
     return doc
 
 
-@pytest.mark.parametrize("split", [True, False])
-def test_marks_belong_to_their_letters(split):
+def marked(split):
+    """marked_page ze znaczeniem kodów samogłoski i liter."""
     doc = marked_page(split)
     cmap = int(doc.xref_get_key(doc[0].get_fonts()[0][0], "ToUnicode")[1].split()[0])
     f = font()
     extra = {f.has_glyph(0x064E): "َ"} | {f.has_glyph(ord(d)): s for s, d in drawn("شمس")}
     rows = "".join(f"<{g:04x}> <{s.encode('utf-16-be').hex()}>\n" for g, s in extra.items()).encode()
     doc.update_stream(cmap, doc.xref_stream(cmap).replace(b" endcmap", b" %d beginbfchar\n%sendbfchar endcmap" % (len(extra), rows)))
-    doc = fitz.open("pdf", doc.tobytes())
+    return fitz.open("pdf", doc.tobytes())
+
+
+@pytest.mark.parametrize("split", [True, False])
+def test_marks_belong_to_their_letters(split):
+    doc = marked(split)
     c = content(doc)
     assert len(c.lines) == 2 and read(c)[0] == "شَمس"
     got, typed, _ = rewrite(doc, c, "شَمس", "شَمس 5")                # wyraz zostaje z bajtami, które miał
     assert got[0] == "شَمس 5" and not typed.lost
+
+
+def test_new_letters_do_not_take_the_height_of_a_vowel():
+    """Zmiana zaczyna się na samogłosce, która ma własny napis wyżej: nowe litery stoją na linii wyrazu, nie na jej wysokości."""
+    doc = marked(True)
+    c = content(doc)
+    got, typed, pno = rewrite(doc, c, "شَمس", "شقلم")
+    assert got == ["شقلم", "نهاية"] and not typed.lost
+    c2 = content(doc, pno)
+    assert sorted(round(line.b) for line in c2.lines.values()) == [60, 200]
 
 
 def test_mark_stays_over_its_letter_next_to_a_new_one():
@@ -377,6 +392,17 @@ def test_typing_in_the_window(editor, tmp_path):  # noqa: F811
     QTest.keyClick(v, Qt.Key_Escape)
     (o,) = [o for o in v.changed().values() if o.part.into is None]
     assert o.part.text == HEBREW.replace("איש", "איש זקן", 1) and o.part.para == p.part.para
+
+
+def test_enter_finishes_a_single_line(editor, tmp_path):  # noqa: F811
+    v = opened(editor, tmp_path, page([(380, 200, 14, "שלום עולם"), (380, 100, 14, "סוף")])).v
+    v.begin_line(v.content.obj(part(v.content, "שלום עולם").part.node))
+    assert v.editing and v.flowing and not v.breaking
+    v._item.insert("\nא")                                  # wklejony podział wiersza staje się odstępem
+    assert "\n" not in written(v._item.document()) and written(v._item.document()).endswith("א")
+    v._item.setFocus()
+    QTest.keyClick(v.viewport(), Qt.Key_Return)
+    assert not v.editing
 
 
 def test_hebrew_font_of_a_new_letter_follows_the_line():

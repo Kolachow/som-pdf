@@ -195,12 +195,24 @@ def logical(texts: "list[str]", rtl: bool, before: str = "", after: str = "") ->
     return None
 
 
+def _named(texts: "list[str]", kinds: "list[str]", a: int, b: int) -> int:
+    """Koniec łacińskiej wstawki: liczba za nią należy do niej po nazwie („Windows 11”), ale nie po skrócie jednostki,
+    który stoi za liczbą („16 GB” wygląda na papierze tak samo jak „GB 16”)."""
+    last = max(k for k in range(a, b) if kinds[k] == "L")
+    if last + 1 == b:
+        return b
+    first = last
+    while first > a and kinds[first - 1] == "L":
+        first -= 1
+    return b if sum(len(s) for s in texts[first:last + 1]) > 3 else last + 1
+
+
 def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool, brackets: bool) -> "list[int]":
     kinds = [next((kind(c) for c in s if kind(c) not in _NEUTRAL), "ON") for s in texts]
     n = len(texts)
 
-    def runs(inside, among) -> "list[tuple[int, int]]":
-        """Odcinki od znaku z inside do znaku z inside, w których między nimi jest tylko among."""
+    def runs(inside, among, tail=frozenset()) -> "list[tuple[int, int]]":
+        """Odcinki od znaku z inside do znaku z inside albo tail, w których między nimi jest tylko among."""
         out, i = [], 0
         while i < n:
             if kinds[i] not in inside:
@@ -208,7 +220,7 @@ def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool, brackets: bool) 
                 continue
             end = j = i
             while j < n and (kinds[j] in inside or kinds[j] in among):
-                if kinds[j] in inside:
+                if kinds[j] in inside or kinds[j] in tail:
                     end = j
                 j += 1
             out.append((i, end + 1))
@@ -230,7 +242,8 @@ def _guess(texts: "list[str]", rtl: bool, joined_numbers: bool, brackets: bool) 
     numbers = {"EN", "AN"}
     if rtl:
         order = list(range(n))[::-1]
-        for a, b in runs({"L"}, neutral | numbers):         # łacińskie wstawki, razem z liczbami w środku
+        for a, b in runs({"L"}, neutral | numbers, numbers if joined_numbers else frozenset()):   # łacińskie wstawki z liczbami
+            b = _named(texts, kinds, a, b)
             a, b = whole(a, b)
             order[n - b:n - a] = range(a, b)
         for a, b in runs(numbers, {"CS", "ES", "ET"} if joined_numbers else set()):

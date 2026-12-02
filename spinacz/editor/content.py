@@ -842,7 +842,7 @@ class Content:
             if self.rewritten(o) is not None:
                 pad, at = 0.25 * self.font_size(o) / max(part_scale(o), 1e-6), placed(*o.part.full)
                 _, _, w, h, _ = o.part.full
-                grown = Box.of([apply(self.matrix, *apply(at, x / w, y / h)) for x in (0.0, w) for y in (pad, h - pad)])
+                grown = Box.of([apply(self.matrix, *apply(at, x, y)) for x in (0.0, w) for y in (pad, h - pad)])
         elif o.part.text is not None:
             grow = self.typed(o, o.part.text).grow
             if grow > 0:

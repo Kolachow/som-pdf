@@ -145,9 +145,24 @@ def test_line_ended_on_purpose_ends_the_paragraph():
 
 @pytest.mark.parametrize("rows", [
     ["Zakupy", "Sprzatanie", "Obiad"], ["1. Zakupy na caly tydzien, razem z mlekiem i chlebem", "2. Sprzatanie calego domu"],
-    ["NAZWA", "ADRES", "MIASTO"], ["Jan Kowalski", "ul. Lesna 5", "00-001 Warszawa"]])
+    ["NAZWA", "ADRES", "MIASTO"], ["Jan Kowalski", "ul. Lesna 5", "00-001 Warszawa"],
+    ["1 Wstep ......................................... 3", "2 Metody badawcze ................................ 7",
+     "3 Wyniki pomiarow ................................ 12"],
+    ["for item in collection: process(item) and log it", "    value = compute(item, factor=2, retries=3)",
+     "    if value is None: continue to the next one"],
+    ["Nazwa towaru           Ilosc     Cena netto", "olowek automatyczny     12 szt    3,50 zl", "dlugopis zelowy czarny  40 szt    2,10 zl"],
+    ["Pierwsze zdanie konczy sie tutaj.", "Drugie zdanie zaczyna sie od nowej linii.", "Trzecie rowniez stoi osobno w swoim wierszu.",
+     "Czwarte konczy ten krotki fragment tekstu."]])
 def test_separate_lines_are_not_a_paragraph(rows):
     assert not paragraphs(content(doc_of(set_lines(rows))))
+
+
+def test_line_ended_on_purpose_is_not_joined():
+    """Następny wyraz zmieściłby się w wierszu zwykłym odstępem tej czcionki (0,278 em, węższym niż 0,3 em): wiersz skończono celowo."""
+    rows = ["Data wystawienia 2024-01-10, Nysa", "Data dostawy i odbioru uslugi 2024-01-10"]
+    indent = wide(rows[1]) - wide(rows[0]) - wide("Data") - 2.89    # zostaje 2,89 pt na odstęp przed „Data”
+    assert abs(indent) < 3
+    assert not paragraphs(content(doc_of(set_lines(rows, indent=indent))))
 
 
 def test_bullet_starts_a_paragraph():
@@ -223,6 +238,47 @@ def test_joined_words_stay_in_one_line(ragged, k):
     new = WORDS[:cut] + WORDS[cut + 1:]
     got = [s for *_, s in rows_of(doc, changed(doc, c, c.retyped(p, new)))]
     assert got[1:-1] == broken(new, W)
+
+
+def ink(doc, pno, y):
+    """Ile ciemnych pikseli ma pas strony wokół linii pisma y (układ PDF, y w górę)."""
+    pix = doc[pno].get_pixmap(dpi=72, clip=fitz.Rect(30, doc[pno].rect.height - y - 8, 280, doc[pno].rect.height - y + 1))
+    return sum(1 for k in range(0, len(pix.samples), pix.n) if sum(pix.samples[k:k + 3]) < 200)
+
+
+def test_new_line_is_not_cut_off_by_the_old_clip():
+    doc = raw(b"0 g q 38 210 225 52 re W n " + set_lines(ROWS) + b" Q")
+    c = content(doc)
+    (p,) = paragraphs(c)
+    new = WORDS + " Dopisany koniec akapitu, kilka slow wiecej w nowym wierszu."
+    n = changed(doc, c, c.retyped(p, new))
+    rows = broken(new, W)
+    assert len(rows) > len(ROWS) and ink(doc, n, 250 - 12 * (len(rows) - 1)) > 50
+
+
+def test_new_lines_stay_above_their_highlights():
+    """Podkład (wyróżnienie) pod każdym wierszem, jak w Wordzie: tekst dalej leży na nim, a nie pod nim."""
+    out = []
+    for k, s in enumerate(ROWS):
+        out.append(b"1 1 0 rg 40 %g 220 12 re f 0 g" % (250 - 12 * k - 2.4))
+        out.append(set_lines([s], y=250 - 12 * k))
+    doc = raw(b"\n".join(out))
+    c = content(doc)
+    (p,) = paragraphs(c)
+    n = changed(doc, c, c.retyped(p, "Nowe slowa na poczatku " + WORDS))
+    assert all(ink(doc, n, 250 - 12 * k) > 50 for k in range(len(ROWS)))
+
+
+def test_outlined_letters_keep_their_line_width():
+    """Pogrubienie obrysem (2 Tr) w drugim wierszu: kawałek dostaje swoją grubość linii, a potem wraca dotychczasowa."""
+    blocks = [set_lines([s], y=250 - 12 * k) for k, s in enumerate(ROWS)]
+    blocks[1] = b"q 0.2 w 0 G 2 Tr " + blocks[1] + b" Q"
+    doc = raw(b"0 g\n" + b"\n".join(blocks))
+    c = content(doc)
+    (p,) = paragraphs(c)
+    n = changed(doc, c, c.retyped(p, "Nowe " + WORDS))
+    data = doc[n].read_contents()
+    assert b"0.2 w" in data[data.index(b"2 Tr"):] and b" 1 w" in data[data.index(b"2 Tr"):]
 
 
 def test_shorter_text_has_fewer_lines(ragged):
@@ -500,7 +556,8 @@ def test_size_from_the_panel_while_writing(page):
 
 @pytest.mark.parametrize("text, rtl, seen", [
     ("abc", False, "abc"), ("אבג", True, "גבא"), ("אבג abc דה", True, "הד abc גבא"), ("abc אבג דהו xyz", False, "abc והד גבא xyz"),
-    ("אבג 12.5 דה", True, "הד 12.5 גבא"), ("(אב)", True, "(בא)"), ("אב, גד.", True, ".דג ,בא"), ("a (אב) c", False, "a (בא) c")])
+    ("אבג 12.5 דה", True, "הד 12.5 גבא"), ("(אב)", True, "(בא)"), ("אב, גד.", True, ".דג ,בא"), ("a (אב) c", False, "a (בא) c"),
+    ("Windows 11 מותקן", True, "ןקתומ Windows 11"), ("ספר ISBN 978-3-16 חדש", True, "שדח ISBN 978-3-16 רפס")])
 def test_order_on_paper(text, rtl, seen):
     order = bidi.reorder(bidi.levels(text, rtl))
     found = bidi.levels(text, rtl)
